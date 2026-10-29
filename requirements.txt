@@ -1,0 +1,6 @@
+# Runtime-afhankelijkheden van server.py en de webview-app.
+#
+# Vastgepind op wat er op macOS (arm64) met Python 3.12 werkt. CI installeert
+# precies deze set; ophogen is een bewuste stap die de tests moet overleven.
+pywebview==6.2.1
+pillow==12.3.0

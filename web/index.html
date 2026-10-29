@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FLP Scanner</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="topbar">
+  <button type="button" class="brand" id="homeBtn" title="Back to all projects" aria-label="Back to all projects">
+    <span class="brand-mark">FL</span>
+    <span class="brand-text">FLP <b>Scanner</b></span>
+  </button>
+  <div class="search-wrap">
+    <span class="search-icon" aria-hidden="true">⌕</span>
+    <input id="search" type="search" placeholder="Search, or bpm:&gt;120 cat:Techno missing:yes  ( / )" autocomplete="off" aria-label="Search" aria-describedby="searchHelp" aria-autocomplete="list" aria-controls="searchSuggest" aria-expanded="false">
+    <button id="clearSearch" class="clear-search" title="Clear the search" hidden>✕</button>
+    <div id="searchSuggest" class="search-suggest" role="listbox" aria-label="Search suggestions" hidden></div>
+    <span id="searchHelp" class="sr-only">Use bpm:, cat:, plugin:, label: and missing: to filter, for example bpm:&gt;120 cat:Techno.</span>
+  </div>
+  <label class="sort-label">
+    <span>Sort</span>
+    <select id="sort">
+      <option value="recent">Recently changed</option>
+      <option value="name">File name</option>
+      <option value="title">Title</option>
+      <option value="bpm">BPM</option>
+      <option value="category">Category</option>
+      <option value="plugins">Plugins</option>
+      <option value="samples">Samples</option>
+      <option value="size">Size</option>
+      <option value="missing">Missing samples</option>
+    </select>
+  </label>
+  <button id="scanBtn" class="btn btn-primary"><span class="scan-glyph" aria-hidden="true">◎</span> Scan</button>
+  <button id="themesBtn" class="btn btn-ghost" title="Choose or make a theme">◐ Themes</button>
+  <button id="settingsBtn" class="btn btn-ghost" title="Settings">Settings</button>
+</header>
+
+<div id="scanbar" class="scanbar" hidden>
+  <div class="scan-track"><i id="scanFill"></i></div>
+  <div class="scan-info">
+    <span id="scanPhase">Scanning…</span>
+    <span id="scanCounts" class="muted"></span>
+  </div>
+  <label class="scan-speed" title="Scan speed: low scans gently so the player and your share keep priority, high reads several files at once. Applies right away, also to a scan that is already running.">
+    <span class="scan-speed-name">Speed</span>
+    <span class="scan-speed-end">slow</span>
+    <input type="range" min="0.25" max="8" step="0.25" value="1" data-scan-speed aria-label="Scan speed">
+    <span class="scan-speed-end">fast</span>
+    <output class="scan-speed-out" data-scan-speed-out>1×</output>
+  </label>
+  <button id="scanStop" class="scan-stop" hidden title="Stop the scan — what has been found stays in the list">Stop</button>
+  <button id="scanReconnect" class="scan-reconnect" hidden>Reconnect</button>
+  <button id="scanDismissHint" class="scan-dismiss" hidden title="Hide">✕</button>
+</div>
+
+<div class="layout">
+  <aside class="sidebar">
+    <nav class="side-group" aria-label="Quick filters">
+      <button class="side-item active" data-view="all">
+        <span class="side-ico">▦</span><span>All projects</span><span class="count" id="countAll">0</span>
+      </button>
+      <button class="side-item" data-view="favorites">
+        <span class="side-ico">★</span><span>Favorites</span><span class="count" id="countFav">0</span>
+      </button>
+      <button class="side-item" data-view="folders" title="Project folders by size">
+        <span class="side-ico">▤</span><span>Folders</span><span class="count" id="countFolders"></span>
+      </button>
+      <button class="side-item" data-view="albums" title="Review a project folder as an album">
+        <span class="side-ico">▥</span><span>Albums</span><span class="count" id="countAlbums"></span>
+      </button>
+      <button class="side-item" data-view="missing">
+        <span class="side-ico">◌</span><span>Missing samples</span><span class="count" id="countMissing">0</span>
+      </button>
+      <button class="side-item" data-view="duplicates" title="Files with the same content">
+        <span class="side-ico">⧉</span><span>Duplicates</span><span class="count" id="countDup">0</span>
+      </button>
+    </nav>
+
+    <section class="side-group">
+      <h3>Collections</h3>
+      <ul id="collections" class="facets"><li class="muted small">No collections yet</li></ul>
+    </section>
+
+    <section class="side-group">
+      <h3>Lists
+        <button type="button" id="newListBtn" class="list-new" title="Make a new list" aria-label="Make a new list">+</button>
+      </h3>
+      <ul id="lists" class="facets"><li class="muted small">No lists yet</li></ul>
+    </section>
+
+    <section class="side-group">
+      <h3>Categories</h3>
+      <ul id="categories" class="facets"><li class="muted small">No folders yet</li></ul>
+    </section>
+
+    <section class="side-group">
+      <h3>Plugins</h3>
+      <ul id="plugins" class="facets"><li class="muted small">No plugins yet</li></ul>
+    </section>
+
+    <section class="side-group bpm-group">
+      <h3>BPM</h3>
+      <div class="bpm-inputs">
+        <input id="bpmMin" type="number" min="0" max="1000" step="1" placeholder="min" aria-label="Minimum BPM">
+        <span>–</span>
+        <input id="bpmMax" type="number" min="0" max="1000" step="1" placeholder="max" aria-label="Maximum BPM">
+      </div>
+    </section>
+
+    <footer class="side-stats" id="stats">
+      <div><span class="muted">Index</span><span id="statTotal">–</span></div>
+      <div><span class="muted">Size</span><span id="statSize">–</span></div>
+      <div><span class="muted">Last scan</span><span id="statScan">–</span></div>
+    </footer>
+  </aside>
+
+  <main class="content">
+    <div class="resultbar">
+      <div class="result-info">
+        <strong id="resultCount">0 projects</strong>
+        <span id="filterSummary" class="muted"></span>
+      </div>
+      <div class="result-tools">
+        <div id="activeFilters" class="chips"></div>
+        <button type="button" id="samplesBtn" class="btn btn-ghost btn-mini" hidden title="Link the files behind missing samples to a folder">Fix samples…</button>
+        <button type="button" id="reviewBtn" class="btn btn-ghost btn-mini" title="Review projects one by one with the keyboard">Review</button>
+        <button type="button" id="autosaveBtn" class="btn btn-ghost btn-mini btn-toggle" aria-pressed="false" title="Keep projects from Backup folders and files with “(autosaved …)” out of the list">Hide autosaves</button>
+        <button type="button" id="groupCatsBtn" class="btn btn-ghost btn-mini btn-toggle" aria-pressed="false" title="Group the list per category, with a header you can fold open or shut">Group by category</button>
+        <button type="button" id="collapseCatsBtn" class="btn btn-ghost btn-mini" hidden title="Fold every category shut, or open them all again">Collapse all</button>
+        <button type="button" id="columnsBtn" class="btn btn-ghost btn-mini" title="Show, hide and move columns">Columns</button>
+      </div>
+    </div>
+
+    <div id="labelbar" class="labelbar" aria-label="Labels"></div>
+
+    <div class="table-shell" id="tableShell">
+      <table class="project-table">
+        <thead id="tableHead"></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div id="emptyState" class="empty" hidden></div>
+      <div id="loading" class="empty">Loading the index…</div>
+    </div>
+
+    <div class="pager" id="mainPager">
+      <button id="prevPage" class="btn btn-ghost" disabled>← Previous</button>
+      <span id="pageInfo" class="muted"></span>
+      <button id="nextPage" class="btn btn-ghost" disabled>Next →</button>
+    </div>
+
+    <div id="bulkBar" class="bulkbar" hidden aria-label="Actions for the selection">
+      <strong id="bulkCount">0 selected</strong>
+      <div id="bulkLabels" class="bulk-labels"></div>
+      <button type="button" id="bulkFav" class="btn btn-ghost btn-mini" title="Mark the selection as favorite">★ Favorite</button>
+      <button type="button" id="bulkClear" class="icon-btn" aria-label="Clear the selection" title="Clear the selection">✕</button>
+    </div>
+
+    <section id="reviewMode" class="review" hidden tabindex="-1" aria-label="Review">
+      <div id="reviewShell" class="review-shell with-list">
+        <aside id="reviewList" class="review-list" aria-label="Projects in this round">
+          <input type="search" id="reviewSearch" class="review-search" placeholder="Search by name…" aria-label="Search projects in this round" autocomplete="off">
+          <div id="reviewListCount" class="review-list-count"></div>
+          <div id="reviewItems" class="review-list-items"></div>
+        </aside>
+        <div class="review-main">
+          <header class="review-head">
+            <div>
+              <div class="eyebrow">Review<span id="reviewScope" class="review-scope"></span></div>
+              <div class="review-progress"><strong id="reviewPos">0</strong> <span class="muted">/</span> <span id="reviewTotal">0</span></div>
+            </div>
+            <div class="review-head-actions">
+              <button type="button" id="reviewListToggle" class="btn btn-ghost btn-mini btn-toggle" aria-pressed="true" title="Show or hide the list of projects">List</button>
+              <button type="button" id="reviewClose" class="icon-btn" aria-label="Close the review" title="Close (Esc)">✕</button>
+            </div>
+          </header>
+          <div id="reviewBody" class="review-body"></div>
+          <footer class="review-foot">
+            <span class="review-hint"><kbd>1</kbd>–<kbd>8</kbd> label · <kbd>space</kbd> FLP player · <kbd>→</kbd> skip · <kbd>Esc</kbd> stop</span>
+            <button type="button" id="reviewSkip" class="btn btn-ghost btn-mini">Skip →</button>
+          </footer>
+        </div>
+      </div>
+    </section>
+
+    <section id="duplicatesPage" class="duplicates-page" hidden aria-label="Duplicate files">
+      <div class="dup-hero">
+        <div>
+          <div class="eyebrow">Clean up</div>
+          <h1>Duplicate files</h1>
+          <p class="muted" id="dupSummary"></p>
+        </div>
+        <button type="button" class="btn btn-ghost" id="dupBack">← All projects</button>
+      </div>
+      <div id="dupGroups" class="dup-groups"></div>
+      <div id="dupEmpty" class="empty" hidden></div>
+      <div class="pager" id="dupPager" hidden>
+        <button type="button" id="dupPrev" class="btn btn-ghost" disabled>← Previous</button>
+        <span id="dupPageInfo" class="muted"></span>
+        <button type="button" id="dupNext" class="btn btn-ghost" disabled>Next →</button>
+      </div>
+    </section>
+
+    <section id="audioPage" class="audio-page" hidden aria-label="Audio by length">
+      <div class="dup-hero">
+        <div>
+          <div class="eyebrow">Mp3 &amp; wav</div>
+          <h1>Audio by length</h1>
+          <p class="muted" id="audioSummary"></p>
+        </div>
+        <div class="folder-actions">
+          <button type="button" class="btn btn-ghost" id="audioScanBtn" title="Read the length of mp3 and wav files in your project folders">Scan audio</button>
+          <button type="button" class="btn btn-ghost" id="audioBack">← All projects</button>
+        </div>
+      </div>
+      <div class="audio-filter">
+        <div class="audio-filter-head">
+          <label for="audioMin">Minimum length <b id="audioMinLabel">1:30</b></label>
+          <span class="muted small" id="audioMinHint">Anything shorter than 1:30 stays out of the list.</span>
+        </div>
+        <input type="range" id="audioMin" min="0" max="900" step="5" value="90" aria-label="Minimum length in seconds">
+      </div>
+      <p id="audioHint" class="folder-hint" hidden>No audio scanned yet. Click <strong>Scan audio</strong>; that reads the length of every mp3 and wav file in your project folders and keeps running in the background.</p>
+      <div id="audioList" class="audio-list"></div>
+      <div id="audioEmpty" class="empty" hidden></div>
+      <div class="pager" id="audioPager" hidden>
+        <button type="button" id="audioPrev" class="btn btn-ghost" disabled>← Previous</button>
+        <span id="audioPageInfo" class="muted"></span>
+        <button type="button" id="audioNext" class="btn btn-ghost" disabled>Next →</button>
+      </div>
+    </section>
+
+    <section id="soundsPage" class="audio-page" hidden aria-label="Find sounds">
+      <div class="dup-hero">
+        <div>
+          <div class="eyebrow">Search folders</div>
+          <h1>Find sounds</h1>
+          <p class="muted" id="soundsSummary"></p>
+        </div>
+        <div class="folder-actions">
+          <button type="button" class="btn btn-ghost" id="soundsScanBtn" title="Read your folders and look for names that start with ?">Find new folders</button>
+          <button type="button" class="btn btn-ghost" id="soundsBack">← All projects</button>
+        </div>
+      </div>
+      <p class="folder-hint" id="soundsHint"></p>
+      <div id="soundsList" class="sounds-list"></div>
+      <div id="soundsEmpty" class="empty" hidden></div>
+    </section>
+
+    <section id="cleanupPage" class="cleanup-page" hidden aria-label="Mode X: unused audio">
+      <div class="dup-hero">
+        <div>
+          <div class="eyebrow">Mode X</div>
+          <h1>Unused audio</h1>
+          <p class="muted" id="cleanupSummary">Audio clips that are on the timeline in no arrangement at all. They go to a temporary trash folder first, so you can listen to them and put them back.</p>
+        </div>
+        <div class="folder-actions">
+          <button type="button" class="btn btn-primary" id="cleanupScanBtn" title="Read every FL Studio project and look for audio clips that are not placed">Analyze</button>
+          <button type="button" class="btn btn-ghost" id="cleanupBack">← All projects</button>
+        </div>
+      </div>
+      <div class="cleanup-progress" id="cleanupProgress" hidden>
+        <div class="scan-track"><i id="cleanupFill"></i></div>
+        <span class="muted" id="cleanupPhase"></span>
+      </div>
+      <p class="folder-hint" id="cleanupHint">Not analyzed yet. Click <strong>Analyze</strong>; Scanur reads your <code>.flp</code> files and looks for audio clips that sit in no arrangement. Nothing moves until you send a selection to the trash yourself.</p>
+      <div class="cleanup-stats" id="cleanupStats" hidden></div>
+
+      <div class="cleanup-toolbar" id="cleanupToolbar" hidden>
+        <input id="cleanupQuery" class="cleanup-search" type="search" placeholder="Search file, project or channel…" aria-label="Search unused audio" autocomplete="off">
+        <label class="cleanup-field">
+          <span class="muted small">At least</span>
+          <select id="cleanupMinSize" aria-label="Smallest file size">
+            <option value="0">any size</option>
+            <option value="1048576">1 MB</option>
+            <option value="5242880">5 MB</option>
+            <option value="20971520">20 MB</option>
+            <option value="104857600">100 MB</option>
+          </select>
+        </label>
+        <label class="cleanup-field">
+          <span class="muted small">Sort</span>
+          <select id="cleanupSort" aria-label="Sort the list">
+            <option value="size">Largest first</option>
+            <option value="name">File name</option>
+            <option value="project">Project</option>
+            <option value="date">Newest file</option>
+            <option value="length">Longest audio</option>
+          </select>
+        </label>
+        <label class="cleanup-field cleanup-check">
+          <input type="checkbox" id="cleanupGroup" checked>
+          <span>Group per project</span>
+        </label>
+      </div>
+
+      <div class="cleanup-actions" id="cleanupActions" hidden>
+        <strong id="cleanupSelected">0 selected</strong>
+        <button type="button" class="btn btn-ghost btn-mini" id="cleanupSelectAll">Select all shown</button>
+        <button type="button" class="btn btn-primary btn-mini" id="cleanupTrashBtn">Move to trash</button>
+      </div>
+      <div id="cleanupList" class="cleanup-list"></div>
+      <div class="empty" id="cleanupEmpty" hidden></div>
+      <div class="cleanup-errors" id="cleanupErrors" hidden></div>
+      <p class="cleanup-note muted small">Only files inside the project folder, that no other project in your index uses, can be moved. Autosaves stay out of the analysis, and the note above tells you how many files were left alone because they are shared or sit outside the project folder.</p>
+
+      <section class="trash-section" id="trashSection" hidden aria-label="Trash">
+        <div class="trash-head">
+          <div>
+            <h2>Trash</h2>
+            <span class="muted small" id="trashSummary"></span>
+          </div>
+          <button type="button" class="btn btn-ghost btn-mini" id="trashEmptyBtn">Empty the trash</button>
+        </div>
+        <p class="muted small">Files wait here. Listen to them, put them back, or delete them only once you are sure you are not missing anything. The trash lives in a <code>trash</code> folder next to your index and keeps working after a restart.</p>
+        <div id="trashList" class="cleanup-list"></div>
+      </section>
+    </section>
+
+    <section id="relaxPage" class="relax-page" hidden aria-label="Randomizer">
+      <div class="dup-hero relax-hero">
+        <div>
+          <div class="eyebrow">Randomizer</div>
+          <h1>Relax through your archive</h1>
+          <p class="muted">One random FL Studio or Logic project at a time. Turn the mode on and be surprised.</p>
+        </div>
+        <button type="button" class="btn btn-ghost" id="relaxBack">← All projects</button>
+      </div>
+
+      <div id="relaxIdle" class="relax-idle">
+        <div class="relax-idle-mark" aria-hidden="true">∞</div>
+        <h2>Nothing playing yet</h2>
+        <p class="muted">The randomizer picks projects that have sound: FLPs with samples, or projects with a render next to them. Logic projects play their render.</p>
+        <div class="relax-idle-actions">
+          <button type="button" id="relaxStart" class="btn btn-primary">Start the randomizer</button>
+          <label class="relax-switch"><input type="checkbox" id="relaxAutoIdle" checked> Next automatically</label>
+        </div>
+        <p id="relaxIdleHint" class="muted small"></p>
+      </div>
+
+      <div id="relaxStage" class="relax-stage" hidden>
+        <article class="relax-card">
+          <div class="relax-card-head">
+            <div class="relax-card-title">
+              <div id="relaxKind" class="eyebrow">FL Studio</div>
+              <h2 id="relaxTitle">–</h2>
+              <p id="relaxPath" class="muted small"></p>
+            </div>
+            <div id="relaxMeta" class="relax-meta"></div>
+          </div>
+          <div id="relaxPlayer" class="relax-player"></div>
+          <div id="relaxRenderBlock" class="relax-render" hidden>
+            <div class="relax-render-head">
+              <span class="eyebrow" id="relaxRenderLabel">Render</span>
+              <span class="muted small" id="relaxRenderName"></span>
+            </div>
+            <audio id="relaxAudio" class="relax-audio" controls preload="none"></audio>
+          </div>
+          <p id="relaxHint" class="relax-hint" hidden></p>
+          <section id="relaxEq" class="relax-eq" aria-label="Equalizer" hidden>
+            <div class="relax-eq-head">
+              <div class="relax-eq-title">
+                <span class="eyebrow">Equalizer</span>
+                <span class="muted small">Saved per project</span>
+              </div>
+              <div class="relax-eq-tools">
+                <label class="relax-eq-count">Bands
+                  <select id="relaxEqCount" aria-label="Number of EQ bands"></select>
+                </label>
+                <button type="button" id="relaxBass" class="btn btn-ghost btn-mini btn-toggle" aria-pressed="false" title="Extra low end under 100 Hz">Bass boost</button>
+                <button type="button" id="relaxEqReset" class="btn btn-ghost btn-mini" title="All bands and gain back to zero">Flat</button>
+              </div>
+            </div>
+            <div id="relaxEqBands" class="relax-eq-bands"></div>
+            <div class="relax-eq-foot">
+              <label class="relax-eq-gain">
+                <span>Gain</span>
+                <input id="relaxEqGain" type="range" min="-12" max="12" step="0.5" value="0" aria-label="Master gain in decibels">
+                <output id="relaxEqGainOut">0 dB</output>
+              </label>
+              <span id="relaxEqSaved" class="muted small">This EQ stays with this project.</span>
+            </div>
+          </section>
+          <div class="relax-controls">
+            <button type="button" id="relaxNext" class="btn btn-primary">Next →</button>
+            <button type="button" id="relaxStop" class="btn btn-ghost">Stop</button>
+            <button type="button" id="relaxOpen" class="btn btn-ghost" title="Open this project in FL Studio">Open in FL Studio</button>
+            <button type="button" id="relaxFav" class="btn btn-ghost btn-toggle relax-fav" aria-pressed="false" title="Mark as favorite (F)">★ Favorite</button>
+            <label class="relax-list">List
+              <select id="relaxList" aria-label="Add this project to a list"></select>
+            </label>
+            <label class="relax-switch"><input type="checkbox" id="relaxAutoLive" checked> Continue automatically</label>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="foldersPage" class="folders-page" hidden aria-label="Project folders by size">
+      <div class="dup-hero">
+        <div>
+          <div class="eyebrow">Recordings</div>
+          <h1>Folders by size</h1>
+          <p class="muted" id="folderSummary"></p>
+        </div>
+        <div class="folder-actions">
+          <label class="sort-label">
+            <span>Sort</span>
+            <select id="folderSort">
+              <option value="size">Size</option>
+              <option value="audio">Audio</option>
+              <option value="projects">Projects</option>
+              <option value="recent">Recent</option>
+              <option value="name">Name</option>
+            </select>
+          </label>
+          <button type="button" class="btn btn-ghost" id="folderSizesBtn" title="Measure every file again, without parsing projects">Measure sizes</button>
+          <button type="button" class="btn btn-ghost" id="folderBack">← All projects</button>
+        </div>
+      </div>
+      <p id="folderHint" class="folder-hint" hidden>The sizes have not been measured yet. Click <strong>Measure sizes</strong>; that keeps running in the background, even if you close this window.</p>
+      <div id="folderList" class="folder-list"></div>
+      <div id="folderEmpty" class="empty" hidden></div>
+      <div class="pager" id="folderPager" hidden>
+        <button type="button" id="folderPrev" class="btn btn-ghost" disabled>← Previous</button>
+        <span id="folderPageInfo" class="muted"></span>
+        <button type="button" id="folderNext" class="btn btn-ghost" disabled>Next →</button>
+      </div>
+    </section>
+
+    <section id="albumsPage" class="folders-page albums-page" hidden aria-label="Albums">
+      <div class="dup-hero">
+        <div>
+          <div class="eyebrow">Album mode</div>
+          <h1>Review per folder</h1>
+          <p class="muted" id="albumSummary"></p>
+        </div>
+        <div class="folder-actions">
+          <label class="sort-label">
+            <span>Sort</span>
+            <select id="albumSort">
+              <option value="recent">Recent</option>
+              <option value="name">Name</option>
+              <option value="tracks">Tracks</option>
+              <option value="unlabeled">Unjudged</option>
+            </select>
+          </label>
+          <input id="albumSearch" class="album-search" type="search" placeholder="Search album…" aria-label="Search album" autocomplete="off">
+          <button type="button" class="btn btn-ghost" id="albumBack">← All projects</button>
+        </div>
+      </div>
+      <p class="folder-hint">Every project folder is an album. <strong>Review</strong> opens the tracks of that album in name order in the review card; you continue with the next track afterwards. Autosaves do not count and copies with the same content count as one track.</p>
+      <div id="albumList" class="album-list"></div>
+      <div id="albumEmpty" class="empty" hidden></div>
+      <div class="pager" id="albumPager" hidden>
+        <button type="button" id="albumPrev" class="btn btn-ghost" disabled>← Previous</button>
+        <span id="albumPageInfo" class="muted"></span>
+        <button type="button" id="albumNext" class="btn btn-ghost" disabled>Next →</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<nav class="tabbar" id="tabbar" aria-label="Audio and tools">
+  <button type="button" class="tab-item" data-view="audio" title="Mp3 and wav files by length" aria-label="Audio by length">
+    <span class="tab-ico">♪</span><span class="tab-label">Audio</span><span class="count" id="countAudio"></span>
+  </button>
+  <button type="button" class="tab-item" data-view="sounds" title="Find sounds with folders that start with ?" aria-label="Find sounds">
+    <span class="tab-ico">?</span><span class="tab-label">Sounds</span><span class="count" id="countSounds"></span>
+  </button>
+  <button type="button" class="tab-item" data-view="cleanup" title="Mode X: audio clips that are nowhere on the timeline, to a temporary trash folder" aria-label="Mode X: unused audio">
+    <span class="tab-ico">⌫</span><span class="tab-label">Mode X</span>
+  </button>
+  <button type="button" class="tab-item" data-view="relax" title="Randomizer: listen through your projects one by one" aria-label="Randomizer">
+    <span class="tab-ico">∞</span><span class="tab-label">Relax</span>
+  </button>
+</nav>
+
+<aside id="drawer" class="drawer" aria-hidden="true" inert aria-label="Project details">
+  <div class="drawer-head">
+    <div>
+      <div class="eyebrow" id="drawerKind">Project</div>
+      <h2 id="drawerTitle">–</h2>
+    </div>
+    <div class="drawer-actions">
+      <button id="drawerFav" class="icon-btn star" title="Favorite">★</button>
+      <button id="drawerClose" class="icon-btn" title="Close (Esc)">✕</button>
+    </div>
+  </div>
+  <div class="drawer-body" id="drawerBody"></div>
+</aside>
+<div id="drawerScrim" class="scrim" hidden></div>
+
+<div id="playerBar" class="playerbar" hidden>
+  <div class="player-meta">
+    <span class="eyebrow">Preview</span>
+    <strong id="playerTitle">–</strong>
+  </div>
+  <audio id="playerAudio" controls preload="metadata"></audio>
+  <button id="playerClose" class="icon-btn" title="Close the player">✕</button>
+</div>
+
+<dialog id="settingsDialog" class="settings">
+  <form id="settingsForm">
+    <header class="dialog-head">
+      <h2 id="settingsTitle">Settings</h2>
+      <button type="button" class="icon-btn dialog-close" aria-label="Close">✕</button>
+    </header>
+    <div class="dialog-body">
+      <div id="setupIntro" class="setup-intro" hidden>
+        <strong>Choose your project folder first</strong>
+        <p>The app needs to know where your FL Studio and Logic projects live. <b>File manager…</b> opens your desktop's folder picker and asks for access to that disk once. You do not have to do it again after that — and if a folder turns out not to work, <b>Access</b> repeats the question later.</p>
+      </div>
+      <div class="field">
+        <div class="field-head">
+          <span>Access</span>
+          <span class="field-actions">
+            <button type="button" class="btn btn-ghost btn-mini" id="accessRecheck" title="Measure again whether the app can reach these folders">Check again</button>
+          </span>
+        </div>
+        <small>What the app needs from this computer, and whether it can reach it. Said No to a folder once — at the first start or later? Put it right here.</small>
+        <ul id="accessList" class="access-list"></ul>
+      </div>
+      <div class="field">
+        <div class="field-head">
+          <label for="rootsInput">Project folders</label>
+          <span class="field-actions">
+            <button type="button" class="btn btn-ghost btn-mini" data-pick="rootsInput">File manager…</button>
+            <button type="button" class="btn btn-ghost btn-mini" data-browse="rootsInput" title="Browse inside Scanur">Browse…</button>
+          </span>
+        </div>
+        <small>One path per line. A mounted share or a local folder, for example <code>/mnt/share/FL Projects</code>.</small>
+        <textarea id="rootsInput" rows="4" spellcheck="false" placeholder="/mnt/share/FL Projects&#10;/home/ik/Muziek/FL"></textarea>
+      </div>
+      <div class="field setup-optional">
+        <div class="field-head">
+          <label for="sampleRootsInput">Sample libraries <em class="muted">(optional)</em></label>
+          <span class="field-actions">
+            <button type="button" class="btn btn-ghost btn-mini" data-pick="sampleRootsInput">File manager…</button>
+            <button type="button" class="btn btn-ghost btn-mini" data-browse="sampleRootsInput" title="Browse inside Scanur">Browse…</button>
+          </span>
+        </div>
+        <small>Extra folders with samples, so missing samples are recognised. Basename matching.</small>
+        <textarea id="sampleRootsInput" rows="3" spellcheck="false" placeholder="/mnt/share/Samples"></textarea>
+      </div>
+      <label class="field setup-optional">
+        <span>Path mappings <em class="muted">(optional)</em></span>
+        <small>Windows paths from your projects to Linux mounts, one per line as <code>D:\Samples = /mnt/share/Samples</code>.</small>
+        <textarea id="mappingsInput" rows="3" spellcheck="false" placeholder="D:\Samples = /mnt/share/Samples&#10;E:\FL Data = /mnt/share/FL Data"></textarea>
+      </label>
+      <label class="check setup-optional">
+        <input id="indexSamplesInput" type="checkbox" checked>
+        <span>Index the sample library <small class="muted">(slower with huge folders, but needed to detect missing samples)</small></span>
+      </label>
+      <div class="field setup-optional">
+        <div class="field-head">
+          <label for="scanSpeedInput">Scan speed</label>
+          <output class="scan-speed-out" data-scan-speed-out>1×</output>
+        </div>
+        <small>Low makes the scanner wait between files, so loading and playing music comes first. High reads several files at once and finishes sooner. Applies right away, also to a scan that is already running.</small>
+        <div class="scan-speed-row">
+          <span class="muted">Slow</span>
+          <input type="range" id="scanSpeedInput" min="0.25" max="8" step="0.25" value="1" data-scan-speed aria-label="Scan speed">
+          <span class="muted">Fast</span>
+        </div>
+      </div>
+      <div class="field setup-optional">
+        <div class="field-head">
+          <label for="exportDirInput">Export folder <em class="muted">(for zips)</em></label>
+          <span class="field-actions">
+            <button type="button" class="btn btn-ghost btn-mini" data-pick="exportDirInput">File manager…</button>
+            <button type="button" class="btn btn-ghost btn-mini" data-browse="exportDirInput" title="Browse inside Scanur">Browse…</button>
+          </span>
+        </div>
+        <small>Where the zip of a project lands, ready to drag into WeTransfer. Leave it empty to keep the zip button off.</small>
+        <textarea id="exportDirInput" rows="1" spellcheck="false" placeholder="/mnt/share/Export"></textarea>
+      </div>
+      <div class="field setup-optional">
+        <div class="field-head">
+          <span>Contacts</span>
+          <span class="field-actions">
+            <button type="button" class="btn btn-ghost btn-mini" id="contactsOpenBtn" title="The people you send projects to">Contact cards…</button>
+          </span>
+        </div>
+        <small>Keep the people you send projects to here. Their card fills in the mail of a project in one click, and you can hand a card to your phone's address book.</small>
+      </div>
+      <p id="settingsError" class="form-error" hidden></p>
+      <p class="hint">After saving, the scan starts by itself. Deleted or moved projects disappear from the index; an unmounted or empty share, or a scan with read errors, wipes nothing and leaves the existing index alone.</p>
+      <p class="hint index-info" id="indexInfo"></p>
+      <div class="field">
+        <div class="field-head">
+          <span>Maintenance</span>
+          <span class="field-actions">
+            <button type="button" class="btn btn-ghost btn-mini" id="samplesOpenBtn" title="Link missing sample files to a folder">Missing samples…</button>
+            <button type="button" class="btn btn-ghost btn-mini" id="compactIndexBtn" title="Rebuilds the index and wins back the space of deleted rows">Compact the index</button>
+            <button type="button" class="btn btn-ghost btn-mini" id="exportBackupBtn" title="Reviews, labels, favorites and renders as JSON">Make a backup</button>
+            <button type="button" class="btn btn-ghost btn-mini" id="importBackupBtn" title="Put an earlier backup back">Restore…</button>
+          </span>
+        </div>
+        <small>A backup keeps your reviews, favorites, renders and labels, tied to each project's path. After restoring, everything counts again, also after a new scan.</small>
+        <input type="file" id="importBackupFile" accept="application/json,.json" hidden>
+      </div>
+      <div class="field">
+        <div class="field-head">
+          <span>Index backups</span>
+          <span class="field-actions">
+            <button type="button" class="btn btn-ghost btn-mini" id="backupNowBtn" title="Copy the index right now">Back up now</button>
+          </span>
+        </div>
+        <small id="backupsInfo">A copy of the index is made once a week in a <code>backups</code> folder next to it; a new copy replaces the previous one, so only the newest stays on disk. Your labels, favorites and reviews live only in that file.</small>
+        <ul id="backupList" class="backup-list"></ul>
+      </div>
+    </div>
+    <footer class="dialog-foot">
+      <button type="button" class="btn btn-ghost dialog-close">Cancel</button>
+      <button type="submit" class="btn btn-primary" id="saveSettings">Save and scan</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog id="browserDialog" class="settings picker" aria-label="Choose a folder">
+  <div class="picker-head">
+    <div>
+      <div class="eyebrow" id="pickerTargetLabel">Project folders</div>
+      <h2>Choose a folder</h2>
+    </div>
+    <button type="button" class="icon-btn" id="pickerClose" aria-label="Close">✕</button>
+  </div>
+  <div class="picker-pathbar">
+    <button type="button" class="icon-btn" id="pickerUp" title="Up" aria-label="Up">↑</button>
+    <input id="pickerPath" type="text" spellcheck="false" autocomplete="off" aria-label="Path">
+    <button type="button" class="btn btn-ghost btn-mini" id="pickerGo">Go</button>
+  </div>
+  <div id="pickerShortcuts" class="picker-shortcuts"></div>
+  <div class="picker-main">
+    <div id="pickerStatus" class="picker-status" hidden></div>
+    <ul id="pickerList" class="picker-list" aria-label="Folders"></ul>
+    <p id="pickerEmpty" class="picker-empty muted" hidden>No subfolders.</p>
+  </div>
+  <div class="picker-foot">
+    <span id="pickerMeta" class="muted small"></span>
+    <span class="picker-actions">
+      <button type="button" class="btn btn-ghost btn-mini" id="pickerNative" hidden title="Folder picker of your desktop (macOS Finder, Linux zenity/kdialog)">File manager…</button>
+      <button type="button" class="btn btn-ghost" id="pickerCancel">Cancel</button>
+      <button type="button" class="btn btn-primary" id="pickerChoose">Choose this folder</button>
+    </span>
+  </div>
+</dialog>
+
+<dialog id="listDialog" class="settings list-dialog" aria-label="New list">
+  <form id="listForm">
+    <header class="dialog-head">
+      <div>
+        <div class="eyebrow">Lists</div>
+        <h2>New list</h2>
+      </div>
+      <button type="button" class="icon-btn dialog-close" aria-label="Close">✕</button>
+    </header>
+    <div class="dialog-body">
+      <label class="field">
+        <span>Name</span>
+        <input id="listName" type="text" maxlength="60" placeholder="Shortlist" autocomplete="off" required>
+      </label>
+      <p class="hint">A list is your own selection next to the automatic collections: a project can sit in several lists, and nothing on disk changes.</p>
+      <p id="listError" class="form-error" hidden></p>
+    </div>
+    <footer class="dialog-foot">
+      <button type="button" class="btn btn-ghost dialog-close">Cancel</button>
+      <button type="submit" class="btn btn-primary">Create list</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog id="samplesDialog" class="settings samples-dialog" aria-label="Missing samples">
+  <div class="dialog-head">
+    <div>
+      <div class="eyebrow">Samples</div>
+      <h2>Missing samples</h2>
+    </div>
+    <button type="button" class="icon-btn" id="samplesClose" aria-label="Close">✕</button>
+  </div>
+  <div class="samples-bar">
+    <p id="samplesSummary" class="muted small"></p>
+    <input id="samplesSearch" class="samples-search" type="search" placeholder="Filter by file name…" autocomplete="off" aria-label="Filter missing samples">
+    <button type="button" class="btn btn-ghost btn-mini" id="samplesLinkAll" title="Pick a sample library and fix every missing name it holds in one go">Link a library…</button>
+  </div>
+  <div class="samples-main">
+    <ul id="samplesList" class="samples-list"></ul>
+    <p id="samplesEmpty" class="picker-empty muted" hidden></p>
+  </div>
+  <div class="samples-foot">
+    <span class="muted small">Pick the folder that holds the file and every project missing it is fixed at once. <b>Link a library…</b> does that for every missing name in one folder; the links are kept for the next scan.</span>
+    <button type="button" class="btn btn-ghost" id="samplesDone">Done</button>
+  </div>
+</dialog>
+
+<dialog id="renderDialog" class="settings render-dialog" aria-label="Link a render">
+  <div class="dialog-head">
+    <div>
+      <div class="eyebrow">Render</div>
+      <h2 id="renderTitle">Link a render</h2>
+    </div>
+    <button type="button" class="icon-btn" id="renderClose" aria-label="Close">✕</button>
+  </div>
+  <div class="dialog-body">
+    <p class="hint" id="renderIntro">Pick an mp3 or wav and it becomes this project's render. The play button in the list, the details and the review use it right away.</p>
+    <div class="field">
+      <div class="field-head">
+        <label for="renderPath">Audio file</label>
+        <button type="button" class="btn btn-ghost btn-mini" id="renderPick">Choose a file…</button>
+      </div>
+      <input id="renderPath" type="text" spellcheck="false" autocomplete="off" placeholder="/mnt/share/Renders/my track.mp3">
+    </div>
+    <p id="renderError" class="form-error" hidden></p>
+  </div>
+  <div class="dialog-foot">
+    <button type="button" class="btn btn-ghost" id="renderUnlink" hidden>Unlink</button>
+    <button type="button" class="btn btn-ghost" id="renderCancel">Cancel</button>
+    <button type="button" class="btn btn-primary" id="renderSave">Link</button>
+  </div>
+</dialog>
+
+<dialog id="triageDialog" class="triage" aria-label="Register a project">
+  <div class="triage-head">
+    <div class="eyebrow">Registration</div>
+    <h2>What kind of project is this?</h2>
+    <p id="triageTitle" class="muted"></p>
+    <p id="triageReason" class="triage-reason"></p>
+  </div>
+  <div id="triageChoices" class="triage-choices"></div>
+  <p class="hint triage-hint">Pick one label. The project opens after that; you can change the choice later in the detail panel.</p>
+  <div class="triage-foot">
+    <button type="button" class="btn btn-ghost" id="triageLater">Decide later</button>
+  </div>
+</dialog>
+
+<dialog id="labelsDialog" class="settings labels-dialog" aria-label="Labels and colours">
+  <div class="dialog-head">
+    <h2>Labels and colours</h2>
+    <button type="button" class="icon-btn" id="labelsClose" aria-label="Close">✕</button>
+  </div>
+  <div class="dialog-body">
+    <p class="hint">Drag a project or a whole folder onto a label to categorise it. The colour shows up in the list, on the folder page and in the detail panel.</p>
+    <div id="labelRows" class="label-rows"></div>
+    <div>
+      <button type="button" class="btn btn-ghost btn-mini" id="labelAdd">+ Label</button>
+    </div>
+    <p id="labelError" class="form-error" hidden></p>
+  </div>
+  <div class="dialog-foot">
+    <button type="button" class="btn btn-ghost" id="labelsCancel">Cancel</button>
+    <button type="button" class="btn btn-primary" id="labelsSave">Save</button>
+  </div>
+</dialog>
+
+<dialog id="contactsDialog" class="settings contacts-dialog" aria-label="Contact cards">
+  <div class="dialog-head">
+    <h2>Contact cards</h2>
+    <button type="button" class="icon-btn" id="contactsClose" aria-label="Close">✕</button>
+  </div>
+  <div class="dialog-body">
+    <p class="hint">The people you send projects to. <b>Add to phone…</b> downloads one <code>.vcf</code> file with every card, so your phone's address book fills up in one go.</p>
+    <div id="contactRows" class="contact-rows"></div>
+    <div class="contact-actions">
+      <button type="button" class="btn btn-ghost btn-mini" id="contactAdd">+ Card</button>
+      <button type="button" class="btn btn-ghost btn-mini" id="contactsVcf" title="Download all cards as a .vcf file">Add to phone…</button>
+    </div>
+    <p id="contactError" class="form-error" hidden></p>
+  </div>
+  <div class="dialog-foot">
+    <button type="button" class="btn btn-ghost" id="contactsCancel">Cancel</button>
+    <button type="button" class="btn btn-primary" id="contactsSave">Save</button>
+  </div>
+</dialog>
+
+<dialog id="mailDialog" class="settings mail-dialog" aria-label="Mail about this project">
+  <div class="dialog-head">
+    <h2>Send this project</h2>
+    <button type="button" class="icon-btn" id="mailClose" aria-label="Close">✕</button>
+  </div>
+  <div class="dialog-body">
+    <p class="hint">Pick a card, copy the mail in one click and WeTransfer opens in a new tab. Drag the zip from your export folder onto that page and paste the mail with the link.</p>
+    <label class="field">
+      <span>To</span>
+      <select id="mailContact"></select>
+    </label>
+    <label class="field">
+      <span>Subject</span>
+      <input type="text" id="mailSubject" spellcheck="false">
+    </label>
+    <label class="field">
+      <span>Mail</span>
+      <textarea id="mailBody" rows="9" spellcheck="false"></textarea>
+    </label>
+    <p class="hint" id="mailZip"></p>
+    <p class="hint mail-status" id="mailStatus" hidden></p>
+  </div>
+  <div class="dialog-foot">
+    <button type="button" class="btn btn-ghost" id="mailCancel">Close</button>
+    <button type="button" class="btn btn-ghost" id="mailCopy">Copy the mail</button>
+    <button type="button" class="btn btn-primary" id="mailGo">Copy &amp; open WeTransfer</button>
+  </div>
+</dialog>
+
+<dialog id="themesDialog" class="settings themes-dialog" aria-label="Themes">
+  <form method="dialog" onsubmit="return false">
+    <header class="dialog-head">
+      <h2>Themes</h2>
+      <button type="button" class="icon-btn" id="themesClose" aria-label="Close">✕</button>
+    </header>
+    <div class="dialog-body">
+      <p class="hint">Pick a theme and click <b>Use</b>. Your choice is kept in this browser; the app itself does not change.</p>
+      <div id="themeGrid" class="theme-grid"></div>
+
+      <section class="theme-surfaces">
+        <div class="field-head">
+          <span>Surface</span>
+          <span class="field-actions"><small class="muted small">applies to every theme</small></span>
+        </div>
+        <div id="surfaceModes" class="surface-modes" role="group" aria-label="Surface style"></div>
+        <p id="surfaceHint" class="hint surface-hint" aria-live="polite"></p>
+      </section>
+
+      <section class="theme-maker">
+        <div class="field-head">
+          <span>Make your own</span>
+          <span class="field-actions">
+            <button type="button" class="btn btn-ghost btn-mini" id="themeRandom" title="Pick a random hue">Surprise me</button>
+          </span>
+        </div>
+        <label class="theme-slider">
+          <span>Hue <b id="themeHueLabel">32°</b></span>
+          <input type="range" id="themeHue" min="0" max="359" step="1" value="32">
+        </label>
+        <div class="theme-modes" role="group" aria-label="Dark or light">
+          <button type="button" class="btn btn-ghost btn-mini" id="themeDark" aria-pressed="true">Dark</button>
+          <button type="button" class="btn btn-ghost btn-mini" id="themeLight" aria-pressed="false">Light</button>
+        </div>
+        <div id="themePreview" class="theme-preview">
+          <span class="tp-bg"></span><span class="tp-panel"></span><span class="tp-panel2"></span>
+          <span class="tp-text"></span><span class="tp-accent"></span><span class="tp-line"></span>
+        </div>
+        <div class="theme-save">
+          <input id="themeName" type="text" placeholder="Name of your theme" autocomplete="off" maxlength="40">
+          <button type="button" class="btn btn-primary btn-mini" id="themeSave">Save and use</button>
+        </div>
+        <small id="themeSavedNote" class="muted small" hidden>Saved.</small>
+      </section>
+    </div>
+    <footer class="dialog-foot">
+      <button type="button" class="btn btn-ghost" id="themesDone">Done</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog id="columnsDialog" class="settings columns-dialog" aria-label="Columns">
+  <div class="dialog-head">
+    <h2>Columns</h2>
+    <button type="button" class="icon-btn" id="columnsClose" aria-label="Close">✕</button>
+  </div>
+  <div class="dialog-body">
+    <p class="hint">Tick what you want to see and drag a row to set the order. Your choice is kept in this browser.</p>
+    <ul id="columnList" class="column-list"></ul>
+    <p class="hint">Project always stays visible; the star and the play button keep their fixed spot. In a narrow window the app hides Plugins, Category, Size and Changed by itself, even when they are ticked here.</p>
+  </div>
+  <div class="dialog-foot">
+    <button type="button" class="btn btn-ghost" id="columnsReset">Reset to default</button>
+    <button type="button" class="btn btn-primary" id="columnsDone">Done</button>
+  </div>
+</dialog>
+
+<div id="toast" class="toast" hidden></div>
+<script src="/themes.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

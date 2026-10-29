@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+dist/
+build/
+packaging/.venv/
+*.db
+*.db-wal
+*.db-shm
+*.scan.json
+*.scan.log
+.DS_Store
+.pytest_cache/
+*.zip

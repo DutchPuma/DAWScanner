@@ -1,0 +1,3 @@
+# Test- en buildgereedschap. Niet nodig om de app te draaien.
+-r requirements.txt
+pytest==9.1.1

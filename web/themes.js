@@ -1,0 +1,349 @@
+/* Thema's voor Scanur.
+ *
+ * Een thema is maar drie dingen: een tint (hue), een modus (donker of licht)
+ * en een naam. Alle kleuren komen uit `palette()`, zodat een gegenereerd thema
+ * net zo compleet is als een ingebouwd thema: achtergrond, panelen, randen,
+ * tekst, accent, waarschuwingen en de gekleurde badges.
+ *
+ * De keuze staat in localStorage; `boot()` zet de variabelen op :root nog vóór
+ * de eerste tekening, zodat je geen flits van het standaardthema ziet.
+ */
+(function () {
+  const ACTIVE_KEY = "scanur.theme";
+  const CUSTOM_KEY = "scanur.themes";
+  const SURFACE_KEY = "scanur.surface";
+
+  // Het eerste thema is precies de kleuren die de app altijd had; de rest
+  // komt uit de generator.
+  const MIDDERNACHT = {
+    "--bg": "#0d1015",
+    "--bg-rgb": "13, 16, 21",
+    "--bg-soft": "#11151c",
+    "--panel": "#141922",
+    "--panel-2": "#1a212c",
+    "--panel-3": "#202936",
+    "--line": "#232c3a",
+    "--line-soft": "#1c2430",
+    "--line-strong": "#33415a",
+    "--text": "#e8edf6",
+    "--text-soft": "#b9c4d6",
+    "--muted": "#8b97ab",
+    "--muted-2": "#637086",
+    "--accent": "#ff9f1c",
+    "--accent-rgb": "255, 159, 28",
+    "--accent-2": "#ffb43c",
+    "--accent-3": "#f27c0c",
+    "--accent-text": "#ffd08a",
+    "--accent-ink": "#221302",
+    "--accent-soft": "rgba(255, 159, 28, 0.12)",
+    "--accent-line": "rgba(255, 159, 28, 0.45)",
+    "--red": "#ff6470",
+    "--red-rgb": "255, 100, 112",
+    "--red-2": "#ff4050",
+    "--red-text": "#ffc2c7",
+    "--red-soft": "rgba(255, 100, 112, 0.12)",
+    "--green": "#3dd6a3",
+    "--green-rgb": "61, 214, 163",
+    "--green-soft": "rgba(61, 214, 163, 0.12)",
+    "--blue": "#76a7ff",
+    "--blue-rgb": "118, 167, 255",
+    "--blue-text": "#d3e2ff",
+    "--violet": "#b9a6ff",
+    "--violet-rgb": "185, 166, 255",
+    "--shadow": "0 18px 50px rgba(0, 0, 0, 0.45)",
+  };
+
+  const BUILTIN = [
+    { id: "middernacht", name: "Midnight", hue: 32, mode: "dark", vars: MIDDERNACHT },
+    { id: "studio", name: "Studio", hue: 212, mode: "dark" },
+    { id: "mint", name: "Mint", hue: 162, mode: "dark" },
+    { id: "magenta", name: "Magenta", hue: 312, mode: "dark" },
+    { id: "papier", name: "Paper", hue: 34, mode: "light" },
+    { id: "daglicht", name: "Daylight", hue: 214, mode: "light" },
+  ];
+
+  /* Oppervlaktestijlen staan los van het thema: je kiest een tint en een
+   * materiaal. `vlak` is de app zoals hij altijd was. */
+  const SURFACES = [
+    { id: "vlak", name: "Standard", hint: "Solid panels with a soft edge." },
+    { id: "glas", name: "Glass", hint: "Translucent panels with blur; the colour cloud behind the app shows through." },
+    { id: "neon", name: "Neon", hint: "Accent glow along edges, buttons and the active row." },
+    { id: "mat", name: "Matte", hint: "Flat and quiet: no shadow, no gloss, just edges." },
+  ];
+
+  function surfaceId(value) {
+    return SURFACES.some((item) => item.id === value) ? value : "vlak";
+  }
+
+  function surface() {
+    try {
+      return surfaceId(window.localStorage.getItem(SURFACE_KEY));
+    } catch {
+      return "vlak";
+    }
+  }
+
+  /* Glas maakt de panelen van het thema zelf doorschijnend. Zo houdt elk thema
+   * zijn eigen tint — ook Middernacht, dat niet uit de generator komt — en
+   * blijft de tekst leesbaar: de panelen zijn transparant, niet weg. */
+  const GLASS_ALPHA = {
+    "--panel": 0.62,
+    "--panel-2": 0.7,
+    "--panel-3": 0.8,
+    "--bg-soft": 0.6,
+    "--line": 0.75,
+    "--line-soft": 0.6,
+    "--line-strong": 0.85,
+  };
+
+  function withAlpha(color, alpha) {
+    const match = /^#([0-9a-f]{6})$/i.exec(String(color).trim());
+    if (!match) return color;
+    const n = parseInt(match[1], 16);
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+  }
+
+  function glassVars(base) {
+    const vars = {};
+    for (const [name, alpha] of Object.entries(GLASS_ALPHA)) {
+      vars[name] = withAlpha(base[name], alpha);
+    }
+    return vars;
+  }
+
+  function varsFor(theme, surfaceOverride) {
+    const material = surfaceOverride || surface();
+    const vars = { ...(theme.vars || palette(theme.hue, theme.mode)) };
+    if (material === "glas") Object.assign(vars, glassVars(vars));
+    if (material === "mat") vars["--shadow"] = "none";
+    if (material === "neon") {
+      vars["--shadow"] = "0 0 0 1px rgba(var(--accent-rgb), 0.16), 0 20px 50px rgba(0, 0, 0, 0.5)";
+    }
+    return vars;
+  }
+
+  function hslToRgb(h, s, l) {
+    const hue = ((h % 360) + 360) % 360;
+    const sat = Math.min(1, Math.max(0, s / 100));
+    const light = Math.min(1, Math.max(0, l / 100));
+    const c = (1 - Math.abs(2 * light - 1)) * sat;
+    const x = c * (1 - Math.abs(((hue / 60) % 2) - 1));
+    const m = light - c / 2;
+    let rgb;
+    if (hue < 60) rgb = [c, x, 0];
+    else if (hue < 120) rgb = [x, c, 0];
+    else if (hue < 180) rgb = [0, c, x];
+    else if (hue < 240) rgb = [0, x, c];
+    else if (hue < 300) rgb = [x, 0, c];
+    else rgb = [c, 0, x];
+    return rgb.map((value) => Math.round((value + m) * 255));
+  }
+
+  function hex(h, s, l) {
+    return "#" + hslToRgb(h, s, l).map((v) => v.toString(16).padStart(2, "0")).join("");
+  }
+
+  function triple(h, s, l) {
+    return hslToRgb(h, s, l).join(", ");
+  }
+
+  /* Een volledige set CSS-variabelen voor één tint en modus. */
+  function palette(hue, mode) {
+    const dark = mode !== "light";
+    const h = ((hue % 360) + 360) % 360;
+    if (dark) {
+      const accent = hex(h, 92, 58);
+      return {
+        "--bg": hex(h, 24, 6),
+        "--bg-rgb": triple(h, 24, 6),
+        "--bg-soft": hex(h, 22, 9),
+        "--panel": hex(h, 20, 11),
+        "--panel-2": hex(h, 19, 14),
+        "--panel-3": hex(h, 18, 17),
+        "--line": hex(h, 18, 21),
+        "--line-soft": hex(h, 18, 17),
+        "--line-strong": hex(h, 20, 29),
+        "--text": hex(h, 16, 94),
+        "--text-soft": hex(h, 14, 82),
+        "--muted": hex(h, 12, 63),
+        "--muted-2": hex(h, 10, 45),
+        "--accent": accent,
+        "--accent-rgb": triple(h, 92, 58),
+        "--accent-2": hex(h, 92, 68),
+        "--accent-3": hex(h, 88, 47),
+        "--accent-text": hex(h, 90, 79),
+        "--accent-ink": hex(h, 60, 8),
+        "--accent-soft": `rgba(${triple(h, 92, 58)}, 0.12)`,
+        "--accent-line": `rgba(${triple(h, 92, 58)}, 0.45)`,
+        "--red": hex(355, 84, 68),
+        "--red-rgb": triple(355, 84, 68),
+        "--red-2": hex(355, 86, 56),
+        "--red-text": hex(355, 90, 84),
+        "--red-soft": `rgba(${triple(355, 84, 68)}, 0.12)`,
+        "--green": hex(158, 64, 56),
+        "--green-rgb": triple(158, 64, 56),
+        "--green-soft": `rgba(${triple(158, 64, 56)}, 0.12)`,
+        "--blue": hex(218, 96, 74),
+        "--blue-rgb": triple(218, 96, 74),
+        "--blue-text": hex(218, 100, 88),
+        "--violet": hex(258, 96, 82),
+        "--violet-rgb": triple(258, 96, 82),
+        "--shadow": "0 18px 50px rgba(0, 0, 0, 0.5)",
+        "--scheme": "dark",
+      };
+    }
+    return {
+      "--bg": hex(h, 26, 95),
+      "--bg-rgb": triple(h, 26, 95),
+      "--bg-soft": hex(h, 26, 98),
+      "--panel": hex(h, 30, 99),
+      "--panel-2": hex(h, 26, 96),
+      "--panel-3": hex(h, 24, 92),
+      "--line": hex(h, 18, 86),
+      "--line-soft": hex(h, 18, 90),
+      "--line-strong": hex(h, 18, 74),
+      "--text": hex(h, 26, 14),
+      "--text-soft": hex(h, 16, 30),
+      "--muted": hex(h, 10, 42),
+      "--muted-2": hex(h, 9, 55),
+      // Op een lichte achtergrond moet het accent donker genoeg zijn om als
+      // tekst te lezen; daarom zit het hier lager in helderheid dan in donker.
+      "--accent": hex(h, 76, 38),
+      "--accent-rgb": triple(h, 76, 38),
+      "--accent-2": hex(h, 78, 46),
+      "--accent-3": hex(h, 80, 30),
+      "--accent-text": hex(h, 72, 30),
+      "--accent-ink": hex(h, 90, 97),
+      "--accent-soft": `rgba(${triple(h, 76, 38)}, 0.12)`,
+      "--accent-line": `rgba(${triple(h, 76, 38)}, 0.4)`,
+      "--red": hex(355, 68, 48),
+      "--red-rgb": triple(355, 68, 48),
+      "--red-2": hex(355, 72, 40),
+      "--red-text": hex(355, 70, 34),
+      "--red-soft": `rgba(${triple(355, 68, 48)}, 0.1)`,
+      "--green": hex(160, 66, 32),
+      "--green-rgb": triple(160, 66, 32),
+      "--green-soft": `rgba(${triple(160, 66, 32)}, 0.1)`,
+      "--blue": hex(218, 78, 48),
+      "--blue-rgb": triple(218, 78, 48),
+      "--blue-text": hex(218, 70, 32),
+      "--violet": hex(258, 58, 52),
+      "--violet-rgb": triple(258, 58, 52),
+      "--shadow": "0 18px 40px rgba(20, 25, 40, 0.16)",
+      "--scheme": "light",
+    };
+  }
+
+  function isTheme(value) {
+    return Boolean(value)
+      && typeof value.name === "string"
+      && Number.isFinite(Number(value.hue))
+      && (value.mode === "dark" || value.mode === "light");
+  }
+
+  function readJSON(key, fallback) {
+    try {
+      const raw = window.localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function writeJSON(key, value) {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      /* opslag geblokkeerd: het thema geldt dan alleen deze sessie */
+    }
+  }
+
+  function custom() {
+    const stored = readJSON(CUSTOM_KEY, []);
+    return Array.isArray(stored) ? stored.filter(isTheme) : [];
+  }
+
+  function apply(theme) {
+    const vars = varsFor(theme);
+    const root = document.documentElement;
+    for (const [name, value] of Object.entries(vars)) {
+      if (name === "--scheme") continue;
+      root.style.setProperty(name, value);
+    }
+    root.dataset.scheme = theme.mode;
+    root.dataset.theme = theme.id || "eigen";
+    root.dataset.surface = surface();
+    writeJSON(ACTIVE_KEY, theme);
+    return vars;
+  }
+
+  /* Wisselen van oppervlak herberekent de kleuren, want glas heeft andere
+   * paneelwaarden dan vlak. */
+  function setSurface(id) {
+    const clean = surfaceId(id);
+    try {
+      window.localStorage.setItem(SURFACE_KEY, clean);
+    } catch {
+      /* opslag geblokkeerd: geldt alleen deze sessie */
+    }
+    apply(current());
+    return clean;
+  }
+
+  function current() {
+    const stored = readJSON(ACTIVE_KEY, null);
+    if (isTheme(stored)) return stored;
+    return BUILTIN[0];
+  }
+
+  function saveCustom(theme) {
+    const id = theme.id || `eigen-${Date.now().toString(36)}`;
+    const clean = { id, name: theme.name.trim() || "Custom theme", hue: Number(theme.hue), mode: theme.mode };
+    const list = custom().filter((item) => item.id !== id);
+    list.push(clean);
+    writeJSON(CUSTOM_KEY, list);
+    return clean;
+  }
+
+  function removeCustom(id) {
+    const list = custom().filter((item) => item.id !== id);
+    writeJSON(CUSTOM_KEY, list);
+    const active = current();
+    if (active && active.id === id) apply(BUILTIN[0]);
+  }
+
+  function list() {
+    return [...BUILTIN, ...custom()];
+  }
+
+  function boot() {
+    const theme = current();
+    const vars = varsFor(theme);
+    const root = document.documentElement;
+    for (const [name, value] of Object.entries(vars)) {
+      if (name === "--scheme") continue;
+      root.style.setProperty(name, value);
+    }
+    root.dataset.scheme = theme.mode;
+    root.dataset.theme = theme.id || "eigen";
+    root.dataset.surface = surface();
+  }
+
+  window.ScanurThemes = {
+    BUILTIN,
+    SURFACES,
+    surface,
+    setSurface,
+    boot,
+    palette,
+    varsFor,
+    apply,
+    current,
+    list,
+    saveCustom,
+    removeCustom,
+    isTheme,
+  };
+
+  boot();
+})();
