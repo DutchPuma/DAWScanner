@@ -132,6 +132,11 @@ def mixer_events(inserts, *, base: int = 0, slots: int = 10) -> list[bytes]:
             events.append(event(201, text("Fruity Wrapper")))
             events.append(event(212, struct.pack("<13i", insert["index"], slot, 2, *([0] * 10))))
             events.append(event(203, text(name)))
+        if "routes" in insert:
+            # Eén byte per doel-insert (0 = master); FL 25 laat de nullen aan het eind weg.
+            targets = insert["routes"]
+            size = (max(targets) + 1 if targets else 1) if insert.get("trimmed") else 127
+            events.append(event(235, bytes(1 if i in targets else 0 for i in range(size))))
 
     payload = bytearray()
 
@@ -146,6 +151,9 @@ def mixer_events(inserts, *, base: int = 0, slots: int = 10) -> list[bytes]:
         for slot in range(slots):
             record(0, insert["index"], slot, 1)
             record(1, insert["index"], slot, 12800)
+    for insert in inserts:
+        for target, level in insert.get("send_levels", {}).items():
+            record(64 + target, insert["index"], 0, level)
     for insert in inserts:
         record(192, insert["index"], 0, insert.get("volume", 12800))
         record(193, insert["index"], 0, insert.get("pan", 0))

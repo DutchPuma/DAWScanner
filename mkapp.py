@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Bouw een installeerbaar pakket van FLP Scanner: een .dmg voor macOS, een .exe voor Windows.
+"""Bouw een installeerbaar pakket van Scanner: een .dmg voor macOS, een .exe voor Windows.
 
 Gebruik:
     python3.12 mkapp.py                    # bouwt voor het systeem waarop je dit draait
     python3.12 mkapp.py --target windows   # op Windows: één .exe
     python3.12 mkapp.py --version 1.2      # versie in de .app en in de naam
 
-macOS levert ``dist/FLP Scanner.app`` en een schijfkopie met daarin de app en
+macOS levert ``dist/Scanner.app`` en een schijfkopie met daarin de app en
 een verwijzing naar Programma's, dus installeren is slepen. Vraagt de Python
 waarmee je bouwt om beide architecturen (zoals de installatie van python.org),
 dan wordt de app universal2: één .dmg voor Intel én Apple Silicon. Een M2 en een
 M4 hebben dezelfde architectuur en gebruiken dus hetzelfde bestand.
 
-Windows levert ``dist/FLP-Scanner-<bits>bit.exe``. PyInstaller bouwt niet over
+Windows levert ``dist/Scanner-<bits>bit.exe``. PyInstaller bouwt niet over
 platforms heen, dus die .exe moet op Windows gebouwd worden; 32-bits vraagt een
 32-bits Python. Draai dit script daar twee keer, één keer met de 64-bits en één
 keer met de 32-bits Python — de bits van de Python die het script draait komen in
@@ -35,9 +35,11 @@ import sys
 import tempfile
 from pathlib import Path
 
-APP_NAME = "FLP Scanner"
+APP_NAME = "Scanner"
+# De bundel-ID blijft de oude: macOS koppelt toestemmingen (Volledige schijftoegang,
+# microfoon) aan deze ID; een nieuwe ID zou je die allemaal opnieuw laten geven.
 BUNDLE_ID = "com.scanur.flpscanner"
-DEFAULT_VERSION = "1.2.0"
+DEFAULT_VERSION = "1.4.0"
 
 HERE = Path(__file__).resolve().parent
 ENTRY = HERE / "server.py"
@@ -56,7 +58,11 @@ def ensure_builder() -> None:
     krijgt het bouwen een eigen omgeving in ``packaging/.venv``. Draait dit
     script daar al (of is PyInstaller al te importeren), dan gebeurt er niets.
     """
-    if importlib.util.find_spec("PyInstaller") is not None:
+    engine_ready = all(
+        importlib.util.find_spec(name) is not None
+        for name in ("numpy", "pyflp", "pedalboard", "soundfile")
+    )
+    if importlib.util.find_spec("PyInstaller") is not None and engine_ready:
         return
     venv = PACKAGING / ".venv"
     python = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python3")
@@ -64,7 +70,7 @@ def ensure_builder() -> None:
         print(f"Bouwt een eigen omgeving in {venv}")
         subprocess.run([sys.executable, "-m", "venv", str(venv)], check=True)
     print("Zet PyInstaller in die omgeving")
-    packages = ["pyinstaller"]
+    packages = ["pyinstaller", "-r", str(HERE / "requirements-engine.txt")]
     if sys.platform in ("darwin", "win32"):
         # Het venster van de app komt van pywebview. Op macOS levert WKWebView
         # het webdeel, op Windows WebView2 (Edge) via pythonnet; het pakket moet
@@ -106,8 +112,13 @@ def target_arch() -> str | None:
     één architectuur (bijvoorbeeld een installatie via Homebrew), dan bouwen we
     die ene; de app werkt dan alleen op die soort Mac.
     """
+    # De render-engine brengt numpy en pedalboard mee; die worden per
+    # architectuur geïnstalleerd, niet universal2. Een universal2-build faalt
+    # dan in PyInstaller ("not a fat binary"). Daarom bouwen we voor de chip
+    # van deze Mac, tenzij SCANNER_UNIVERSAL=1 erom vraagt (en de wheels dat
+    # ook echt zijn).
     archs = python_archs()
-    if {"x86_64", "arm64"} <= set(archs):
+    if os.environ.get("SCANNER_UNIVERSAL") == "1" and {"x86_64", "arm64"} <= set(archs):
         return "universal2"
     return own_arch()
 
@@ -126,6 +137,17 @@ def pyinstaller_args(name: str, windowed: bool, onefile: bool) -> list[str]:
     ]
     for module in EXCLUDES:
         args += ["--exclude-module", module]
+    # De render-engine (engine/) draait in hetzelfde pakket, gestart met --render.
+    # pedalboard en soundfile hebben eigen binaire bibliotheken (JUCE, libsndfile)
+    # en pyflp laadt zijn event-klassen dynamisch: daarom alles meenemen.
+    args += [
+        "--hidden-import", "engine.cli",
+        "--collect-submodules", "engine",
+        "--collect-all", "pedalboard",
+        "--collect-all", "soundfile",
+        "--collect-all", "_soundfile_data",
+        "--collect-submodules", "pyflp",
+    ]
     if sys.platform == "darwin":
         # pywebview laadt zijn backend tijdens het starten, dus PyInstaller ziet
         # die import niet vanzelf; zonder deze regels opent de app in een pakket
@@ -166,6 +188,14 @@ def stamp_bundle_version(app: Path, version: str) -> None:
     info["CFBundleShortVersionString"] = version
     info["CFBundleVersion"] = version
     info["CFBundleName"] = APP_NAME
+    # De app is ook een lokale server. Zonder deze regel zet macOS hem op de
+    # achtergrond in App Nap, en dan doet een verzoek aan /api/insights er
+    # tientallen seconden over terwijl dezelfde query los 0,4 s kost.
+    info["NSAppSleepDisabled"] = True
+    # Zonder deze zin stopt macOS de app zodra een sessie de microfoon vraagt.
+    info["NSMicrophoneUsageDescription"] = (
+        "Scanner records vocals and instruments in a session when you press Rec."
+    )
     with open(path, "wb") as handle:
         plistlib.dump(info, handle)
 
@@ -173,12 +203,13 @@ def stamp_bundle_version(app: Path, version: str) -> None:
 def sign_identity() -> str | None:
     """De identiteit waarmee we ondertekenen, als de bouwer er een heeft.
 
-    Zet ``SCANUR_SIGN_IDENTITY`` op bijvoorbeeld ``Developer ID Application:
+    Zet ``SCANNER_SIGN_IDENTITY`` op bijvoorbeeld ``Developer ID Application:
     Jouw Naam (TEAMID)`` om met een echt Apple-certificaat te ondertekenen.
     Zonder die variabele ondertekenen we ad-hoc: geldig voor deze Mac, maar
     zonder naam die macOS herkent.
     """
-    return os.environ.get("SCANUR_SIGN_IDENTITY", "").strip() or None
+    value = os.environ.get("SCANNER_SIGN_IDENTITY") or os.environ.get("SCANUR_SIGN_IDENTITY") or ""
+    return value.strip() or None
 
 
 def resign_bundle(app: Path) -> str:
@@ -263,7 +294,7 @@ def build_macos(version: str) -> int:
     label = "universal" if "arm64" in archs and "x86_64" in archs else (archs or arch or "onbekend")
     print(f"app: {app} ({archs or arch}), handtekening: {signed}")
 
-    dmg = DIST / f"FLP-Scanner-macOS-{label}.dmg"
+    dmg = DIST / f"Scanner-macOS-{label}.dmg"
     make_dmg(app, dmg)
     if signed == "ad-hoc":
         print(
@@ -272,7 +303,7 @@ def build_macos(version: str) -> int:
             "Mac vertrouwt. Komt hij via internet of AirDrop ergens anders binnen, dan houdt "
             "Gatekeeper hem tegen: rechtsklik op de app en kies Open, of\n"
             f"  xattr -dr com.apple.quarantine \"/Applications/{APP_NAME}.app\"\n"
-            "Ondertekenen met een Developer ID? Zet SCANUR_SIGN_IDENTITY en bouw opnieuw."
+            "Ondertekenen met een Developer ID? Zet SCANNER_SIGN_IDENTITY en bouw opnieuw."
         )
     return 0
 
@@ -284,7 +315,7 @@ def build_windows(version: str) -> int:
         return 1
 
     bits = struct.calcsize("P") * 8
-    name = f"FLP-Scanner-{bits}bit"
+    name = f"Scanner-{bits}bit"
     args = pyinstaller_args(name, windowed=True, onefile=True)
     args += ["--icon", str(ico)]
     run_pyinstaller(args)
@@ -305,7 +336,7 @@ def build_windows(version: str) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Bouw een pakket van FLP Scanner.")
+    parser = argparse.ArgumentParser(description="Bouw een pakket van Scanner.")
     parser.add_argument("--target", choices=("macos", "windows"), default=None,
                         help="waarvoor je bouwt (standaard: dit systeem)")
     parser.add_argument("--version", default=DEFAULT_VERSION, help=f"versienummer (standaard {DEFAULT_VERSION})")

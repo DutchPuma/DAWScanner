@@ -1,0 +1,6 @@
+# Render-engine (engine/): FLP's offline afspelen met mixer, effecten en VST3.
+# pyflp staat vast op 2.2.1: engine/pyflp_compat.py patcht interne klassen.
+numpy==2.3.4
+pyflp==2.2.1
+pedalboard==0.9.26
+soundfile==0.14.0

@@ -49,7 +49,7 @@ def available(platform: str | None = None) -> bool:
 def download(destination: str, opener=None) -> str:
     """Haal de bootstrapper op naar ``destination`` en geef dat pad terug."""
     fetch = opener or urllib.request.urlopen
-    request = urllib.request.Request(BOOTSTRAPPER_URL, headers={"User-Agent": "FLP Scanner"})
+    request = urllib.request.Request(BOOTSTRAPPER_URL, headers={"User-Agent": "Scanner"})
     total = 0
     with fetch(request, timeout=TIMEOUT) as response, open(destination, "wb") as handle:
         while True:

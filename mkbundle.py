@@ -209,7 +209,7 @@ HEADER = r"""#!/usr/bin/env bash
 #   ./@@FILENAME@@ --uninstall      remove
 #   ./@@FILENAME@@ --info           show name, version and location
 #
-# Needs: bash, tar, gzip, sha256sum (coreutils).
+# Needs: bash, tar, gzip, and sha256sum (coreutils) or shasum (macOS).
 if [ -z "${BASH_VERSION:-}" ]; then
   echo "this file has to be run with bash" >&2
   exit 1
@@ -286,8 +286,32 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
-if command -v realpath >/dev/null 2>&1; then
+# Maak het installatiepad absoluut en ruim . en .. op. GNU realpath -m doet dat
+# in één keer, maar BSD (macOS) kent die optie niet; daar lossen we het zelf op
+# in plaats van het hele script te laten stoppen met een usage-regel.
+abs_path() {
+  case "$1" in
+    /*) pad="$1" ;;
+    *) pad="$PWD/$1" ;;
+  esac
+  uit=""
+  oud_ifs="$IFS"
+  IFS=/
+  for deel in $pad; do
+    case "$deel" in
+      ""|.) ;;
+      ..) uit="${uit%/*}" ;;
+      *) uit="$uit/$deel" ;;
+    esac
+  done
+  IFS="$oud_ifs"
+  printf '%s\n' "${uit:-/}"
+}
+
+if [ "$(realpath -m -- / 2>/dev/null)" = "/" ]; then
   PREFIX="$(realpath -m -- "$PREFIX")"
+else
+  PREFIX="$(abs_path "$PREFIX")"
 fi
 
 APP_DIR="$PREFIX/share/$BUNDLE_SLUG"
@@ -312,7 +336,9 @@ show_info() {
 
 verify_payload() {
   command -v tar >/dev/null 2>&1 || die "tar is missing"
-  command -v sha256sum >/dev/null 2>&1 || die "sha256sum is missing (coreutils)"
+  if ! command -v sha256sum >/dev/null 2>&1 && ! command -v shasum >/dev/null 2>&1; then
+    die "sha256sum (coreutils) or shasum is missing"
+  fi
   [ -r "$SELF" ] || die "cannot read $SELF"
   local size
   size="$(wc -c < "$SELF")"
@@ -322,7 +348,12 @@ verify_payload() {
   trap 'rm -rf "${tmp:-}" "${stage:-}"' EXIT
   tail -c +"$((PAYLOAD_OFFSET + 1))" -- "$SELF" > "$tmp/data.tar.gz"
   local got
-  read -r got _ < <(sha256sum "$tmp/data.tar.gz")
+  # macOS heeft geen sha256sum maar wel shasum -a 256; beide geven hetzelfde.
+  if command -v sha256sum >/dev/null 2>&1; then
+    read -r got _ < <(sha256sum "$tmp/data.tar.gz")
+  else
+    read -r got _ < <(shasum -a 256 "$tmp/data.tar.gz")
+  fi
   [ "$got" = "$PAYLOAD_SHA256" ] || die "the installer is damaged (sha256 does not match)"
 }
 

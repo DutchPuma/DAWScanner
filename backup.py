@@ -19,7 +19,9 @@ import time
 import urllib.request
 
 BACKUP_FOLDER = "backups"
-BACKUP_PREFIX = "scanur-index-"
+BACKUP_PREFIX = "scanner-index-"
+# Kopieën van voor de naamswijziging (Scanur) blijven gewoon meetellen.
+OLD_PREFIXES = ("scanur-index-",)
 BACKUP_SUFFIX = ".sqlite3"
 # Eén kopie bewaren: elke nieuwe kopie vervangt de vorige. Twee kopieën van een
 # index van een halve gigabyte kosten een gigabyte aan ruimte voor een verschil
@@ -38,7 +40,7 @@ def backup_folder(db_path: str) -> str:
 
 
 def _is_backup(name: str) -> bool:
-    return name.startswith(BACKUP_PREFIX) and name.endswith(BACKUP_SUFFIX)
+    return name.startswith((BACKUP_PREFIX, *OLD_PREFIXES)) and name.endswith(BACKUP_SUFFIX)
 
 
 def list_backups(db_path: str) -> list[dict]:
@@ -254,7 +256,7 @@ class AutoBackup:
         if self._thread is not None:
             return
         self._thread = threading.Thread(
-            target=self._loop, name="scanur-index-backup", daemon=True
+            target=self._loop, name="scanner-index-backup", daemon=True
         )
         self._thread.start()
 

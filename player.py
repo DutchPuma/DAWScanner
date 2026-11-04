@@ -178,6 +178,9 @@ def _channel_payload(project_id: int, channel: dict, sample: dict | None, versio
         "pan": round(channel["pan"], 3),
         "root": channel["root"],
         "fine": channel["fine"],
+        # FL's sample settings: normalized to full scale before it plays, and/or polarity flipped.
+        "normalize": bool(channel.get("normalize")),
+        "invert": bool(channel.get("invert")),
     }
 
 
@@ -318,9 +321,14 @@ def _build_payload(project: dict, samples: dict[str, dict], cache: SongCache) ->
         })
 
     audio_clips = []
+    # Clips op de playlist waarvan de opname niet te vinden is: die spelen niet,
+    # maar ze bestaan wel. Zonder deze telling meldde de speler "geen clips"
+    # terwijl alleen de samplemap op deze computer ontbrak.
+    clips_without_audio = 0
     for clip in song["channel_clips"]:
         channel = by_iid.get(clip["channel"])
         if channel is None or not channel["audio_url"]:
+            clips_without_audio += 1
             continue
         audio_clips.append({
             "pos": clip["position"],
@@ -346,7 +354,13 @@ def _build_payload(project: dict, samples: dict[str, dict], cache: SongCache) ->
     silent = [channel for channel in channels if not channel["audio_url"]]
 
     warnings: list[str] = []
-    if not patterns and not audio_clips:
+    if not patterns and not audio_clips and clips_without_audio:
+        warnings.append(
+            f"The arrangement has {clips_without_audio} audio "
+            f"{'clip' if clips_without_audio == 1 else 'clips'}, but the recordings were not "
+            "found on this computer. Add the folder with your samples in Settings, or use Fix samples."
+        )
+    elif not patterns and not audio_clips:
         warnings.append("No notes or audio clips found; this project cannot be played.")
     if patterns and not clips and not audio_clips:
         warnings.append("No playlist arrangement; the player uses one pattern.")
@@ -376,6 +390,7 @@ def _build_payload(project: dict, samples: dict[str, dict], cache: SongCache) ->
         "mixer": _mixer_payload(inserts, routed),
         "master_gain": round(min(2.0, master_gain if master_gain is not None else 1.0), 4),
         "stats": {
+            "clips_without_audio": clips_without_audio,
             "patterns": len(patterns),
             "notes": sum(len(pattern["notes"]) for pattern in patterns),
             "playable": len(playable),
@@ -395,3 +410,177 @@ def sample_path(
     if paths is None:
         paths = SamplePaths()
     return paths.get(conn, project, cache).get(channel_iid)
+
+
+# ---------------------------------------------------------------- Logic Pro
+
+class LogicCache:
+    """Gelezen Logic-tijdlijnen, per bundel, ververst zodra ProjectData verandert."""
+
+    def __init__(self, size: int = CACHE_SIZE):
+        self._size = size
+        self._lock = threading.Lock()
+        self._items: OrderedDict[str, tuple[float, int, dict]] = OrderedDict()
+
+    def get(self, bundle: str) -> dict:
+        import logic_arrange
+
+        data_path = logic_arrange.project_data_path(bundle)
+        if not data_path:
+            raise PlayerError("this Logic project has no ProjectData to read")
+        try:
+            stat = os.stat(data_path)
+        except OSError as exc:
+            raise PlayerError(f"project file not found: {exc.strerror or exc}") from exc
+        with self._lock:
+            hit = self._items.get(bundle)
+            if hit and hit[0] == stat.st_mtime and hit[1] == stat.st_size:
+                self._items.move_to_end(bundle)
+                return hit[2]
+        arrangement = logic_arrange.read_bundle(bundle)
+        if arrangement is None:
+            raise PlayerError("the Logic project could not be read")
+        with self._lock:
+            self._items[bundle] = (stat.st_mtime, stat.st_size, arrangement)
+            self._items.move_to_end(bundle)
+            while len(self._items) > self._size:
+                self._items.popitem(last=False)
+        return arrangement
+
+
+def logic_file_map(conn, project: dict, cache: "LogicCache") -> dict[int, str]:
+    """{kanaal-iid: pad} voor de audiobestanden op de tijdlijn van een Logic-project.
+
+    Kanaal-iid = plaats van het bestand in de gesorteerde lijst; de URL's van
+    de speler en dit overzicht gebruiken dezelfde volgorde.
+    """
+    import logic_arrange
+
+    arrangement = cache.get(project["path"])
+    known: dict[str, str] = {}
+    for row in _sample_lookup(conn, project["id"]).values():
+        if row.get("resolved"):
+            known[os.path.basename(row["resolved"]).casefold()] = row["resolved"]
+    result: dict[int, str] = {}
+    for iid, file_id in enumerate(sorted(arrangement["files"])):
+        path = logic_arrange.resolve_file(arrangement["files"][file_id], project["path"], known)
+        if path:
+            result[iid] = path
+    return result
+
+
+def _logic_mixer(tracks: dict) -> dict | None:
+    """De Logic-mixer in de vorm van de FLP-mixer: ter informatie, niet toegepast.
+
+    De faders worden in de speler niet toegepast: zonder de plugins die in
+    Logic het volume terugbrengen klinken bewerkte sporen dan veel te zacht.
+    Renderen "with mixer" past ze wel toe.
+    """
+    rows = []
+    for number, track in sorted(tracks.items()):
+        if not track.get("mixer"):
+            continue
+        pan = track.get("pan", 64)
+        rows.append({
+            "index": number,
+            "name": track.get("name") or f"Track {number}",
+            "db": track.get("volume_db") if track.get("volume_db") is not None else -144.0,
+            "pan": round(max(-1.0, min(1.0, (pan - 64) / (64 if pan < 64 else 63))), 2),
+            "effects": [],
+        })
+    if not rows:
+        return None
+    return {"master": {"db": None, "effects": []}, "inserts": rows, "routed": False, "choices": [], "logic": True}
+
+
+def build_logic_payload(conn, project: dict, cache: "LogicCache") -> dict:
+    """De speler-payload voor een Logic-project: audioregio's als clips op de tijdlijn."""
+    arrangement = cache.get(project["path"])
+    paths = logic_file_map(conn, project, cache)
+    bpm = float(arrangement["tempo"] or project.get("tempo") or 120.0)
+    if not 20 <= bpm <= 1000:
+        bpm = 120.0
+    ppq = arrangement["ppq"]
+    version = f"?v={int(float(project.get('mtime') or 0))}"
+    order = sorted(arrangement["files"])
+    iid_of = {file_id: iid for iid, file_id in enumerate(order)}
+
+    tracks = arrangement.get("tracks", {})
+    channels = []
+    for iid, file_id in enumerate(order):
+        info = arrangement["files"][file_id]
+        found = iid in paths
+        channels.append({
+            "iid": iid,
+            "name": os.path.splitext(info["name"])[0],
+            "kind": "audio",
+            "insert": None,
+            "sample": info["name"],
+            "status": "ok" if found else "missing",
+            "audio_url": f"/api/projects/{project['id']}/sample/{iid}{version}" if found else None,
+            "gain": 1.0,
+            "pan": 0.0,
+            "root": 60,
+            "fine": 0,
+        })
+
+    regions = arrangement["regions"]
+    origin = min((region["position"] for region in regions), default=0)
+    audio_clips = []
+    end_tick = 0
+    for region in regions:
+        info = arrangement["files"][region["file"]]
+        rate = info.get("sample_rate") or 44100
+        seconds = region["length"] / rate
+        length_ticks = max(1, round(seconds * ppq * bpm / 60))
+        position = region["position"] - origin
+        audio_clips.append({
+            "pos": position,
+            "len": length_ticks,
+            "channel": iid_of[region["file"]],
+            "track": region["track"],
+            "track_name": tracks.get(region["track"], {}).get("name"),
+            "name": region["name"],
+            "start": round(region["offset"] / rate, 4),
+        })
+        end_tick = max(end_tick, position + length_ticks)
+
+    duration = round(min(MAX_DURATION, _seconds(end_tick, ppq, bpm) + TAIL_SECONDS), 2)
+    missing = [channel for channel in channels if channel["status"] == "missing"]
+    warnings: list[str] = []
+    if not audio_clips:
+        warnings.append(
+            "No audio regions found on the timeline. Logic projects with only software "
+            "instruments cannot be played; listen to a bounce instead."
+        )
+    if missing:
+        warnings.append(
+            f"{len(missing)} audio file{'' if len(missing) == 1 else 's'} not found on this computer."
+        )
+    warnings.append(
+        "Logic Pro project: the audio regions play at their place on the timeline. "
+        "Track volume, pan, effects and software instruments are not played."
+    )
+    return {
+        "bpm": round(bpm, 3),
+        "ppq": ppq,
+        "version": project.get("version"),
+        "mode": "arrangement",
+        "duration": max(0.5, duration),
+        "patterns": [],
+        "clips": [],
+        "audio_clips": audio_clips,
+        "channels": channels,
+        "mixer": _logic_mixer(tracks),
+        "master_gain": 1.0,
+        "stats": {
+            "clips_without_audio": sum(1 for clip in audio_clips if clip["channel"] not in paths),
+            "patterns": 0,
+            "notes": 0,
+            "playable": len(paths),
+            "silent": len(channels) - len(paths),
+            "missing": len(missing),
+        },
+        "warnings": warnings,
+        "truncated": False,
+    }

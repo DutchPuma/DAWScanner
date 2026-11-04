@@ -40,6 +40,11 @@ EVENT_PATTERN = 65            # uint16, pattern IID; starts/repeats a pattern bl
 EVENT_CHANNEL_NAME = 192
 EVENT_PATTERN_NAME = 193
 EVENT_CHANNEL_ROOT = 135      # uint32, root note (default 60 = C5)
+# Channel parameters (sampler): byte 80 is "Normalize", byte 81 "Reverse polarity"
+# (the precomputed effects in the channel's sample settings).
+EVENT_CHANNEL_PARAMS = 215
+PARAMS_NORMALIZE = 80
+PARAMS_INVERT = 81
 EVENT_CHANNEL_FINE = 142      # int32, fine tune in cents
 EVENT_CHANNEL_LEVELS = 219    # int32 pan + uint32 volume + ...
 EVENT_PATTERN_NOTES = 224     # list of 24-byte note records (FL <=20 and FL 25+)
@@ -50,10 +55,14 @@ EVENT_PLAYLIST = 233          # list of 32-, 60- or 80-byte playlist items
 # 12-byte records per insert (volume, pan, EQ), a block per insert with its
 # effect slots, and per channel a byte saying which insert it plays through.
 EVENT_CHANNEL_INSERT = 22     # int8: channel -> insert (-1 current, 0 master, 1..)
+# FL Studio 25 no longer writes event 22; the channel's mixer insert is a uint16 in
+# event 104 instead (checked against a 2025 project: vocals on 2-5/10, drums on 1).
+EVENT_CHANNEL_INSERT_FL25 = 104
 EVENT_MIXER_PARAMS = 225      # 12-byte records: volume / pan / EQ per insert
 EVENT_INSERT_SLOT = 98        # uint16 slot index inside an insert block (documentation)
 EVENT_INSERT_PLUGIN = 212     # int32 insert + int32 slot (+ flags) per plugin
 EVENT_INSERT_FLAGS = 236      # 12 bytes: 4 unused, int32 flags, 4 unused
+EVENT_INSERT_ROUTING = 235    # bytes: one per target insert (0 = master); 1 = routed there
 MIXER_RECORD_SIZE = 12
 MIXER_SLOT_ENABLED = 0
 MIXER_SLOT_MIX = 1
@@ -63,9 +72,15 @@ MIXER_SEPARATION = 194
 MIXER_EQ_GAIN = (208, 209, 210)
 MIXER_EQ_FREQ = (216, 217, 218)
 MIXER_EQ_Q = (224, 225, 226)
+# Sendniveau van een route: parameter 64 + doel-insert, waarde zoals een fader
+# (12800 = 0 dB). FL schrijft hem alleen als hij niet op 0 dB staat; 0 is
+# "alleen sidechain" (geen geluid).
+MIXER_ROUTE_LEVEL_FIRST = 64
+MIXER_ROUTE_LEVEL_LAST = 64 + 127
 MIXER_KNOWN = {
     MIXER_SLOT_ENABLED, MIXER_SLOT_MIX, MIXER_VOLUME, MIXER_PAN, MIXER_SEPARATION,
     *MIXER_EQ_GAIN, *MIXER_EQ_FREQ, *MIXER_EQ_Q,
+    *range(MIXER_ROUTE_LEVEL_FIRST, MIXER_ROUTE_LEVEL_LAST + 1),
 }
 MIXER_MAX_INSERTS = 128
 WRAPPER_NAMES = {"fruity wrapper", "vst2", "vst3", "vst"}
@@ -212,14 +227,14 @@ def _open_song(data: bytes) -> tuple[int, int, int, int, int]:
             raise FLPError("FLdt chunk not found")
         pos = found
     if pos + 8 > len(data):
-        raise FLPError("afgekapt FLdt-chunk")
+        raise FLPError("truncated FLdt chunk (incomplete file?)")
     data_size = struct.unpack_from("<I", data, pos + 4)[0]
     start = pos + 8
     if start + data_size > len(data):
         raise FLPError("event section truncated (incomplete file?)")
     end = start + data_size
     if end <= start:
-        raise FLPError("lege eventsectie")
+        raise FLPError("empty event section")
     return fmt, channels, ppq, start, end
 
 
@@ -440,6 +455,8 @@ def _new_channel(iid: int) -> dict:
         "fine": 0,
         "volume": 10000,
         "pan": 0.0,
+        "normalize": False,
+        "invert": False,
     }
 
 
@@ -513,6 +530,8 @@ def _parse_mixer_params(payload: bytes) -> dict[int, dict]:
             entry.setdefault("eq_freq", [0, 0, 0])[MIXER_EQ_FREQ.index(param)] = value
         elif param in MIXER_EQ_Q:
             entry.setdefault("eq_q", [0, 0, 0])[MIXER_EQ_Q.index(param)] = value
+        elif MIXER_ROUTE_LEVEL_FIRST <= param <= MIXER_ROUTE_LEVEL_LAST:
+            entry.setdefault("send_levels", {})[param - MIXER_ROUTE_LEVEL_FIRST] = value
     return inserts
 
 
@@ -574,6 +593,7 @@ def _collect_song(data: bytes, start: int, end: int, force_fl25: bool = False) -
     mixer_params: dict[int, dict] = {}
     insert_chains: dict[int, list[dict]] = {}
     insert_flags: dict[int, int] = {}
+    insert_routes: dict[int, list[int]] = {}
     insert_order: list[int] = []
     in_mixer = False
     pending_plugin: str | None = None
@@ -622,6 +642,11 @@ def _collect_song(data: bytes, start: int, end: int, force_fl25: bool = False) -
                     continue
                 target.append([position, key, length, rack, velocity, pan, fine_pitch])
                 notes_seen += 1
+        elif (event_id == EVENT_CHANNEL_INSERT_FL25 and current_channel is not None and len(payload) == 2
+              and _version_major(version) >= 25):
+            insert = struct.unpack("<H", payload)[0]
+            if insert < MIXER_MAX_INSERTS:
+                current_channel["insert"] = insert
         elif event_id == EVENT_CHANNEL_INSERT and current_channel is not None and len(payload) == 1:
             insert = struct.unpack("<b", payload)[0]
             current_channel["insert"] = insert if 0 <= insert < MIXER_MAX_INSERTS else None
@@ -633,6 +658,10 @@ def _collect_song(data: bytes, start: int, end: int, force_fl25: bool = False) -
             insert_order.append(insert_index)
             insert_flags[insert_index] = struct.unpack_from("<i", payload, 4)[0]
             pending_plugin = None
+        elif in_mixer and event_id == EVENT_INSERT_ROUTING and insert_order:
+            # Per doel-insert één byte; FL 25 laat de nullen aan het eind weg.
+            insert_routes.setdefault(insert_order[-1], [
+                target for target, on in enumerate(payload[:MIXER_MAX_INSERTS]) if on])
         elif in_mixer and event_id in (EVENT_GENERATOR_NAME, EVENT_PLUGIN_NAME):
             name = _decode_text(payload)
             if name and event_id == EVENT_PLUGIN_NAME and last_slot_entry is not None \
@@ -678,6 +707,9 @@ def _collect_song(data: bytes, start: int, end: int, force_fl25: bool = False) -
             current_channel["fine"] = struct.unpack("<i", payload)[0]
         elif event_id == EVENT_CHANNEL_LEVELS and current_channel is not None:
             _channel_levels(current_channel, payload)
+        elif event_id == EVENT_CHANNEL_PARAMS and current_channel is not None and len(payload) > PARAMS_INVERT:
+            current_channel["normalize"] = payload[PARAMS_NORMALIZE] == 1
+            current_channel["invert"] = payload[PARAMS_INVERT] == 1
         elif event_id == EVENT_PLAYLIST:
             major = _version_major(version)
             record_size = 80 if major >= 25 else 60 if major >= 21 else 32 if major else None
@@ -696,10 +728,12 @@ def _collect_song(data: bytes, start: int, end: int, force_fl25: bool = False) -
             pattern["notes"] = alternative
 
     mixer_inserts: dict[int, dict] = {}
-    for index in sorted(set(mixer_params) | set(insert_chains) | set(insert_flags)):
+    for index in sorted(set(mixer_params) | set(insert_chains) | set(insert_flags) | set(insert_routes)):
         entry = dict(mixer_params.get(index) or {})
         entry.setdefault("slots", {})
         entry["effects"] = sorted(insert_chains.get(index, []), key=lambda item: item["slot"])
+        if index in insert_routes:
+            entry["routes"] = insert_routes[index]
         flags = insert_flags.get(index)
         if flags is not None:
             entry["enabled"] = bool(flags & INSERT_FLAG_ENABLED)

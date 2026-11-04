@@ -30,6 +30,7 @@ class BackupTests(unittest.TestCase):
         self.assertEqual(row[0], "bewaard")
         self.assertEqual([item["name"] for item in backup.list_backups(self.db)],
                          [result["backup"]["name"]])
+        self.assertTrue(result["backup"]["name"].startswith("scanner-index-"))
 
     def test_only_the_last_backups_are_kept(self):
         folder = backup.backup_folder(self.db)

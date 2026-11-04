@@ -1,0 +1,33 @@
+[Unit]
+Description=Scanur - index and search FL Studio and Logic projects (web UI)
+Documentation=file:///usr/share/scanur/doc/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=scanur
+Group=scanur
+WorkingDirectory=/var/lib/scanur
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+Environment=XDG_DATA_HOME=/var/lib/scanur
+ExecStart=/usr/bin/scanur --no-open --no-window --host 127.0.0.1 --port 8765 --db /var/lib/scanur/index.db
+Restart=on-failure
+RestartSec=5
+StateDirectory=scanur
+StateDirectoryMode=0750
+
+# De app leest je projecten en schrijft alleen in zijn eigen map.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=read-only
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,4 +1,4 @@
-/* Thema's voor Scanur.
+/* Thema's voor Scanner.
  *
  * Een thema is maar drie dingen: een tint (hue), een modus (donker of licht)
  * en een naam. Alle kleuren komen uit `palette()`, zodat een gegenereerd thema
@@ -9,9 +9,20 @@
  * de eerste tekening, zodat je geen flits van het standaardthema ziet.
  */
 (function () {
-  const ACTIVE_KEY = "scanur.theme";
-  const CUSTOM_KEY = "scanur.themes";
-  const SURFACE_KEY = "scanur.surface";
+  const ACTIVE_KEY = "scanner.theme";
+  const CUSTOM_KEY = "scanner.themes";
+  const SURFACE_KEY = "scanner.surface";
+  // Keuzes van voor de naamswijziging (Scanur) één keer overnemen.
+  try {
+    for (const key of [ACTIVE_KEY, CUSTOM_KEY, SURFACE_KEY]) {
+      const legacy = key.replace(/^scanner\./, "scanur.");
+      if (window.localStorage.getItem(key) === null && window.localStorage.getItem(legacy) !== null) {
+        window.localStorage.setItem(key, window.localStorage.getItem(legacy));
+      }
+    }
+  } catch (error) {
+    /* geen opslag: dan de standaard */
+  }
 
   // Het eerste thema is precies de kleuren die de app altijd had; de rest
   // komt uit de generator.
@@ -53,6 +64,9 @@
     "--shadow": "0 18px 50px rgba(0, 0, 0, 0.45)",
   };
 
+  /* De vaste bibliotheek. `hue` is de tint van het oppervlak, `accent` de tint
+   * van de accentkleur als die een andere mag zijn — een zwart thema met
+   * elektrisch blauw, of een violet thema met cyaan. */
   const BUILTIN = [
     { id: "middernacht", name: "Midnight", hue: 32, mode: "dark", vars: MIDDERNACHT },
     { id: "studio", name: "Studio", hue: 212, mode: "dark" },
@@ -60,6 +74,38 @@
     { id: "magenta", name: "Magenta", hue: 312, mode: "dark" },
     { id: "papier", name: "Paper", hue: 34, mode: "light" },
     { id: "daglicht", name: "Daylight", hue: 214, mode: "light" },
+
+    /* Blauw en wit. */
+    { id: "hemel", name: "Sky", hue: 202, mode: "light", accent: 205 },
+    { id: "wolk", name: "Cloud", hue: 208, mode: "light", accent: 212 },
+    { id: "ijs", name: "Ice", hue: 188, mode: "light", accent: 195 },
+    { id: "kobalt", name: "Cobalt", hue: 224, mode: "dark", accent: 218 },
+    { id: "elektrisch", name: "Electric Blue", hue: 216, mode: "dark", accent: 196 },
+
+    /* Roze en warm. */
+    { id: "hotpink", name: "Hot Pink", hue: 330, mode: "dark", accent: 328 },
+    { id: "bubblegum", name: "Bubblegum", hue: 338, mode: "light", accent: 332 },
+    { id: "rozenwater", name: "Rosewater", hue: 348, mode: "light", accent: 344 },
+    { id: "zonsondergang", name: "Sunset", hue: 14, mode: "dark", accent: 28 },
+    { id: "amber", name: "Amber", hue: 40, mode: "dark", accent: 34 },
+    { id: "oranje", name: "Orange", hue: 24, mode: "dark", accent: 22 },
+    { id: "koffie", name: "Coffee", hue: 26, mode: "light", accent: 22 },
+    { id: "zand", name: "Sand", hue: 44, mode: "light", accent: 38 },
+
+    /* Donker. */
+    { id: "middernachtzwart", name: "Midnight Black", hue: 222, mode: "dark", accent: 222 },
+    { id: "staal", name: "Steel", hue: 208, mode: "dark", accent: 204 },
+    { id: "bos", name: "Forest", hue: 140, mode: "dark", accent: 146 },
+    { id: "terminaal", name: "Terminal", hue: 118, mode: "dark", accent: 128 },
+    { id: "limoen", name: "Lime", hue: 82, mode: "dark", accent: 90 },
+    { id: "bloedmaan", name: "Blood Moon", hue: 356, mode: "dark", accent: 356 },
+    { id: "ultraviolet", name: "Ultraviolet", hue: 272, mode: "dark", accent: 280 },
+    { id: "cyber", name: "Cyberpunk", hue: 292, mode: "dark", accent: 190 },
+
+    /* Licht. */
+    { id: "lavendel", name: "Lavender", hue: 262, mode: "light", accent: 266 },
+    { id: "zeegroen", name: "Seafoam", hue: 168, mode: "light", accent: 172 },
+    { id: "matcha", name: "Matcha", hue: 96, mode: "light", accent: 104 },
   ];
 
   /* Oppervlaktestijlen staan los van het thema: je kiest een tint en een
@@ -69,6 +115,12 @@
     { id: "glas", name: "Glass", hint: "Translucent panels with blur; the colour cloud behind the app shows through." },
     { id: "neon", name: "Neon", hint: "Accent glow along edges, buttons and the active row." },
     { id: "mat", name: "Matte", hint: "Flat and quiet: no shadow, no gloss, just edges." },
+    { id: "zacht", name: "Soft", hint: "Wide round corners and one broad, quiet shadow. Buttons become pills." },
+    { id: "raster", name: "Grid", hint: "A faint technical grid behind square, hairline panels." },
+    { id: "papier", name: "Paper", hint: "Dry and flat, with a fine grain and a hairline edge." },
+    { id: "metaal", name: "Metal", hint: "Brushed panels with a bright top edge and a deep shadow." },
+    { id: "diep", name: "Deep", hint: "Everything sinks into the background: dark panels, one vignette." },
+    { id: "brutaal", name: "Brutal", hint: "Thick borders and a hard offset shadow. Nothing is rounded." },
   ];
 
   function surfaceId(value) {
@@ -113,7 +165,7 @@
 
   function varsFor(theme, surfaceOverride) {
     const material = surfaceOverride || surface();
-    const vars = { ...(theme.vars || palette(theme.hue, theme.mode)) };
+    const vars = { ...(theme.vars || palette(theme.hue, theme.mode, theme.accent)) };
     if (material === "glas") Object.assign(vars, glassVars(vars));
     if (material === "mat") vars["--shadow"] = "none";
     if (material === "neon") {
@@ -148,11 +200,16 @@
   }
 
   /* Een volledige set CSS-variabelen voor één tint en modus. */
-  function palette(hue, mode) {
+  function palette(hue, mode, accentHue) {
     const dark = mode !== "light";
     const h = ((hue % 360) + 360) % 360;
+    // Zonder eigen opgave is het accent de eigen tint; met `accent` haalt een
+    // thema zijn accent uit een andere tint (zwart met elektrisch blauw).
+    const a = Number.isFinite(Number(accentHue))
+      ? ((Math.round(Number(accentHue)) % 360) + 360) % 360
+      : h;
     if (dark) {
-      const accent = hex(h, 92, 58);
+      const accent = hex(a, 92, 58);
       return {
         "--bg": hex(h, 24, 6),
         "--bg-rgb": triple(h, 24, 6),
@@ -168,13 +225,13 @@
         "--muted": hex(h, 12, 63),
         "--muted-2": hex(h, 10, 45),
         "--accent": accent,
-        "--accent-rgb": triple(h, 92, 58),
-        "--accent-2": hex(h, 92, 68),
-        "--accent-3": hex(h, 88, 47),
-        "--accent-text": hex(h, 90, 79),
-        "--accent-ink": hex(h, 60, 8),
-        "--accent-soft": `rgba(${triple(h, 92, 58)}, 0.12)`,
-        "--accent-line": `rgba(${triple(h, 92, 58)}, 0.45)`,
+        "--accent-rgb": triple(a, 92, 58),
+        "--accent-2": hex(a, 92, 68),
+        "--accent-3": hex(a, 88, 47),
+        "--accent-text": hex(a, 90, 79),
+        "--accent-ink": hex(a, 60, 8),
+        "--accent-soft": `rgba(${triple(a, 92, 58)}, 0.12)`,
+        "--accent-line": `rgba(${triple(a, 92, 58)}, 0.45)`,
         "--red": hex(355, 84, 68),
         "--red-rgb": triple(355, 84, 68),
         "--red-2": hex(355, 86, 56),
@@ -208,14 +265,14 @@
       "--muted-2": hex(h, 9, 55),
       // Op een lichte achtergrond moet het accent donker genoeg zijn om als
       // tekst te lezen; daarom zit het hier lager in helderheid dan in donker.
-      "--accent": hex(h, 76, 38),
-      "--accent-rgb": triple(h, 76, 38),
-      "--accent-2": hex(h, 78, 46),
-      "--accent-3": hex(h, 80, 30),
-      "--accent-text": hex(h, 72, 30),
-      "--accent-ink": hex(h, 90, 97),
-      "--accent-soft": `rgba(${triple(h, 76, 38)}, 0.12)`,
-      "--accent-line": `rgba(${triple(h, 76, 38)}, 0.4)`,
+      "--accent": hex(a, 76, 38),
+      "--accent-rgb": triple(a, 76, 38),
+      "--accent-2": hex(a, 78, 46),
+      "--accent-3": hex(a, 80, 30),
+      "--accent-text": hex(a, 72, 30),
+      "--accent-ink": hex(a, 90, 97),
+      "--accent-soft": `rgba(${triple(a, 76, 38)}, 0.12)`,
+      "--accent-line": `rgba(${triple(a, 76, 38)}, 0.4)`,
       "--red": hex(355, 68, 48),
       "--red-rgb": triple(355, 68, 48),
       "--red-2": hex(355, 72, 40),
@@ -329,7 +386,7 @@
     root.dataset.surface = surface();
   }
 
-  window.ScanurThemes = {
+  window.ScannerThemes = window.ScanurThemes = {
     BUILTIN,
     SURFACES,
     surface,

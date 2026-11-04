@@ -147,7 +147,12 @@ class ScanManagerTests(unittest.TestCase):
             [sys.executable, "-c", "import time; time.sleep(60)"],
             start_new_session=True,
         )
-        self.addCleanup(lambda: sleeper.poll() is None and sleeper.kill())
+        def stop_sleeper():
+            if sleeper.poll() is None:
+                sleeper.kill()
+            sleeper.wait(timeout=5)
+
+        self.addCleanup(stop_sleeper)
         started = scan_manager.pid_start_time(sleeper.pid)
         manager = scan_manager.ScanManager(self.db)
         scan_manager._write_status(

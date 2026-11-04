@@ -230,3 +230,28 @@ class AudioIndexTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SampleLibraryAudioTests(unittest.TestCase):
+    """Find sounds zoekt in de audio-index; de samplebibliotheken horen erin."""
+
+    def test_sample_libraries_are_indexed_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            projects = os.path.join(tmp, "Projects")
+            library = os.path.join(tmp, "Samples")
+            nested = os.path.join(projects, "Packs")
+            for folder in (projects, library, nested):
+                os.makedirs(folder, exist_ok=True)
+            write_wav(os.path.join(projects, "bounce.wav"), 3)
+            write_wav(os.path.join(library, "Kick Punchy.wav"), 1)
+            write_wav(os.path.join(nested, "Kick Short.wav"), 1)
+            db = os.path.join(tmp, "index.db")
+            indexer.init_db(db)
+            with indexer.connect(db) as conn:
+                # Packs valt binnen de projectmap en mag niet dubbel tellen.
+                indexer.save_settings(conn, {"roots": [projects], "sample_roots": [library, nested]})
+            result = indexer.collect_audio(db)
+            self.assertEqual(result["files"], 3)
+            with indexer.connect(db) as conn:
+                names = sorted(row[0] for row in conn.execute("SELECT name FROM audio_files"))
+            self.assertEqual(names, ["Kick Punchy.wav", "Kick Short.wav", "bounce.wav"])

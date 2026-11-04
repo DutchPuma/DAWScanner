@@ -371,6 +371,27 @@ class MixerTests(unittest.TestCase):
         # Zonder routing-byte in het bestand blijft de koppeling onbekend.
         self.assertFalse(song["mixer"]["routing"])
 
+    def test_routing_between_inserts_and_send_levels(self):
+        for fl25, base in ((False, 0), (True, 0x7000)):
+            blob = song_blob(
+                channels=[{"iid": 0, "sample": "vocal.wav", "insert": 2}],
+                mixer=[
+                    {"index": 0, "routes": [], "trimmed": fl25},
+                    {"index": 1, "routes": [], "trimmed": fl25},
+                    {"index": 2, "routes": [11], "trimmed": fl25},
+                    {"index": 3, "routes": [0, 11], "send_levels": {11: 6400}, "trimmed": fl25},
+                    {"index": 4, "routes": [0, 3], "send_levels": {3: 0}, "trimmed": fl25},
+                ] + [{"index": i, "routes": [0], "trimmed": fl25} for i in range(5, 12)],
+                fl25=fl25, mixer_base=base,
+            )
+            inserts = parse_flp_song(self.write(blob))["mixer"]["inserts"]
+            self.assertEqual(inserts[1]["routes"], [])  # nergens heen: in FL stil
+            self.assertEqual(inserts[2]["routes"], [11])  # een bus
+            self.assertEqual(inserts[3]["routes"], [0, 11])  # master plus een send
+            self.assertEqual(inserts[3]["send_levels"], {11: 6400})
+            self.assertEqual(inserts[4]["send_levels"], {3: 0})  # alleen sidechain
+            self.assertEqual(inserts[11]["routes"], [0])
+
     def test_project_without_mixer(self):
         blob = song_blob(channels=[{"iid": 0, "sample": "kick.wav"}])
         song = parse_flp_song(self.write(blob))

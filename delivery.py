@@ -11,18 +11,27 @@ Voor Logic-projecten is het "projectbestand" een bundel (een map); die gaat
 met inhoud en al mee, zodat hij aan de andere kant weer als bundel opent.
 """
 
+import json
 import os
 import re
 import shutil
+import threading
 import time
 import zipfile
+
+# Wat een andere Scanner uit de zip leest; zonder dit bestand is het gewoon een zip.
+MANIFEST = "scanner-share.json"
+MANIFEST_FORMAT = 1
 
 # Welke onderdelen kun je per project aanvinken.
 CONTENTS = ("project", "render", "samples")
 
-# Audio is al samengedrukt; nog eens deflate-en kost alleen tijd.
+# Audio is al samengedrukt; nog eens deflate-en kost alleen tijd. Logic
+# bewaart opnames als .caf in de bundel, dus die hoort hier ook bij: anders
+# duurt het zippen en uitpakken van een Logic-project onnodig lang.
 STORED_EXTS = {
-    ".wav", ".wave", ".aiff", ".aif", ".aifc", ".mp3", ".flac", ".ogg", ".oga",
+    ".wav", ".wave", ".aiff", ".aif", ".aifc", ".caf", ".caff", ".w64", ".rf64",
+    ".au", ".snd", ".sd2", ".mp3", ".mp2", ".flac", ".ogg", ".oga",
     ".m4a", ".aac", ".opus", ".wma", ".mp4", ".mov", ".zip",
 }
 
@@ -59,11 +68,12 @@ def _unique(arcname: str, seen: set[str], path: str | None = None) -> str:
     """Twee samples met dezelfde naam mogen elkaar niet overschrijven."""
     if arcname not in seen:
         return arcname
+    folder, base = os.path.split(arcname)
     stem, ext = os.path.splitext(arcname)
     if path:
         parent = os.path.basename(os.path.dirname(path))
         if parent:
-            candidate = f"{parent}/{stem}{ext}"
+            candidate = "/".join(part for part in (folder, parent, base) if part)
             if candidate not in seen:
                 return candidate
     index = 2
@@ -123,14 +133,50 @@ def plan(project: dict, contents) -> dict:
         render = project.get("linked_render") or project.get("preview")
         if render:
             add(os.path.basename(str(render)), render)
+    sample_map: dict[str, str] = {}
     if "samples" in wanted:
+        # FL zoekt ze in Samples/ naast het project (Scanner kijkt daar eerst);
+        # Logic in "Audio Files" naast de bundel, waar Logic ze zelf ook zet.
+        folder = "Audio Files" if project.get("kind") == "logic" else "Samples"
         for sample in project.get("samples") or []:
             resolved = sample.get("resolved")
             if not resolved:
                 continue
-            add(os.path.basename(str(resolved).replace("\\", "/")), resolved)
+            before = len(files)
+            add(f"{folder}/" + os.path.basename(str(resolved).replace("\\", "/")), resolved)
+            if len(files) > before and sample.get("raw"):
+                sample_map[str(sample["raw"])] = files[-1]["arcname"]
 
-    return {"files": files, "skipped": skipped, "bytes": total, "contents": wanted}
+    return {"files": files, "skipped": skipped, "bytes": total, "contents": wanted,
+            "sample_map": sample_map}
+
+
+def manifest(project: dict, planned: dict, sender: str = "", message: str = "") -> dict:
+    """De begeleidende brief voor een andere Scanner: wat het is en van wie."""
+    def arc_of(path) -> str | None:
+        for item in planned["files"]:
+            if item["path"] == path:
+                return item["arcname"]
+        return None
+
+    project_path = str(project.get("path") or "")
+    render = project.get("linked_render") or project.get("preview")
+    label = project.get("label") or None
+    return {
+        "format": MANIFEST_FORMAT,
+        "app": "Scanner",
+        "kind": project.get("kind") or "flp",
+        "title": project_label(project),
+        "project": os.path.basename(project_path.rstrip("/\\")) if "project" in planned["contents"] else None,
+        "render": arc_of(render) if render else None,
+        "tempo": project.get("tempo"),
+        "key": (project.get("extra") or {}).get("key") if isinstance(project.get("extra"), dict) else None,
+        "label": {"name": label.get("name"), "color": label.get("color")} if isinstance(label, dict) else None,
+        "samples": planned.get("sample_map", {}),
+        "from": str(sender or "").strip()[:80] or None,
+        "message": str(message or "").strip()[:2000] or None,
+        "created": int(time.time()),
+    }
 
 
 def _zip_date(path: str) -> tuple[int, int, int, int, int, int]:
@@ -152,7 +198,105 @@ def fmt_bytes(size: int) -> str:
     return f"{value:.1f} TB"
 
 
-def build(project: dict, contents, export_dir: str, name: str | None = None) -> dict:
+EXPORT_SCAN_TIMEOUT = 2.0
+_EXPORT_CACHE: dict[str, tuple[float, list[dict], str]] = {}
+_EXPORT_BUSY: set[str] = set()
+_EXPORT_LOCK = threading.Lock()
+
+
+def _scan_exports(folder: str) -> tuple[list[dict], str]:
+    if not os.path.isdir(folder):
+        return [], "missing"
+    items = []
+    with os.scandir(folder) as entries:
+        for entry in entries:
+            if not entry.name.lower().endswith(".zip"):
+                continue
+            try:
+                if not entry.is_file():
+                    continue
+                info = entry.stat()
+            except OSError:
+                continue
+            items.append({
+                "name": entry.name,
+                "path": entry.path,
+                "dir": folder,
+                "bytes": info.st_size,
+                "mtime": info.st_mtime,
+            })
+    items.sort(key=lambda item: item["mtime"], reverse=True)
+    return items, "ok"
+
+
+def export_target(export_dir: str) -> str:
+    folder = str(export_dir or "").strip()
+    return os.path.abspath(os.path.expanduser(folder)) if folder else ""
+
+
+def exports_status(export_dir: str) -> str:
+    """Hoe de laatste lezing van de exportmap afliep: ok, missing, error of timeout."""
+    target = export_target(export_dir)
+    if not target:
+        return ""
+    with _EXPORT_LOCK:
+        cached = _EXPORT_CACHE.get(target)
+        if cached:
+            return cached[2]
+        return "busy" if target in _EXPORT_BUSY else ""
+
+
+def exports(export_dir: str, limit: int = 100) -> list[dict]:
+    """De zips die in de exportmap klaarstaan, nieuwste eerst.
+
+    Alleen wat er echt staat: een zip die je later opruimt verdwijnt ook uit de
+    lijst. Het manifest wordt niet gelezen — dat zou elke keer een groot zip
+    moeten openen; de naam en de datum zeggen genoeg.
+
+    Een map op een netwerkschijf of een map waar macOS nog toestemming voor
+    vraagt, kan een ``scandir`` lang laten wachten. Daarom leest een aparte
+    thread de map en wacht het antwoord hooguit twee seconden; liever een lege
+    lijst dan een pagina die blijft hangen. De uitkomst blijft kort bewaard,
+    zodat niet elke keer een nieuwe thread blijft wachten.
+    """
+    target = export_target(export_dir)
+    if not target:
+        return []
+    now = time.time()
+    with _EXPORT_LOCK:
+        cached = _EXPORT_CACHE.get(target)
+        if cached and now - cached[0] < 15:
+            return cached[1][:limit]
+        if target in _EXPORT_BUSY:
+            return []
+        _EXPORT_BUSY.add(target)
+    result: list[dict] = []
+    done = threading.Event()
+
+    def read() -> None:
+        nonlocal result
+        status = "error"
+        try:
+            result, status = _scan_exports(target)
+        except OSError:
+            result, status = [], "error"
+        finally:
+            with _EXPORT_LOCK:
+                _EXPORT_BUSY.discard(target)
+                _EXPORT_CACHE[target] = (time.time(), result, status)
+            done.set()
+
+    threading.Thread(target=read, name="export-scan", daemon=True).start()
+    done.wait(EXPORT_SCAN_TIMEOUT)
+    if not done.is_set():
+        with _EXPORT_LOCK:
+            _EXPORT_CACHE[target] = (now, [], "timeout")
+        return []
+    return result[:limit]
+
+
+def build(project: dict, contents, export_dir: str, name: str | None = None,
+          sender: str = "", message: str = "") -> dict:
     """Schrijf de zip en geef terug wat erin zit.
 
     De zip wordt eerst als ``.part`` geschreven en daarna in één keer op zijn
@@ -201,6 +345,12 @@ def build(project: dict, contents, export_dir: str, name: str | None = None) -> 
                     )
                     continue
                 added += 1
+            if "project" in planned["contents"]:
+                info = zipfile.ZipInfo(MANIFEST, date_time=time.localtime()[:6])
+                info.compress_type = zipfile.ZIP_DEFLATED
+                info.external_attr = 0o644 << 16
+                archive.writestr(info, json.dumps(
+                    manifest(project, planned, sender, message), ensure_ascii=False, indent=2))
         os.replace(temp, dest)
     except BaseException:
         try:

@@ -1,4 +1,4 @@
-# FLP Scanner
+# Scanner
 
 Lokale web-app om FL Studio-projecten (`.flp`) en Logic Pro-projecten
 (`.logicx`, `.logic`) op je eigen schijf en op een gemounte netwerkshare te
@@ -392,6 +392,52 @@ draait op `127.0.0.1`.
   kaart. Met **Naar telefoon…** download je één `.vcf`-bestand met alle kaarten
   (of het ⤓-knopje bij één kaart), dat je op je telefoon in het adresboek zet —
   zo staan dezelfde gegevens overal.
+- **Muziekalbums**: op de pagina *Muziekalbums* zet je eigen bounces en demo's
+  (mp3, wav, aiff, flac, m4a) in een tracklist. **+ Muziek toevoegen…** opent de
+  bestandskiezer van je bureaublad en zet de gekozen bestanden achteraan;
+  **Uit bibliotheek** haalt een nummer terug dat je al eerder toevoegde, ook
+  als het uit een gedeeld pakket komt. De pijltjes veranderen de volgorde en
+  de balk onderaan speelt het album achter elkaar, met een sleepbare
+  voortgangsbalk. **Zip maken** schrijft één zip met de audio en
+  `scanner-album.json` naar de exportmap.
+- **Muziek delen en ontvangen**: **Selectie delen…** maakt van aangevinkte
+  nummers één zip, zonder dat je er eerst een album van hoeft te maken — handig
+  voor een demo of een paar stems. Wat een andere producer je stuurt, open je
+  met **⇣ Ontvangen openen…**; het wordt uitgepakt in
+  `<ontvangstmap>/Albums` en staat daarna onder de tab **Gedeeld met jou**,
+  niet meteen als album. Daar luister je eerst, en zet je met **＋** één nummer
+  of met **Aan album toevoegen…** het hele pakket in een bestaand of nieuw
+  album. Zo bouw je samen een collab-ep of demoband. **Vergeten** haalt alleen
+  het pakket uit de index; de audio blijft op schijf staan. De audiobestanden
+  worden nooit gekopieerd of geüpload: een ontvangen pakket blijft in de
+  ontvangstmap staan, je eigen muziek blijft waar hij stond.
+- **Direct via Tailscale**: op *Gedeelde projecten* en *Muziekalbums* staat de
+  kaart **Direct via Tailscale** met je eigen code
+  (`100.x.x.x:poort:sleutel`). **Code kopiëren** zet hem op je klembord; stuur
+  hem naar de andere producer via een bericht dat je al hebt. Die plakt de
+  code bij zichzelf en klikt **Connect**. Onder het codeveld zit het adresboek:
+  bewaar een code één keer met een naam (**Save contact**) en daarna is
+  verbinden één klik uit de lijst — met per contact of je verbonden bent en of
+  daar iets live te horen is. Daarna verstuurt **Tailscale** bij
+  een zip onder *Verzonden*, of **Via Tailscale versturen** bij een album, het
+  bestand rechtstreeks naar de andere Scanner. De ontvanger pakt het meteen
+  uit — een project in de ontvangstmap, een album onder *Gedeeld met jou* — en
+  zet het in de index; er hoeft niets gedownload te worden. De ontvanger
+  luistert alleen op het Tailscale-adres, nooit op je wifi, en eist de sleutel
+  uit de code. Beide apps moeten openstaan; Tailscale versleutelt het verkeer.
+  De eerste keer kan macOS vragen of Scanner inkomende verbindingen mag
+  aannemen — sta dat toe, anders komt er niets binnen.
+- **Live luisteren** in plaats van zippen: open een project en klik in **Dit
+  project versturen** op **Deel live**. Zorg dat de verbinding beide kanten op
+  staat (ieder plakt de code van de ander), want de luisteraar haalt de audio
+  bij jou op. De andere Scanner ziet het project dan
+  onder *Direct via Tailscale* staan met de renders en opnames erbij; één klik
+  op een track en je hoort hem, zonder dat er een zip heen gaat en zonder dat
+  er iets wordt opgeslagen. Je kiest per project wat je deelt, **×** trekt het
+  meteen in, en sluit je Scanner, dan is het weg. Alleen de renders en opnames
+  gaan over de lijn — de samples van het project blijven thuis — en de andere
+  kant kan niets anders van je schijf opvragen dan wat je zelf openzet. De
+  andere computer moet openstaan: live is luisteren, geen kopie om te bewaren.
 - **Je index blijft bewaard**: de database staat buiten de programmamap en
   overleeft het sluiten van de browser, een herstart en een update van de app.
   Een niet-gemounte, lege of half gelezen share wist niets: verwijderde
@@ -405,6 +451,10 @@ draait op `127.0.0.1`.
 # of
 python3 server.py --open
 ```
+
+Scanner vraagt **Python 3.10 of nieuwer** (getest met 3.12). Staat `python3`
+op je Mac nog op 3.9, start dan met `python3.12 server.py`; anders stopt de
+app met een melding over de versie in plaats van een `TypeError`.
 
 Standaard op <http://127.0.0.1:8765>. Opties:
 
@@ -586,7 +636,7 @@ kopieert alleen dat ene bestand, zonder losse mappen of dependencies.
 
 ```bash
 ./mkbundle.py "/mnt/laptop2/FL Projects"          # pad naar de map
-./mkbundle.py . --name "FLP Scanner" --version 0.1.0 --gui-app
+./mkbundle.py . --name "Scanner" --version 0.1.0 --gui-app
 ```
 
 Zonder pad opent een zenity-mappenkiezer (als zenity geïnstalleerd is); met een
@@ -653,8 +703,8 @@ Wat er in `dist/` komt:
 
 | Platform | Resultaat |
 | --- | --- |
-| macOS | `FLP Scanner.app` en `FLP-Scanner-macOS-universal.dmg` |
-| Windows | `FLP-Scanner-32bit.exe` of `FLP-Scanner-64bit.exe` |
+| macOS | `Scanner.app` en `Scanner-macOS-universal.dmg` |
+| Windows | `Scanner-32bit.exe` of `Scanner-64bit.exe` |
 
 **Eén dmg voor elke Mac.** Een M2 en een M4 zijn beide Apple Silicon (arm64),
 dus dezelfde app werkt op allebei. Is de Python waarmee je bouwt voor beide
@@ -679,15 +729,29 @@ opgehaald, stil gedraaid en daarna opnieuw gecontroleerd, waarna het venster
 alsnog opent. Vooraf wordt het gevraagd, want software installeren hoort een
 keuze te zijn; de installer van Microsoft vraagt zelf om beheerdersrechten, dus
 de app hoeft die niet te hebben. De SHA-256 van wat er is uitgevoerd komt in het
-log. Op Linux is de browser de weg, want daar hangt pywebview aan GTK of Qt.
+log.
 
-**Komt dat venster niet op gang, dan stopt de app met een rapport.** Geen stille
-terugval op een tab: wat je hebt geïnstalleerd is een app, en een tab is iets
-anders dan wat je verwachtte. Het rapport staat in het logbestand en komt als
-melding op het scherm, met de reden, het platform, de versies van Python en
-pywebview, welke engine er gekozen werd, welke WebView2 en welk .NET er staan, en
-de volledige fout met zijn spoor. Dat is genoeg om te zien wat er ontbreekt —
-meestal de WebView2-runtime — zonder te raden of na te vragen. Vanuit de map
+Op **Linux** is dat venster er ook, zonder pywebview: de app gebruikt Gtk 3 en
+WebKitGTK via PyGObject, die Ubuntu 24.04 en Linux Mint zelf leveren
+(`python3-gi`, `gir1.2-gtk-3.0`, `gir1.2-webkit2-4.1`). Die staan in
+`Recommends` en niet in `Depends`, dus zonder die pakketten start de app gewoon
+en opent hij de pagina in de browser, met de reden in het log. Vanuit het menu
+komt de pagina in een venster van 1280×860 (minimaal 900×600) met het
+Scanur-icoon en een eigen WebKit-opslagmap, zodat thema en instellingen blijven
+staan. Draait de service al op 127.0.0.1:8765, dan toont het venster dat adres
+in plaats van een tweede server te beginnen; het venster opent dus altijd in je
+eigen sessie en nooit vanuit de service.
+
+**Komt dat venster niet op gang, dan gaat de pagina naar de browser.** Op macOS
+en Windows hoort daar een rapport bij: wat je hebt geïnstalleerd is een app, en
+een tab is iets anders dan wat je verwachtte, dus de reden staat in het
+logbestand en komt als melding op het scherm — het platform, de versies van
+Python en pywebview, welke engine er gekozen werd, welke WebView2 en welk .NET
+er staan, en de volledige fout met zijn spoor. Dat is genoeg om te zien wat er
+ontbreekt — meestal de WebView2-runtime — zonder te raden of na te vragen. Op
+Linux zegt de melding welk pakket er mist (`python3-gi`,
+`gir1.2-webkit2-4.1`), of dat er geen scherm is; ontbreekt de GTK-stack, dan
+werkt de rest van de app gewoon en opent de pagina in de browser. Vanuit de map
 blijft het bij één regel in de terminal.
 
 De schijfkopie bevat de app plus een verwijzing naar **Programma's**, dus
@@ -697,13 +761,13 @@ maar komt hij via internet of AirDrop ergens anders binnen, dan houdt Gatekeeper
 hem tegen. Rechtsklik op de app en kies **Open**, of haal het label weg:
 
 ```bash
-xattr -dr com.apple.quarantine "/Applications/FLP Scanner.app"
+xattr -dr com.apple.quarantine "/Applications/Scanner.app"
 ```
 
 **De .exe bouwen.** Het gewone adres is een Windows-pc: PyInstaller neemt de
 Python van dat systeem mee en bouwt niet over platforms heen. Draai het script
-daar met 64-bits Python voor `FLP-Scanner-64bit.exe`, of met 32-bits Python voor
-`FLP-Scanner-32bit.exe`; de bits van de gebruikte Python komen in de
+daar met 64-bits Python voor `Scanner-64bit.exe`, of met 32-bits Python voor
+`Scanner-32bit.exe`; de bits van de gebruikte Python komen in de
 bestandsnaam. De app zelf werkt op Python 3.10 en hoger.
 
 Vanaf een Mac kan het ook, met Wine. Zo is de 64-bits versie in deze repo
@@ -714,7 +778,7 @@ gebouwd: een eigen Wine-omgeving met een 64-bits Windows-Python erin (de
 
 ```bash
 export WINEPREFIX="$HOME/.wine-scanur-build"
-wine 'C:\PyEmb\python.exe' mkapp.py --target windows --version 1.2.3
+wine 'C:\PyEmb\python.exe' mkapp.py --target windows --version 1.4.0
 ```
 
 Dat werkt omdat PyInstaller de Windows-bootloader en de Windows-wheels van PyPI
@@ -742,7 +806,7 @@ macOS).
 
 Eén bestand, geen installatieprogramma en geen beheerdersrechten:
 
-1. Kopieer `FLP-Scanner-64bit.exe` naar die pc (USB-stick, netwerk, mail).
+1. Kopieer `Scanner-64bit.exe` naar die pc (USB-stick, netwerk, mail).
 2. Dubbelklik. Windows SmartScreen zegt de eerste keer dat het scherm heeft
    tegengehouden: kies **Meer informatie → Toch uitvoeren**. De app is niet met
    een code-signing-certificaat ondertekend, dus die vraag komt bij elke nieuwe
@@ -753,16 +817,16 @@ Eén bestand, geen installatieprogramma en geen beheerdersrechten:
 Ontbreekt **WebView2** (op een uitgeklede of heel oude Windows-installatie), dan
 vraagt de app eerst of hij het zelf mag installeren; zeg je ja, dan regelt hij
 dat en start hij daarna door. Zeg je nee, of lukt het niet (bijvoorbeeld zonder
-internet), dan komt er geen venster en staat in `FLP Scanner.log` precies wat er
+internet), dan komt er geen venster en staat in `Scanner.log` precies wat er
 misging, met de reden van de mislukte installatie erbij. Zegt het rapport iets
 anders, stuur dan het hele blok door — daar staat alles in wat nodig is om het
 op te lossen.
 
 De index, de instellingen en het logboek staan in `%LOCALAPPDATA%\flp-scanner\`
-(`index.db`, `index.db.scan.json`, `FLP Scanner.log`). De app zelf staat nergens
+(`index.db`, `index.db.scan.json`, `Scanner.log`). De app zelf staat nergens
 anders: je kunt het bestand verplaatsen of weggooien zonder die map aan te
 raken, en een nieuwe versie eroverheen zetten laat je index staan. Start hij
-niet op, kijk dan in `FLP Scanner.log` — een venster-app heeft geen console,
+niet op, kijk dan in `Scanner.log` — een venster-app heeft geen console,
 dus daar staat wat er misging.
 
 Twee dingen die alleen Windows raken: een mappenkiezer van het bureaublad is er
@@ -904,6 +968,12 @@ Windows-tests van `mkapp.py` draaien zonder PyInstaller.
 - Een contactkaart is een `.vcf`, geen synchronisatie: je telefoon voegt de
   kaarten toe als je het bestand opent of naar jezelf mailt. De app stuurt zelf
   geen e-mail.
+- Direct delen via Tailscale werkt alleen zolang beide Scanners openstaan en
+  Tailscale op beide computers aan staat. De ontvanger luistert op zijn
+  Tailscale-adres (poort 8791, of het eerstvolgende vrije nummer); de code
+  bevat dat adres en die poort. De sleutel in de code is een geheim: deel hem
+  alleen met de persoon die je vertrouwt. Er gaat niets via een server van
+  Scanner of een derde partij.
 
 ## Structuur
 

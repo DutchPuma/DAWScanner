@@ -1,0 +1,39 @@
+#!/bin/sh
+# Alleen bij purge: de index, de gebruiker en de laatste resten opruimen.
+# `apt remove` laat de index staan, `apt purge` gooit hem weg.
+set -e
+
+NAME=scanur
+DATA=/var/lib/scanur
+
+case "$1" in
+    purge)
+        rm -rf "$DATA"
+
+        if getent passwd "$NAME" >/dev/null 2>&1; then
+            if command -v deluser >/dev/null 2>&1; then
+                deluser --system "$NAME" >/dev/null 2>&1 || true
+            else
+                userdel "$NAME" >/dev/null 2>&1 || true
+            fi
+        fi
+        if getent group "$NAME" >/dev/null 2>&1; then
+            if command -v delgroup >/dev/null 2>&1; then
+                delgroup --system "$NAME" >/dev/null 2>&1 || true
+            else
+                groupdel "$NAME" >/dev/null 2>&1 || true
+            fi
+        fi
+
+        # De enable-symlink van een handmatige `systemctl enable` opruimen, ook
+        # als er geen systemd draaide toen het pakket wegging.
+        find /etc/systemd/system -maxdepth 1 -type d -name '*.wants' \
+            -exec rm -f {}/"$NAME.service" \; 2>/dev/null || true
+
+        if [ -d /run/systemd/system ]; then
+            systemctl daemon-reload || true
+        fi
+        ;;
+esac
+
+exit 0

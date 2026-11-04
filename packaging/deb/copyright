@@ -1,0 +1,10 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Scanur
+
+Files: *
+Copyright: Scanur contributors
+License: no license file in the upstream source tree
+ The upstream project in this repository does not ship a LICENSE file, so this
+ package redistributes the code as-is and grants no rights beyond what the
+ copyright holder allows. Add the project's license to the source tree and
+ repeat it here before distributing this package to anyone else.

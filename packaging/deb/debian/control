@@ -1,0 +1,24 @@
+Package: scanur
+Version: @@VERSION@@
+Architecture: amd64
+Maintainer: Scanur local build <root@localhost>
+Installed-Size: @@SIZE@@
+Depends: python3 (>= 3.10)
+Recommends: python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, libwebkit2gtk-4.1-0, zenity | kdialog, xdg-utils
+Section: sound
+Priority: optional
+Description: local index and player for FL Studio and Logic projects
+ Scanur indexes the FL Studio (.flp) and Logic Pro (.logicx) projects on your
+ disks and network shares into a local SQLite database, and serves a web
+ interface on 127.0.0.1:8765. It reads title, tempo, plugins and sample paths
+ straight from the project files, plays the renders that sit next to them, and
+ keeps labels, favourites and lists in an index of its own.
+ .
+ The app is pure Python: no framework, no build step. The render engine
+ (engine/) is included, but its extra modules (numpy, pyflp, pedalboard,
+ soundfile) are not; without them the app says so and everything else works.
+ .
+ This package runs the web interface as scanur.service on 127.0.0.1:8765 with
+ the index in /var/lib/scanur. The menu entry opens the same page in a window
+ of its own (Gtk 3 and WebKitGTK, from Recommends); without those packages the
+ app still starts and opens the page in the browser, saying what is missing.

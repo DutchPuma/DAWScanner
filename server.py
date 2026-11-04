@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""FLP Scanner - local web app around the SQLite project index.
+"""Scanner - local web app around the SQLite project index.
 
 Usage:
     python3 server.py                 # http://127.0.0.1:8765
@@ -15,28 +15,59 @@ import json
 import mimetypes
 import os
 import shutil
+
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import traceback
 import urllib.request
 import webbrowser
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
+# De app gebruikt `X | Y` in functiesignaturen; op Python 3.9 stopt dat met een
+# onduidelijke TypeError diep in een module. Liever meteen zeggen wat er nodig is.
+if sys.version_info < (3, 10):
+    raise SystemExit(
+        "Scanner needs Python 3.10 or newer; this is Python %d.%d. "
+        "Start it with python3.12 server.py." % sys.version_info[:2]
+    )
+
 import access
+import albums
+import releases
 import backup
 import cleanup
 import delivery
+import diagnostics
+import inbox
 import indexer
+import peers
 import places
 import player
+import render_jobs
 import resources
+import session_export
 import webview2
 import window
 from scan_manager import ScanManager
+
+
+def _contact_id(payload: dict | None) -> int:
+    """Het id van een contact uit de aanvraag, of een nette fout."""
+    try:
+        return int((payload or {}).get("id"))
+    except (TypeError, ValueError):
+        raise ValueError("that is not a contact") from None
+
+
+# Meer dan dit pingen we niet in één keer: het contactenboekje is een lijstje
+# namen, geen netwerkscanner.
+MAX_CONTACT_PROBES = 24
 
 
 def _flag(params: dict | None, key: str) -> bool:
@@ -50,6 +81,13 @@ PICKER_TITLE = "Choose a project folder"
 FILE_PICKER_TITLE = "Choose a render (mp3 or wav)"
 AUDIO_PICKER_TYPES = ("wav", "mp3", "aiff", "flac", "m4a", "ogg")
 AUDIO_FILE_FILTER = " ".join(f"*.{ext}" for ext in AUDIO_PICKER_TYPES)
+MUSIC_PICKER_TYPES = ("mp3", "wav", "wave", "aiff", "aif", "aifc", "flac", "m4a", "ogg", "opus", "caf")
+MUSIC_IMAGE_PICKER_TYPES = ("png", "jpg", "jpeg", "webp", "gif")
+MUSIC_VIDEO_PICKER_TYPES = ("mp4", "mov", "m4v", "webm")
+ALBUM_PICKER_TITLE = "Add music to your album"
+ALBUM_ZIP_PICKER_TITLE = "Open a shared music album (.zip)"
+COVER_PICKER_TITLE = "Choose an album cover"
+VIDEO_PICKER_TITLE = "Choose video footage for this album"
 
 
 class PickerError(Exception):
@@ -107,21 +145,164 @@ def mount_share(uri: str) -> tuple[bool, str | None]:
     return True, None
 
 
-def bundle_audio_files(bundle: str) -> list[str]:
-    """Audiobestanden in de Media-map van een Logic-bundel, op pad gesorteerd."""
-    media = os.path.join(bundle, "Media")
-    if not os.path.isdir(media):
-        return []
+# Logic bewaart audio niet altijd in de bundel. Bij "Organiseer in map" staan
+# de opnames in een map "Audio Files" naast de .logicx, en bounces gaan
+# standaard naar "Bounces" in die projectmap.
+LOGIC_SIDE_FOLDERS = ("Bounces", "Audio Files")
+
+
+def _audio_in(folder: str, limit: int) -> list[str]:
     found: list[str] = []
-    for dirpath, dirnames, filenames in os.walk(media):
+    if not os.path.isdir(folder):
+        return found
+    for dirpath, dirnames, filenames in os.walk(folder):
         dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
         for name in sorted(filenames):
-            if os.path.splitext(name)[1].lower() in indexer.AUDIO_EXTS:
+            if not name.startswith(".") and os.path.splitext(name)[1].lower() in indexer.AUDIO_EXTS:
                 found.append(os.path.join(dirpath, name))
-        if len(found) >= BUNDLE_AUDIO_LIMIT:
+        if len(found) >= limit:
             break
     found.sort()
-    return found[:BUNDLE_AUDIO_LIMIT]
+    return found[:limit]
+
+
+def bundle_audio_roots(bundle: str) -> list[str]:
+    """De mappen waar audio van dit Logic-project mag staan (voor de padcontrole)."""
+    parent = os.path.dirname(os.path.abspath(bundle))
+    return [os.path.abspath(bundle)] + [os.path.join(parent, name) for name in LOGIC_SIDE_FOLDERS]
+
+
+def bundle_audio_sources(bundle: str) -> list[tuple[str, str]]:
+    """(pad, soort) van de audio bij een Logic-project: bounces eerst.
+
+    Soort is "bounce" (een mixdown uit Bounces) of "recording" (opnames uit de
+    bundel of uit Audio Files naast de bundel). Bounces met de projectnaam
+    staan vooraan, nieuwste eerst.
+    """
+    parent = os.path.dirname(os.path.abspath(bundle))
+    stem = os.path.splitext(os.path.basename(bundle.rstrip(os.sep)))[0].casefold()
+    bounces = _audio_in(os.path.join(parent, "Bounces"), BUNDLE_AUDIO_LIMIT)
+
+    def bounce_key(path: str) -> tuple:
+        named = os.path.basename(path).casefold().startswith(stem)
+        try:
+            mtime = os.path.getmtime(path)
+        except OSError:
+            mtime = 0.0
+        return (0 if named else 1, -mtime, path)
+
+    bounces.sort(key=bounce_key)
+    sources = [(path, "bounce") for path in bounces]
+    for folder in (os.path.join(bundle, "Media"), os.path.join(parent, "Audio Files")):
+        room = BUNDLE_AUDIO_LIMIT - len(sources)
+        if room <= 0:
+            break
+        sources += [(path, "recording") for path in _audio_in(folder, room)]
+    return sources[:BUNDLE_AUDIO_LIMIT]
+
+
+def bundle_audio_files(bundle: str) -> list[str]:
+    """Alle audiobestanden bij een Logic-project, in de volgorde van de lijst."""
+    return [path for path, _kind in bundle_audio_sources(bundle)]
+
+
+LIVE_AUDIO_LIMIT = 24
+
+
+def _audio_beside(folder: str, limit: int) -> list[str]:
+    """Alleen de audio die direct in deze map ligt (geen samples eronder)."""
+    found: list[str] = []
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        return found
+    for name in names:
+        if name.startswith("."):
+            continue
+        full = os.path.join(folder, name)
+        if not os.path.isfile(full):
+            continue
+        if os.path.splitext(name)[1].lower() not in indexer.AUDIO_EXTS:
+            continue
+        found.append(full)
+        if len(found) >= limit:
+            break
+    return found
+
+
+def live_audio_sources(path: str, samples: list[str] | None = None) -> list[tuple[str, str]]:
+    """Wat iemand live te horen krijgt bij dit project.
+
+    Eerst de mixdowns (die met de projectnaam vooraan), dan de opnames ernaast.
+    Ligt er niets naast het project, dan vallen we terug op de samples die de
+    index bij dit project kent: een project zonder render is anders helemaal
+    niet te beluisteren. Meer dan LIVE_AUDIO_LIMIT gaat er nooit over de lijn.
+    """
+    target = os.path.abspath(str(path or ""))
+    parent = os.path.dirname(target.rstrip(os.sep))
+    stem = os.path.splitext(os.path.basename(target.rstrip(os.sep)))[0].casefold()
+    bounces = _audio_in(os.path.join(parent, "Bounces"), LIVE_AUDIO_LIMIT)
+
+    def bounce_key(candidate: str) -> tuple:
+        named = os.path.basename(candidate).casefold().startswith(stem)
+        try:
+            mtime = os.path.getmtime(candidate)
+        except OSError:
+            mtime = 0.0
+        return (0 if named else 1, -mtime, candidate)
+
+    bounces.sort(key=bounce_key)
+    sources: list[tuple[str, str]] = [(candidate, "bounce") for candidate in bounces]
+    remaining = LIVE_AUDIO_LIMIT - len(sources)
+    if remaining > 0:
+        sources += [(candidate, "render")
+                    for candidate in _audio_beside(parent, remaining)]
+    remaining = LIVE_AUDIO_LIMIT - len(sources)
+    if remaining > 0:
+        sources += [(candidate, "recording")
+                    for candidate in _audio_in(os.path.join(parent, "Audio Files"), remaining)]
+    seen: set[str] = set()
+    unique: list[tuple[str, str]] = []
+    for candidate, kind in sources:
+        real = os.path.realpath(candidate)
+        if real in seen:
+            continue
+        seen.add(real)
+        unique.append((real, kind))
+    if not unique:
+        unique = [(os.path.realpath(candidate), "sample")
+                  for candidate in (samples or [])][:LIVE_AUDIO_LIMIT]
+    return unique[:LIVE_AUDIO_LIMIT]
+
+
+def live_sample_sources(db_path: str, path: str,
+                        limit: int = LIVE_AUDIO_LIMIT) -> list[str]:
+    """De samples die de index bij dit project vond en die er nog zijn."""
+    target = os.path.abspath(str(path or ""))
+    try:
+        with indexer.session(db_path) as conn:
+            rows = conn.execute(
+                "SELECT p.path AS resolved FROM samples s "
+                "JOIN sample_paths p ON p.id = s.path_id "
+                "JOIN projects pr ON pr.id = s.project_id "
+                "WHERE pr.path = ? AND p.path IS NOT NULL ORDER BY p.path",
+                (target,),
+            ).fetchall()
+    except (sqlite3.Error, OSError):
+        return []
+    found: list[str] = []
+    seen: set[str] = set()
+    for row in rows:
+        candidate = os.path.realpath(str(row["resolved"] or ""))
+        if not candidate or candidate in seen or not os.path.isfile(candidate):
+            continue
+        if os.path.splitext(candidate)[1].lower() not in indexer.AUDIO_EXTS:
+            continue
+        seen.add(candidate)
+        found.append(candidate)
+        if len(found) >= limit:
+            break
+    return found
 
 
 class LaunchError(Exception):
@@ -171,10 +352,167 @@ def launch_path(path: str, folder: bool = False) -> None:
         raise LaunchError(f"opening failed: {exc}") from exc
 
 
+WETRANSFER_URL = "https://wetransfer.com/"
+
+
+def open_sound_settings() -> bool:
+    """Open de geluidsinstellingen van het systeem (in- en uitgang kiezen)."""
+    if sys.platform == "darwin":
+        command = ["open", "x-apple.systempreferences:com.apple.Sound-Settings.extension"]
+    elif sys.platform.startswith("win"):
+        command = ["cmd", "/c", "start", "", "ms-settings:sound"]
+    elif shutil.which("gnome-control-center"):
+        command = ["gnome-control-center", "sound"]
+    else:
+        return False
+    try:
+        subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        return False
+    return True
+
+
+def socket_hostname() -> str:
+    import socket
+    try:
+        return socket.gethostname()
+    except OSError:
+        return ""
+
+
+def open_external(url: str) -> None:
+    """Open een adres in de gewone browser (niet in het Scanner-venster)."""
+    try:
+        if sys.platform == "darwin":
+            subprocess.Popen(["open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)
+            return
+        if not webbrowser.open(url):
+            raise LaunchUnavailable("no browser found")
+    except OSError as exc:
+        raise LaunchError(f"opening the browser failed: {exc}") from exc
+
+
+def open_folder(path: str) -> None:
+    """Open een map in de Finder/Verkenner."""
+    if not os.path.isdir(path):
+        raise LaunchError("the folder no longer exists")
+    if sys.platform == "darwin":
+        command = ["open", path]
+    elif sys.platform.startswith("win"):
+        command = ["explorer", os.path.normpath(path)]
+    elif shutil.which("xdg-open"):
+        command = [shutil.which("xdg-open"), path]  # type: ignore[list-item]
+    else:
+        raise LaunchUnavailable("no file manager found")
+    try:
+        subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+    except OSError as exc:
+        raise LaunchError(f"opening the folder failed: {exc}") from exc
+
+
+def reveal_file(path: str) -> None:
+    """Toon een bestand geselecteerd in de Finder/Verkenner."""
+    if sys.platform == "darwin":
+        command = ["open", "-R", path]
+    elif sys.platform.startswith("win"):
+        command = ["explorer", "/select,", os.path.normpath(path)]
+    else:
+        launch_path(path, folder=True)
+        return
+    try:
+        subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+    except OSError as exc:
+        raise LaunchError(f"showing the file failed: {exc}") from exc
+
+
 def applescript_literal(value: str) -> str:
     """Een Python-string als AppleScript-string, met de aanhalingstekens erbij."""
     escaped = str(value).replace("\\", "\\\\").replace('"', '\\"')
     return f'"{escaped}"'
+
+
+def looks_like_email(value: str) -> bool:
+    """Genoeg controle om een typefout te vangen; de echte controle doet de mailserver."""
+    text = str(value or "").strip()
+    if text.count("@") != 1 or any(ch.isspace() for ch in text):
+        return False
+    local, _, domain = text.partition("@")
+    return bool(local) and "." in domain and not domain.startswith(".") and not domain.endswith(".")
+
+
+def copy_to_clipboard(text: str) -> bool:
+    """Zet tekst op het systeemklembord, zodat hij in WeTransfer geplakt kan worden."""
+    value = str(text or "").strip()
+    if not value:
+        return False
+    command: list[str] | None = None
+    if sys.platform == "darwin" and shutil.which("pbcopy"):
+        command = ["pbcopy"]
+    elif sys.platform.startswith("win"):
+        command = ["clip"]
+    elif shutil.which("wl-copy"):
+        command = ["wl-copy"]
+    elif shutil.which("xclip"):
+        command = ["xclip", "-selection", "clipboard"]
+    elif shutil.which("xsel"):
+        command = ["xsel", "--clipboard", "--input"]
+    if command is None:
+        return False
+    try:
+        subprocess.run(
+            command, input=value.encode("utf-8"), check=True, timeout=3,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return True
+
+
+def _wetransfer_fill_email(email: str) -> bool:
+    """Vul, waar de browser dat toestaat, het veld Email to in WeTransfer in.
+
+    Safari en Chrome kunnen alleen via Apple Events in een pagina schrijven als
+    de gebruiker dat in hun Ontwikkel-menu heeft aangezet. Lukt het niet, dan
+    blijft de mail op het klembord staan en plakt de gebruiker hem zelf. De
+    hostnaamcheck zorgt dat dit nooit in een andere pagina typt.
+    """
+    if sys.platform != "darwin" or not shutil.which("osascript"):
+        return False
+    script = (
+        "(function(){"
+        "if(!/(^|\\.)wetransfer\\.com$/.test(location.hostname))return false;"
+        "const email=" + json.dumps(email) + ";"
+        "const fields=Array.from(document.querySelectorAll('input'));"
+        "const input=fields.find(function(el){"
+        "const text=((el.getAttribute('aria-label')||'')+' '+(el.placeholder||'')+' '"
+        "+(el.name||'')+' '+(el.id||'')).toLowerCase();"
+        "return /(email\\s*to|recipient|ontvanger)/.test(text)"
+        "&&!/(your email|from)/.test(text);});"
+        "if(!input)return false;"
+        "const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;"
+        "setter.call(input,email);"
+        "input.dispatchEvent(new Event('input',{bubbles:true}));"
+        "input.dispatchEvent(new Event('change',{bubbles:true}));"
+        "input.focus();return true;})()"
+    )
+    quoted = applescript_literal(script)
+    attempts = (
+        f'tell application "Safari" to do JavaScript {quoted} in current tab of front window',
+        f'tell application "Google Chrome" to execute front window\'s active tab javascript {quoted}',
+    )
+    for attempt in attempts:
+        try:
+            result = subprocess.run(
+                ["osascript", "-e", attempt], capture_output=True, text=True, timeout=3,
+            )
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if result.returncode == 0 and result.stdout.strip().lower() in ("true", "1"):
+            return True
+    return False
 
 
 def mac_folder_command(title: str, start: str) -> list[str]:
@@ -185,12 +523,30 @@ def mac_folder_command(title: str, start: str) -> list[str]:
     return ["osascript", "-e", script + ")"]
 
 
-def mac_file_command(title: str) -> list[str]:
-    """osascript-aanroep die de bestandskiezer van macOS opent, op audio gefilterd."""
-    types = ", ".join(applescript_literal(ext) for ext in AUDIO_PICKER_TYPES)
+ZIP_PICKER_TITLE = "Open a shared Scanner project (.zip)"
+
+
+def mac_file_command(title: str, types: tuple[str, ...] = AUDIO_PICKER_TYPES) -> list[str]:
+    """osascript-aanroep die de bestandskiezer van macOS opent, op type gefilterd."""
+    types = ", ".join(applescript_literal(ext) for ext in types)
     script = (
         f"POSIX path of (choose file with prompt {applescript_literal(title)} "
         f"of type {{{types}}})"
+    )
+    return ["osascript", "-e", script]
+
+
+def mac_files_command(title: str, types: tuple[str, ...] = MUSIC_PICKER_TYPES) -> list[str]:
+    """osascript-aanroep die meerdere bestanden tegelijk laat kiezen."""
+    types = ", ".join(applescript_literal(ext) for ext in types)
+    script = (
+        f"set chosen to (choose file with prompt {applescript_literal(title)} "
+        f"of type {{{types}}} with multiple selections allowed)\n"
+        'set output to ""\n'
+        "repeat with picked in chosen\n"
+        "set output to output & (POSIX path of picked) & linefeed\n"
+        "end repeat\n"
+        "return output"
     )
     return ["osascript", "-e", script]
 
@@ -275,20 +631,22 @@ def picker_available() -> bool:
     return platform_picker() is not None
 
 
-def pick_file_dialog(title: str = FILE_PICKER_TITLE) -> str | None:
-    """Open een native bestandskiezer voor audio; None als je annuleert."""
+def pick_file_dialog(title: str = FILE_PICKER_TITLE,
+                     types: tuple[str, ...] = AUDIO_PICKER_TYPES, kind: str = "Audio") -> str | None:
+    """Open een native bestandskiezer (standaard voor audio); None als je annuleert."""
     picker = platform_picker()
+    pattern = " ".join(f"*.{ext}" for ext in types)
     if picker == "mac":
-        command = mac_file_command(title)
+        command = mac_file_command(title, types)
     elif picker == "zenity":
         command = [
             "zenity", "--file-selection", f"--title={title}",
-            f"--file-filter=Audio | {AUDIO_FILE_FILTER}",
+            f"--file-filter={kind} | {pattern}",
         ]
     elif picker == "kdialog":
         command = [
             "kdialog", "--getopenfilename", os.path.expanduser("~"),
-            f"Audio ({AUDIO_FILE_FILTER})", "--title", title,
+            f"{kind} ({pattern})", "--title", title,
         ]
     else:
         raise PickerUnavailable(
@@ -318,6 +676,57 @@ def pick_file_dialog(title: str = FILE_PICKER_TITLE) -> str | None:
     if not os.path.isfile(path):
         raise PickerError("the chosen path is not a file")
     return os.path.realpath(path)
+
+
+def pick_files_dialog(title: str = ALBUM_PICKER_TITLE,
+                      types: tuple[str, ...] = MUSIC_PICKER_TYPES,
+                      kind: str = "Audio") -> list[str] | None:
+    """Open een native bestandskiezer voor meerdere bestanden; None bij annuleren."""
+    picker = platform_picker()
+    pattern = " ".join(f"*.{ext}" for ext in types)
+    if picker == "mac":
+        command = mac_files_command(title, types)
+    elif picker == "zenity":
+        command = [
+            "zenity", "--file-selection", "--multiple", "--separator=\n",
+            f"--title={title}", f"--file-filter={kind} | {pattern}",
+        ]
+    elif picker == "kdialog":
+        command = [
+            "kdialog", "--getopenfilename", os.path.expanduser("~"),
+            f"{kind} ({pattern})", "--multiple", "--separator", "\n",
+            "--title", title,
+        ]
+    else:
+        raise PickerUnavailable(
+            "no file picker found (macOS Finder or Linux zenity/kdialog)"
+        )
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=300)
+    except subprocess.TimeoutExpired:
+        raise PickerError("the file picker did not respond") from None
+    except OSError as exc:
+        raise PickerError(f"starting the file picker failed: {exc}") from exc
+    if result.returncode != 0:
+        if picker == "mac":
+            stderr = result.stderr or ""
+            if "-128" in stderr:
+                return None
+            message = "\n".join(line for line in stderr.splitlines() if line.strip()).strip()
+            raise PickerError(message or f"file picker stopped with code {result.returncode}")
+        if result.returncode == 1:
+            return None
+        message = (result.stderr or "").strip()
+        raise PickerError(message or f"file picker stopped with code {result.returncode}")
+    paths = []
+    for line in (result.stdout or "").splitlines():
+        path = line.strip()
+        if not path or not os.path.isfile(path):
+            continue
+        if os.path.splitext(path)[1].lower().lstrip(".") not in types:
+            continue
+        paths.append(os.path.realpath(path))
+    return paths or None
 
 
 # Sommige sample-packs stoppen een Ogg Vorbis-stroom in een RIFF/WAVE-wrapper
@@ -409,10 +818,25 @@ def is_loopback(address: str) -> bool:
     return ip.is_loopback
 
 
+
+# FL Studio's eigen plugins: die speelt de engine benaderd na, ze hoeven niet geïnstalleerd te zijn.
+FL_NATIVE_PREFIXES = (
+    "fruity", "fruit kick", "soundgoodizer", "maximus", "sytrus", "harmor", "harmless", "edison", "slicex",
+    "gross beat", "vocodex", "boobass", "plucked", "3x osc", "3xosc", "flex", "fpc", "directwave", "sakura",
+    "transistor bass", "toxic biohazard", "poizone", "morphine", "ogun", "sawer", "autogun", "drumaxx",
+    "drumpad", "groove machine", "kepler", "minisynth", "pitcher", "newtone", "newtime", "patcher", "layer",
+    "audio clip", "sampler", "parametric eq", "luxeverb", "convolver", "vintage chorus", "vintage phaser",
+    "frequency shifter", "frequency splitter", "transient processor", "multiband", "limiter", "compressor",
+    "delay", "reeverb", "spreader", "pitch shifter", "fl keys", "fl slayer", "fl studio mobile",
+)
+
 class App:
     def __init__(self, db_path: str, web_dir: str = WEB_DIR):
         self.db_path = db_path
         self.web_dir = web_dir
+        self.log_path = log_file()
+        self.peer_jobs: dict[str, dict] = {}
+        self._peer_lock = threading.Lock()
         self.scanner = ScanManager(db_path)
         self._stats_lock = threading.Lock()
         self._stats_cache: dict | None = None
@@ -421,6 +845,11 @@ class App:
         self.songs = player.SongCache()
         self.payloads = player.PayloadCache()
         self.sample_paths = player.SamplePaths()
+        self.logic_songs = player.LogicCache()
+        self.renders = render_jobs.RenderQueue(
+            db_path, self._render_project, self._render_samples, self._render_done
+        )
+        self.renders.plugin_dirs = self._plugin_dirs
         self._picker_lock = threading.Lock()
         self._cleanup_lock = threading.Lock()
         self._cleanup_state = {
@@ -435,11 +864,307 @@ class App:
             "stale": False,
         }
         self.backup_job = backup.AutoBackup(db_path)
+        self.peers = peers.PeerShare(
+            db_path, self._receive_shared_zip, self._receive_album_zip,
+            display_name=self._peer_display_name,
+            index_provider=self._peer_index_projects,
+        )
         indexer.init_db(db_path)
         self.load_cleanup()
 
     def session(self):
         return indexer.session(self.db_path)
+
+    # -- renderen met de ingebouwde engine ---------------------------------
+    def _render_project(self, project_id: int) -> dict | None:
+        with self.session() as conn:
+            row = conn.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
+        return dict(row) if row else None
+
+    def _render_samples(self, project: dict) -> dict:
+        """De samplepaden die Scanner al vond of koppelde, per kanaal.
+
+        Voor Logic: {bestandsnaam: pad} van de audiobestanden op de tijdlijn.
+        """
+        try:
+            with self.session() as conn:
+                if project.get("kind") == "logic":
+                    return {
+                        os.path.basename(path).casefold(): path
+                        for path in player.logic_file_map(conn, project, self.logic_songs).values()
+                    }
+                return dict(self.sample_paths.get(conn, project, self.songs))
+        except Exception:  # noqa: BLE001 - zonder kaart rendert de engine zelf
+            return {}
+
+    def _render_done(self, project_id: int, path: str) -> None:
+        """Koppel een verse render, tenzij je zelf een andere render koppelde."""
+        with self.session() as conn:
+            row = conn.execute(
+                "SELECT linked_render FROM projects WHERE id = ?", (project_id,)
+            ).fetchone()
+        if row is None:
+            return
+        old = row["linked_render"]
+        if old and not render_jobs.is_engine_render(self.db_path, old):
+            return
+        indexer.set_render_link(self.db_path, project_id, path)
+        if old and old != path and render_jobs.is_engine_render(self.db_path, old):
+            for stale in (old, render_jobs.info_path(old)):
+                try:
+                    os.remove(stale)
+                except OSError:
+                    pass
+        self.invalidate_stats()
+
+    def _plugin_dirs(self) -> list[str]:
+        try:
+            with self.session() as conn:
+                return list(indexer.get_settings(conn).get("plugin_dirs") or [])
+        except Exception:  # noqa: BLE001
+            return []
+
+    def installed_plugins(self, refresh: bool = False) -> dict:
+        """De VST3- en AU-plugins op deze computer, zoals de render ze vindt."""
+        from engine import plugins as engine_plugins  # alleen bestanden lezen, geen pedalboard
+
+        dirs = self._plugin_dirs()
+        if dirs != engine_plugins.EXTRA_DIRS:
+            engine_plugins.EXTRA_DIRS[:] = dirs
+            refresh = True
+        if refresh:
+            engine_plugins.forget_health()  # net geactiveerd of bijgewerkt: opnieuw testen
+        items = [item for item in engine_plugins.scan(refresh=refresh) if item.format != "vst2"]
+        vst2 = sum(1 for item in engine_plugins.scan() if item.format == "vst2")
+        folders = [str(d) for d in engine_plugins.vst3_directories() + engine_plugins.au_directories()]
+        return {
+            "plugins": [{**item.as_dict(), "problem": (engine_plugins.known_health(item) or {}).get("error", "")}
+                        for item in items if "/System/Library/" not in item.path],
+            "system": sum(1 for item in items if "/System/Library/" in item.path),
+            "folders": folders,
+            "vst3": sum(1 for item in items if item.format == "vst3"),
+            "au": sum(1 for item in items if item.format == "au" and "/System/Library/" not in item.path),
+            "vst2": vst2,
+            "extra_dirs": dirs,
+        }
+
+    def plugin_status(self, names: list[str]) -> list[dict]:
+        """Per plugin uit een project: staat hij op deze computer, en in welk formaat."""
+        from engine import plugins as engine_plugins
+
+        dirs = self._plugin_dirs()
+        if dirs != engine_plugins.EXTRA_DIRS:
+            engine_plugins.EXTRA_DIRS[:] = dirs
+            engine_plugins.scan(refresh=True)
+        rows = []
+        for name in names:
+            native = name.casefold().startswith(FL_NATIVE_PREFIXES)
+            matches = [] if native else engine_plugins.find([name])
+            rows.append({"name": name, "installed": bool(matches), "native": native,
+                         "formats": sorted({m.format for m in matches[:3]})})
+        return rows
+
+    def render_status(self) -> dict:
+        problem = render_jobs.engine_problem()
+        status = {"available": problem is None, "problem": problem, **self.renders.status()}
+        status["titles"] = self._render_titles(status.get("jobs") or {})
+        return status
+
+    def _render_titles(self, jobs: dict) -> dict:
+        """Namen bij de jobs in de wachtrij, zodat het paneel geen id's toont."""
+        ids = sorted({int(key) for key in jobs if str(key).isdigit()})
+        if not ids:
+            return {}
+        marks = ",".join("?" for _ in ids)
+        with self.session() as conn:
+            rows = conn.execute(
+                f"SELECT id, title, name FROM projects WHERE id IN ({marks})", ids
+            ).fetchall()
+        return {str(row[0]): row[1] or row[2] for row in rows}
+
+    def render_project(self, project_id: int, payload: dict) -> dict | None:
+        if self._render_project(project_id) is None:
+            return None
+        problem = render_jobs.engine_problem()
+        if problem:
+            raise ValueError(problem)
+        options = {key: bool(payload[key]) for key in ("mixer", "plugins", "stems") if key in payload} or None
+        self.renders.enqueue([project_id], force=bool(payload.get("force")), options=options)
+        return self.render_status()
+
+    def effects_audio(self, project_id: int, start: bool = False) -> dict | None:
+        """Het geluid met alle effecten voor de speler: klaar, bezig of nog te maken.
+
+        Zo klinkt een project in de lijst, Shuffle en Beoordelen net als in een
+        sessie: door de mixer, de effecten en de plugins. Een export uit FL die
+        naast het project staat en niet ouder is, gaat voor.
+        """
+        project = self._render_project(project_id)
+        if project is None:
+            return None
+        export = render_jobs.fresh_export(project)
+        if export:
+            return {"state": "ready", "source": "export", "name": os.path.basename(export),
+                    "url": f"/api/projects/{project_id}/effects-audio?v={int(os.path.getmtime(export))}"}
+        target = render_jobs.effects_target(self.db_path, project)
+        if os.path.isfile(target):
+            return {"state": "ready", "source": "engine",
+                    "url": f"/api/projects/{project_id}/effects-audio?v={int(os.path.getmtime(target))}"}
+        problem = render_jobs.engine_problem()
+        if problem:
+            return {"state": "unavailable", "error": problem}
+        job = self.renders.status(project_id)
+        if start and job.get("state") not in ("queued", "running"):
+            self.renders.enqueue([project_id], force=True, options={"plugins": True})
+            job = self.renders.status(project_id)
+        state = job.get("state") or "idle"
+        return {"state": state if state in ("queued", "running", "failed") else "none",
+                "progress": job.get("progress") or 0, "message": job.get("message") or "",
+                "error": job.get("error")}
+
+    def effects_audio_path(self, project_id: int) -> str | None:
+        project = self._render_project(project_id)
+        if project is None:
+            return None
+        export = render_jobs.fresh_export(project)
+        if export:
+            return export
+        target = render_jobs.effects_target(self.db_path, project)
+        return target if os.path.isfile(target) else None
+
+    # -- inzicht, golfvormen en dezelfde mix droog en nat --------------------
+    def insights(self) -> dict:
+        """Cijfers over de hele bibliotheek voor het dashboard."""
+        with self.session() as conn:
+            return indexer.insights(conn)
+
+    @staticmethod
+    def _limit(params: dict, fallback: int = 50) -> int:
+        try:
+            value = int((params or {}).get("limit") or fallback)
+        except (TypeError, ValueError):
+            value = fallback
+        return max(1, min(200, value))
+
+    def sample_usage(self, params: dict) -> dict:
+        """In welke projecten dit sample zit."""
+        name = str((params or {}).get("name") or "").strip()
+        with self.session() as conn:
+            return {"name": name, "items": indexer.sample_usage(conn, name, self._limit(params))}
+
+    def unused_samples(self, params: dict) -> dict:
+        """Audio die nergens als sample of render in voorkomt."""
+        with self.session() as conn:
+            return {"items": indexer.unused_samples(conn, self._limit(params))}
+
+    def project_ab(self, project_id: int) -> dict | None:
+        """Welke versies van dit project er zijn om naast elkaar te horen."""
+        project = self._render_project(project_id)
+        if project is None:
+            return None
+        variants = []
+        export = render_jobs.fresh_export(project)
+        if export:
+            variants.append({"id": "export", "label": "Export beside the project",
+                             "name": os.path.basename(export),
+                             "url": f"/api/projects/{project_id}/ab-audio?variant=export"})
+        dry = render_jobs.render_target(self.db_path, project, plugins=False)
+        if os.path.isfile(dry):
+            variants.append({"id": "dry", "label": "Mixer, no effects",
+                             "name": os.path.basename(dry),
+                             "url": f"/api/projects/{project_id}/ab-audio?variant=dry"})
+        wet = self.effects_audio_path(project_id)
+        if wet:
+            variants.append({"id": "wet", "label": "With effects",
+                             "name": os.path.basename(wet),
+                             "url": f"/api/projects/{project_id}/ab-audio?variant=wet"})
+        return {"project": {"id": project_id, "name": project.get("title") or project.get("name")},
+                "variants": variants}
+
+    def ab_audio_path(self, project_id: int, variant: str = "wet") -> str | None:
+        project = self._render_project(project_id)
+        if project is None:
+            return None
+        if variant == "export":
+            return render_jobs.fresh_export(project)
+        if variant == "dry":
+            target = render_jobs.render_target(self.db_path, project, plugins=False)
+            return target if os.path.isfile(target) else None
+        return self.effects_audio_path(project_id)
+
+    def render_waveform(self, project_id: int) -> dict | None:
+        """De golfvorm van het geluid dat de speler gebruikt, uit de cache."""
+        project = self._render_project(project_id)
+        if project is None:
+            return None
+        path = project.get("linked_render") or project.get("preview")
+        if not path or not os.path.isfile(path):
+            return {"url": None, "name": None, "peaks": None, "duration": None}
+        with self.session() as conn:
+            stored = indexer.stored_peaks(conn, path)
+        return {"url": f"/api/audio/{project_id}", "name": os.path.basename(path),
+                "peaks": (stored or {}).get("peaks"), "duration": (stored or {}).get("duration")}
+
+    def save_waveform(self, project_id: int, payload: dict) -> dict | None:
+        """Bewaar de golfvorm die de browser uit de render haalde."""
+        project = self._render_project(project_id)
+        if project is None:
+            return None
+        path = project.get("linked_render") or project.get("preview")
+        if not path or not os.path.isfile(path):
+            raise ValueError("this project has no audio yet")
+        return indexer.save_peaks(self.db_path, path, payload.get("peaks"), payload.get("duration"))
+
+    def export_session(self, project_id: int) -> dict | None:
+        """Zet de gerenderde sporen om in een Reaper-sessie."""
+        project = self._render_project(project_id)
+        if project is None:
+            return None
+        folder = render_jobs.stems_target(self.db_path, project)
+        if not os.path.isdir(folder):
+            raise ValueError("render the stems first: that makes the tracks for the session")
+        return session_export.write_session(folder)
+
+    def render_batch(self, payload: dict) -> dict:
+        """Zet FL-projecten in de wachtrij: een selectie, of de hele huidige lijst.
+
+        Zonder ``ids`` loopt de batch over dezelfde query als de lijst op het
+        scherm, dus over alle pagina's van de filter. ``force`` doet ook de
+        projecten opnieuw die al een render hebben; zonder dat slaat de batch
+        ze over, want renderen kost tijd en het geluid is er al.
+        """
+        problem = render_jobs.engine_problem()
+        if problem:
+            raise ValueError(problem)
+        force = bool(payload.get("force"))
+        chosen = [int(value) for value in (payload.get("ids") or []) if str(value).isdigit()]
+        ids: list[int] = []
+        if chosen:
+            marks = ",".join("?" for _ in chosen)
+            with self.session() as conn:
+                rows = conn.execute(
+                    f"SELECT id, kind FROM projects WHERE id IN ({marks})", chosen
+                ).fetchall()
+            # Alleen projecten die de engine aankan; de rest zou meteen falen.
+            ids = [int(row[0]) for row in rows if (row[1] or "flp") in ("flp", "logic")]
+        else:
+            params = {str(k): str(v) for k, v in (payload.get("params") or {}).items() if v is not None}
+            with self.session() as conn:
+                page = 0
+                while True:
+                    params.update({"page": str(page), "page_size": "200"})
+                    data = indexer.query_projects(conn, params)
+                    for item in data["items"]:
+                        if item.get("kind", "flp") not in ("flp", "logic") or item.get("error"):
+                            continue
+                        if not force and item.get("preview_url"):
+                            continue
+                        ids.append(int(item["id"]))
+                    page += 1
+                    if page * data["page_size"] >= data["total"] or not data["items"]:
+                        break
+        added = self.renders.enqueue(ids, force=force)
+        return {"added": added, **self.render_status()}
 
     # -- API ---------------------------------------------------------------
     def _stats(self, conn, hide_autosaves: bool) -> tuple[dict, dict]:
@@ -481,6 +1206,7 @@ class App:
         with self.session() as conn:
             settings = indexer.get_settings(conn)
             stats, audio = self._stats(conn, hide_autosaves)
+            music = indexer.music_counts(conn)
         index_path = os.path.abspath(self.db_path)
         try:
             index_size = os.path.getsize(index_path)
@@ -491,13 +1217,20 @@ class App:
             "stats": stats,
             "audio": audio,
             "roots": settings["roots"],
+            "plugin_dirs": settings.get("plugin_dirs", []),
             "sample_roots": settings["sample_roots"],
             "mappings": settings["mappings"],
             "index_samples": settings["index_samples"],
             "scan_speed": settings["scan_speed"],
             "export_dir": settings["export_dir"],
+            "share_name": settings["share_name"],
+            "share_allow_edit": settings["share_allow_edit"],
+            "send_email": settings["send_email"],
+            "tour_done": settings["tour_done"],
+            "language": settings["language"],
             "onboarded": bool(settings.get("onboarded")),
             "native_picker": picker_available(),
+            "music": music,
             "index": {"path": index_path, "size": index_size},
         }
 
@@ -532,13 +1265,87 @@ class App:
         with self.session() as conn:
             return indexer.get_duplicate_groups(conn, params)
 
+    def trash_duplicates(self, payload: dict) -> dict:
+        """Kopieën naar de prullenbak van Modus X, met manifest en terugzetten.
+
+        Alleen een pad dat nog steeds een duplicaat is telt mee: staat het
+        bestand er alleen nog, dan blijft het staan in plaats van te verdwijnen.
+        """
+        wanted = [str(path) for path in (payload.get("paths") or [])][:500]
+        if not wanted:
+            raise ValueError("choose at least one copy")
+        items = []
+        with self.session() as conn:
+            for path in wanted:
+                row = conn.execute(
+                    "SELECT id, path, name, hash FROM projects WHERE path = ?", (path,)
+                ).fetchone()
+                if row is None or not row["hash"]:
+                    continue
+                copies = conn.execute(
+                    "SELECT COUNT(*) FROM projects WHERE hash = ?", (row["hash"],)
+                ).fetchone()[0]
+                if copies < 2:
+                    continue
+                items.append({"path": row["path"], "project": row["name"], "project_id": row["id"]})
+        if not items:
+            raise ValueError("these copies are not duplicates any more")
+        result = cleanup.move_to_trash(self.db_path, items, note="duplicates")
+        moved = [item for item in result.get("items") or [] if not item.get("error")]
+        # De bestanden staan in de prullenbak met hun oorspronkelijke pad in het
+        # manifest; de index volgt meteen, anders blijft de groep staan tot de
+        # volgende scan en lijkt het opruimen niet gebeurd. Vergelijk op het pad
+        # uit de index: op macOS is /var een link naar /private/var, dus het
+        # realpath uit de prullenbak is niet altijd hetzelfde string.
+        if moved:
+            with self.session() as conn, conn:
+                for item in items:
+                    if os.path.exists(item["path"]):
+                        continue
+                    conn.execute("DELETE FROM cleanup_items WHERE path = ?", (item["path"],))
+                    conn.execute("DELETE FROM projects WHERE path = ?", (item["path"],))
+        if not moved:
+            reason = (result.get("skipped") or [{}])[0].get("reason") or "nothing could be moved"
+            raise ValueError(reason)
+        return {"moved": len(moved), "skipped": result.get("skipped") or [],
+                "batch": result.get("id")}
+
     def random_project(self, params: dict) -> dict | None:
         with self.session() as conn:
             return indexer.random_project(conn, params)
 
     def project(self, project_id: int) -> dict | None:
         with self.session() as conn:
-            return indexer.get_project(conn, project_id)
+            project = indexer.get_project(conn, project_id)
+        if project is not None:
+            project["shared"] = inbox.shared_info(project["path"])
+            project["render_info"] = render_jobs.render_info(self.db_path, project.get("linked_render"))
+            with self.session() as conn:
+                project["note"] = indexer.project_note(conn, project_id)
+                project["tags"] = indexer.project_tags(conn, project_id)
+            try:
+                project["plugin_status"] = self.plugin_status(project.get("plugins") or [])
+            except Exception:  # noqa: BLE001 - een rare pluginmap mag het detailpaneel niet breken
+                project["plugin_status"] = []
+        return project
+
+    def project_exists(self, project_id: int) -> bool:
+        with self.session() as conn:
+            return conn.execute("SELECT 1 FROM projects WHERE id = ?", (project_id,)).fetchone() is not None
+
+    def set_note(self, project_id: int, payload: dict) -> dict | None:
+        if not self.project_exists(project_id):
+            return None
+        return indexer.set_project_note(self.db_path, project_id, payload.get("body"))
+
+    def set_tags(self, project_id: int, payload: dict) -> dict | None:
+        if not self.project_exists(project_id):
+            return None
+        return {"tags": indexer.set_project_tags(self.db_path, project_id, payload.get("tags") or [])}
+
+    def tags(self) -> dict:
+        with self.session() as conn:
+            return {"tags": indexer.all_tags(conn)}
 
     def open_project(self, project_id: int) -> dict | None:
         return indexer.increment_open(self.db_path, project_id)
@@ -555,11 +1362,8 @@ class App:
             if row is None:
                 return None
             project = dict(row)
-            if project.get("kind", "flp") != "flp":
-                raise player.PlayerError(
-                    "This is a Logic project; the FLP player cannot read it. "
-                    "Play the render next to the project."
-                )
+            if project.get("kind", "flp") == "logic":
+                return player.build_logic_payload(conn, project, self.logic_songs)
             if project["error"]:
                 raise player.PlayerError(f"project has a read error: {project['error']}")
             return player.build_payload(conn, project, self.songs, self.payloads)
@@ -572,15 +1376,25 @@ class App:
             ).fetchone()
         if row is None or row["kind"] != "logic":
             return None
-        files = bundle_audio_files(row["path"])
+        sources = bundle_audio_sources(row["path"])
+        bundle = os.path.abspath(row["path"])
+        parent = os.path.dirname(bundle)
+
+        def shown(path: str) -> str:
+            # Binnen de bundel relatief aan de bundel, erbuiten aan de projectmap.
+            inside = os.path.commonpath([bundle, os.path.abspath(path)]) == bundle
+            return os.path.relpath(path, bundle if inside else parent)
+
         return {
-            "total": len(files),
+            "total": len(sources),
+            "bounces": sum(1 for _path, kind in sources if kind == "bounce"),
             "files": [
                 {
-                    "name": os.path.relpath(path, row["path"]),
+                    "name": shown(path),
+                    "kind": kind,
                     "url": f"/api/projects/{project_id}/bundle/{index}",
                 }
-                for index, path in enumerate(files)
+                for index, (path, kind) in enumerate(sources)
             ],
         }
 
@@ -594,20 +1408,26 @@ class App:
         files = bundle_audio_files(row["path"])
         if not 0 <= index < len(files):
             return None
-        bundle = os.path.realpath(row["path"])
         path = os.path.realpath(files[index])
-        if os.path.commonpath([bundle, path]) != bundle:
-            return None
-        return path
+        for root in bundle_audio_roots(row["path"]):
+            root = os.path.realpath(root)
+            if os.path.commonpath([root, path]) == root:
+                return path
+        return None
 
     def sample(self, project_id: int, channel_iid: int) -> str | None:
         with self.session() as conn:
             row = conn.execute(
-                "SELECT id, path, error, mtime, size FROM projects WHERE id = ?",
+                "SELECT id, path, kind, error, mtime, size FROM projects WHERE id = ?",
                 (project_id,),
             ).fetchone()
             if row is None:
                 return None
+            if row["kind"] == "logic":
+                try:
+                    return player.logic_file_map(conn, dict(row), self.logic_songs).get(channel_iid)
+                except player.PlayerError:
+                    return None
             return self.sample_paths.get(conn, dict(row), self.songs).get(channel_iid)
 
     def favorite(self, project_id: int, payload: dict) -> dict | None:
@@ -689,7 +1509,7 @@ class App:
         with self.session() as conn:
             data = indexer.list_contacts(conn)["contacts"]
         if contact_id is None:
-            return indexer.vcards_text(data), "scanur-contacts.vcf"
+            return indexer.vcards_text(data), "scanner-contacts.vcf"
         match = [contact for contact in data if contact["id"] == contact_id]
         if not match:
             return None
@@ -707,8 +1527,1203 @@ class App:
             raise ValueError(
                 "choose an export folder first (Settings → Export folder)"
             )
-        result = delivery.build(project, payload.get("contents"), export_dir)
+        with self.session() as conn:
+            sender = indexer.get_settings(conn)["share_name"]
+        result = delivery.build(project, payload.get("contents"), export_dir,
+                                sender=sender, message=str(payload.get("message") or ""))
         return {"id": project_id, **result}
+
+    def project_versions(self, project_id: int) -> dict | None:
+        """De andere versies van hetzelfde project in dezelfde map."""
+        with self.session() as conn:
+            return indexer.project_versions(conn, project_id)
+
+    def export_release(self, payload: dict) -> dict:
+        """Een release-map met catalogus, luisterpagina en (op verzoek) de audio.
+
+        De metadata landt in een eigen map onder je exportmap. Met
+        ``copy_audio`` komen de renders er als genummerde bestanden bij te staan,
+        zodat de uploadpagina van de distributeur meteen iets heeft om te
+        kiezen; de originelen blijven staan waar ze staan.
+        """
+        import csv
+        import html as htmllib
+        from urllib.parse import quote
+
+        ids = []
+        for raw in (payload.get("project_ids") or [])[:500]:
+            try:
+                ids.append(int(raw))
+            except (TypeError, ValueError):
+                continue
+        name = " ".join(str(payload.get("name") or "").split())[:60] or "release"
+        if not ids:
+            raise ValueError("select at least one project")
+        distributor = str(payload.get("distributor") or "").strip().lower()
+        release_date = str(payload.get("release_date") or "").strip()
+        plan = None
+        if distributor or release_date:
+            if not distributor:
+                raise ValueError("choose a distributor")
+            if not release_date:
+                raise ValueError("choose a release date")
+            plan = releases.plan(distributor, release_date)
+        with self.session() as conn:
+            settings = indexer.get_settings(conn)
+            labels = {row["id"]: row["name"]
+                      for row in conn.execute("SELECT id, name FROM labels")}
+            projects = [project for project in (indexer.get_project(conn, pid) for pid in ids)
+                        if project]
+        if not projects:
+            raise ValueError("those projects are not in the index (any more)")
+        export_dir = settings.get("export_dir") or ""
+        if not export_dir or not os.path.isdir(export_dir):
+            raise ValueError("choose an export folder first (Settings → Sharing)")
+        folder = os.path.join(os.path.realpath(export_dir),
+                              f"release-{delivery.clean_name(name)}")
+        os.makedirs(folder, exist_ok=True)
+
+        def render_path(project: dict) -> str:
+            render = project.get("linked_render") or project.get("preview") or ""
+            if not render:
+                return ""
+            path = render if os.path.isabs(render) else os.path.join(project["dir"], render)
+            return path if os.path.isfile(path) else ""
+
+        copy_audio = payload.get("copy_audio") is True or _flag(payload, "copy_audio")
+        audio_dir = os.path.join(folder, "audio")
+        copied = 0
+        audio_bytes = 0
+        without_render = 0
+        audio_errors: list[dict] = []
+        used_audio_names: set[str] = set()
+        rows = []
+        for index, project in enumerate(projects, start=1):
+            render = render_path(project)
+            audio = ""
+            if not render:
+                without_render += 1
+            elif copy_audio:
+                title = project.get("title") or project.get("name") or f"track {index}"
+                stem = f"{index:02d} - {delivery.clean_name(str(title))}"
+                extension = os.path.splitext(render)[1]
+                filename = f"{stem}{extension}"
+                suffix = 2
+                while filename in used_audio_names:
+                    filename = f"{stem} ({suffix}){extension}"
+                    suffix += 1
+                used_audio_names.add(filename)
+                try:
+                    os.makedirs(audio_dir, exist_ok=True)
+                    shutil.copy2(render, os.path.join(audio_dir, filename))
+                    audio = f"audio/{filename}"
+                    copied += 1
+                    try:
+                        audio_bytes += os.path.getsize(os.path.join(audio_dir, filename))
+                    except OSError:
+                        pass
+                except OSError as exc:
+                    audio_errors.append({"path": render, "reason": str(exc)})
+            rows.append({
+                "title": project.get("title") or project.get("name") or "",
+                "bpm": project.get("tempo") or "",
+                "kind": "Logic Pro" if project.get("kind") == "logic" else "FL Studio",
+                "category": project.get("category") or "",
+                "genre": project.get("genre") or "",
+                "label": labels.get(project.get("label_id"), ""),
+                "audio": audio,
+                "render": render,
+                "samples": project.get("samples_total") or 0,
+                "missing": project.get("samples_missing") or 0,
+                "modified": project.get("mtime") or 0,
+                "path": project.get("path") or "",
+            })
+        columns = ("title", "bpm", "kind", "category", "genre", "label",
+                   "samples", "missing", "modified", "audio", "render", "path")
+        csv_path = os.path.join(folder, "catalog.csv")
+        with open(csv_path, "w", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=list(columns), extrasaction="ignore")
+            writer.writeheader()
+            for row in rows:
+                writer.writerow(row)
+        json_path = os.path.join(folder, "catalog.json")
+        with open(json_path, "w", encoding="utf-8") as handle:
+            json.dump({"name": name, "count": len(rows),
+                       "exported_at": time.time(), "projects": rows},
+                      handle, ensure_ascii=False, indent=2)
+        page = os.path.join(folder, "catalog.html")
+        escape = htmllib.escape
+        items = []
+        for row in rows:
+            if row["audio"]:
+                audio = (f'<audio controls preload="none" src="{escape(quote(row["audio"]))}"></audio>')
+            elif row["render"]:
+                audio = (f'<audio controls preload="none" src="file://{escape(row["render"])}"></audio>')
+            else:
+                audio = '<span class="none">no render</span>'
+            items.append(
+                "<tr>"
+                f'<td><b>{escape(str(row["title"]))}</b><br><small>{escape(row["path"])}</small></td>'
+                f'<td>{escape(str(row["bpm"]))}</td>'
+                f'<td>{escape(row["kind"])}</td>'
+                f'<td>{escape(row["label"])}</td>'
+                f'<td>{row["samples"]}'
+                + (f' <span class="warn">{row["missing"]} missing</span>' if row["missing"] else "")
+                + f'</td><td>{audio}</td></tr>'
+            )
+        with open(page, "w", encoding="utf-8") as handle:
+            handle.write(
+                "<!doctype html><meta charset=\"utf-8\">"
+                f"<title>{escape(name)}</title>"
+                "<style>body{font:14px/1.5 system-ui,sans-serif;margin:32px;background:#111;color:#eee}"
+                "table{border-collapse:collapse;width:100%}td,th{padding:8px;border-bottom:1px solid #333;"
+                "text-align:left;vertical-align:top}small{color:#888}.warn{color:#e0a030}"
+                ".none{color:#777}</style>"
+                f"<h1>{escape(name)}</h1><p>{len(rows)} projects · exported by Scanner</p>"
+                "<table><thead><tr><th>Project</th><th>BPM</th><th>Kind</th><th>Label</th>"
+                "<th>Samples</th><th>Render</th></tr></thead><tbody>"
+                + "".join(items) + "</tbody></table>"
+                '<p><small>Players use the audio/ copies when they are there; otherwise they '
+                "point at the renders on this computer. Your originals were not moved.</small></p>"
+            )
+        sheet_path = releases.write_sheet(folder, name, plan, projects)
+        files = [csv_path, json_path, page, sheet_path]
+        if plan is not None:
+            release_path = os.path.join(folder, "release.json")
+            with open(release_path, "w", encoding="utf-8") as handle:
+                json.dump({"name": name, "created": time.time(),
+                           "distributor": plan, "projects": rows},
+                          handle, ensure_ascii=False, indent=2)
+            files.append(release_path)
+        return {"ok": True, "folder": folder, "count": len(rows), "files": files,
+                "distributor": plan, "copied": copied, "audio_bytes": audio_bytes,
+                "without_render": without_render, "audio_errors": audio_errors}
+
+    def _release_item(self, item: dict) -> dict:
+        """Voeg de deadline en trackstatus toe zonder de planning zelf te wijzigen."""
+        item = dict(item)
+        plan = None
+        warnings = []
+        try:
+            plan = releases.plan(item["distributor"], item["release_date"])
+        except releases.ReleaseError as exc:
+            warnings.append(str(exc))
+        item["plan"] = plan
+        item["deadline"] = plan["deadline"] if plan else ""
+        item["days_left"] = plan["days_left"] if plan else None
+        item["warnings"] = warnings + (plan["warnings"] if plan else [])
+        item["distributor_name"] = plan["name"] if plan else item["distributor"]
+        return item
+
+    def release_agenda(self) -> dict:
+        with self.session() as conn:
+            items = indexer.release_plans(conn)
+        return {"items": [self._release_item(item) for item in items]}
+
+    def create_release_plan(self, payload: dict) -> dict:
+        releases.plan(payload.get("distributor"), payload.get("release_date"))
+        with self.session() as conn:
+            item = indexer.create_release_plan(conn, payload)
+        return self._release_item(item)
+
+    def update_release_plan(self, release_id: int, payload: dict) -> dict | None:
+        with self.session() as conn:
+            current = indexer.release_plan(conn, release_id)
+            if current is None:
+                return None
+            releases.plan(payload.get("distributor", current["distributor"]),
+                          payload.get("release_date", current["release_date"]))
+            item = indexer.update_release_plan(conn, release_id, payload)
+        return self._release_item(item) if item else None
+
+    def delete_release_plan(self, release_id: int) -> bool:
+        with self.session() as conn:
+            return indexer.delete_release_plan(conn, release_id)
+
+    def release_profiles(self) -> dict:
+        """De distributeurs en de BumaStemra-uitleg voor de release-dialoog."""
+        return releases.profiles()
+
+    def open_release_link(self, payload: dict) -> dict:
+        """Open de uploadpagina van een distributeur (of BumaStemra) in de browser.
+
+        Alleen adressen uit het profielbestand komen hierlangs; een pad uit de
+        aanvraag wordt nooit als URL geopend.
+        """
+        slug = str(payload.get("distributor") or "").strip().lower()
+        if slug in ("buma", "bumastemra"):
+            name, url = releases.BUMA["name"], releases.BUMA["works_url"]
+        else:
+            profile = releases.profile(slug)
+            if profile is None:
+                raise ValueError("choose a distributor")
+            name, url = profile["name"], profile["url"]
+        open_external(url)
+        return {"ok": True, "name": name, "url": url}
+
+    def export_zip_path(self, payload: dict) -> str:
+        """Een bestaand zip-bestand direct in de ingestelde exportmap.
+
+        Zowel WeTransfer, de Finder als de Tailscale-verzending gebruiken deze
+        controle, zodat geen van die knoppen een willekeurig pad op de computer
+        kan openen of versturen.
+        """
+        with self.session() as conn:
+            export_dir = indexer.get_settings(conn)["export_dir"]
+        path = os.path.realpath(os.path.expanduser(str(payload.get("path") or "")))
+        folder = os.path.realpath(export_dir) if export_dir else ""
+        if (not folder or not path.lower().endswith(".zip")
+                or os.path.dirname(path) != folder or not os.path.isfile(path)):
+            raise ValueError("make the zip first; it is not in the export folder (any more)")
+        return path
+
+    def send_with_wetransfer(self, payload: dict) -> dict:
+        """WeTransfer openen met het adres van de ontvanger klaar op het klembord.
+
+        De browser mag een bestandsveld niet zelf vullen; daarom staat de zip in
+        de Finder geselecteerd en kan hij direct naar de pagina gesleept worden.
+        Waar Safari of Chrome het toestaat, vult Scanner ook het "Email to"-veld
+        alvast in.
+        """
+        path = self.export_zip_path(payload)
+        email = str(payload.get("email") or "").strip()
+        if not looks_like_email(email):
+            raise ValueError("enter the email address where WeTransfer should send it")
+        open_external(WETRANSFER_URL)
+        reveal_file(path)
+        filled = False
+        if sys.platform == "darwin":
+            time.sleep(0.8)
+            filled = _wetransfer_fill_email(email)
+        copied = copy_to_clipboard(email)
+        return {"ok": True, "path": path, "url": WETRANSFER_URL, "email": email,
+                "filled": filled, "copied": copied}
+
+    def reveal_export(self, payload: dict) -> dict:
+        """Laat een zip uit de exportmap in de Finder/Verkenner zien."""
+        path = self.export_zip_path(payload)
+        reveal_file(path)
+        return {"ok": True, "path": path}
+
+    def reveal_export_folder(self) -> dict:
+        """Open de exportmap zelf, waar de zips klaarstaan."""
+        with self.session() as conn:
+            export_dir = indexer.get_settings(conn)["export_dir"]
+        if not export_dir or not os.path.isdir(export_dir):
+            raise ValueError("choose an export folder first (Settings → Sharing)")
+        open_folder(export_dir)
+        return {"ok": True, "path": export_dir}
+
+    def reveal_release_folder(self, payload: dict) -> dict:
+        """Open de releasemap die net is geschreven.
+
+        Alleen een map die direct onder de ingestelde exportmap ligt; een pad uit
+        de aanvraag wordt nooit zomaar geopend.
+        """
+        with self.session() as conn:
+            export_dir = indexer.get_settings(conn)["export_dir"]
+        root = os.path.realpath(export_dir) if export_dir else ""
+        folder = os.path.realpath(str(payload.get("folder") or ""))
+        if (not root or not os.path.isdir(root) or not os.path.isdir(folder)
+                or os.path.dirname(folder) != root):
+            raise ValueError("that is not a release folder in your export folder")
+        open_folder(folder)
+        return {"ok": True, "folder": folder}
+
+    # -- muziekalbums en gedeelde muziek -----------------------------------
+    def music_page(self, params: dict | None = None) -> dict:
+        """De albums, de ontvangen pakketten en alles wat je ooit toevoegde."""
+        params = params or {}
+        with self.session() as conn:
+            album_list = indexer.music_albums(conn)
+            pack_list = indexer.music_packs(conn)
+            counts = indexer.music_counts(conn)
+            library = indexer.music_library(conn)
+            inbox_dir = indexer.get_settings(conn)["inbox_dir"] or inbox.default_inbox()
+            album = None
+            pack = None
+            raw_album = str(params.get("album") or "").strip()
+            if raw_album.isdigit():
+                album = indexer.music_album(conn, int(raw_album))
+            raw_pack = str(params.get("pack") or "").strip()
+            if raw_pack.isdigit():
+                pack = indexer.music_pack(conn, int(raw_pack))
+            if album is None and album_list:
+                album = indexer.music_album(conn, album_list[0]["id"])
+            if pack is None and pack_list:
+                pack = indexer.music_pack(conn, pack_list[0]["id"])
+        return {
+            "albums": album_list, "album": album, "packs": pack_list, "pack": pack,
+            "library": library, "counts": counts, "inbox": inbox_dir,
+        }
+
+    def create_music_album(self, payload: dict) -> dict:
+        with self.session() as conn:
+            return indexer.create_music_album(conn, payload)
+
+    def update_music_album(self, album_id: int, payload: dict) -> dict | None:
+        with self.session() as conn:
+            return indexer.update_music_album(conn, album_id, payload)
+
+    def delete_music_album(self, album_id: int) -> dict | None:
+        """Verwijder het album en ruim de audio van een gedeeld album op.
+
+        Bestanden in de ontvangstmap waar niets meer naar wijst gaan mee; je
+        eigen audiobestanden blijven altijd staan.
+        """
+        root = os.path.join(self.inbox_dir(), "Albums")
+        with self.session() as conn:
+            if not indexer.delete_music_album(conn, album_id):
+                return None
+            return {"deleted": True, **indexer.prune_shared_audio(conn, root)}
+
+    def add_music_tracks(self, album_id: int, payload: dict) -> dict | None:
+        with self.session() as conn:
+            return indexer.add_tracks_to_album(conn, album_id, payload.get("track_ids") or [])
+
+    def remove_music_track(self, album_id: int, track_id: int) -> dict | None:
+        with self.session() as conn:
+            return indexer.remove_track_from_album(conn, album_id, track_id)
+
+    def move_music_track(self, album_id: int, payload: dict) -> dict | None:
+        try:
+            track_id = int(payload.get("track_id"))
+            delta = 1 if int(payload.get("delta", 0)) > 0 else -1
+        except (TypeError, ValueError):
+            raise ValueError("that is not a track") from None
+        with self.session() as conn:
+            return indexer.move_album_track(conn, album_id, track_id, delta)
+
+    def pick_music_for_album(self, album_id: int) -> dict | None:
+        """Kies meerdere audiobestanden en zet ze achteraan dit album."""
+        with self.session() as conn:
+            if indexer.music_album(conn, album_id) is None:
+                return None
+        if not self._picker_lock.acquire(blocking=False):
+            raise PickerBusy("a file picker is already open")
+        try:
+            paths = pick_files_dialog(ALBUM_PICKER_TITLE, MUSIC_PICKER_TYPES, "Audio")
+        finally:
+            self._picker_lock.release()
+        if not paths:
+            return {"cancelled": True}
+        added = []
+        errors = []
+        with self.session() as conn:
+            for path in paths:
+                try:
+                    added.append(indexer.music_add_track(conn, path)["id"])
+                except ValueError as exc:
+                    errors.append(str(exc))
+            album = indexer.add_tracks_to_album(conn, album_id, added)
+        return {"cancelled": False, "added": len(added), "errors": errors, "album": album}
+
+    def share_music_album(self, album_id: int, payload: dict) -> dict | None:
+        """Zip het album naar de exportmap, klaar voor WeTransfer."""
+        with self.session() as conn:
+            album = indexer.music_album(conn, album_id)
+            settings = indexer.get_settings(conn)
+        if album is None:
+            return None
+        # De afzender kiest het per keer; zonder keuze geldt de standaard uit
+        # Instellingen → Delen.
+        allow_edit = bool(payload.get("allow_edit", settings["share_allow_edit"]))
+        result = albums.build(
+            album, settings["export_dir"], sender=settings["share_name"],
+            message=str(payload.get("message") or ""), allow_edit=allow_edit,
+        )
+        return {"id": album_id, **result}
+
+    def receive_music_album(self, payload: dict) -> dict | None:
+        """Pak een ontvangen muziekzip uit als pakket onder Gedeeld met jou.
+
+        Het wordt expres geen album: je luistert eerst, en bepaalt zelf of je
+        de nummers in een bestaand album zet of er een nieuw album van maakt.
+        """
+        path = str(payload.get("path") or "").strip()
+        if not path:
+            if not self._picker_lock.acquire(blocking=False):
+                raise PickerBusy("a file picker is already open")
+            try:
+                path = pick_file_dialog(ALBUM_ZIP_PICKER_TITLE, ("zip",), "Zip") or ""
+            finally:
+                self._picker_lock.release()
+            if not path:
+                return None
+        return self._receive_album_zip(os.path.expanduser(path))
+
+    def _receive_album_zip(self, zip_path: str) -> dict:
+        """Pak een ontvangen muziekzip uit en zet hem als pakket in de index.
+
+        Dezelfde weg voor een zip die je zelf opent en voor een pakket dat een
+        andere Scanner over Tailscale stuurt; die roept dit rechtstreeks aan.
+        """
+        result = albums.receive(zip_path, os.path.join(self.inbox_dir(), "Albums"))
+        with self.session() as conn:
+            pack = indexer.create_music_pack(conn, {
+                "name": result["name"], "artist": result["artist"], "note": result["note"],
+                "from_name": result["from"], "folder": result["folder"],
+                "allow_edit": result.get("allow_edit"),
+                "created_at": result["created"],
+            })
+            track_ids = []
+            for track in result["tracks"]:
+                track_ids.append(indexer.music_add_track(
+                    conn, track["path"], track["title"], track["artist"])["id"])
+            result["pack"] = indexer.add_tracks_to_pack(conn, pack["id"], track_ids)
+            result["counts"] = indexer.music_counts(conn)
+        self.invalidate_stats()
+        return result
+
+    def create_album_from_pack(self, pack_id: int) -> dict | None:
+        """Maak in één keer een album van alles wat iemand je stuurde."""
+        with self.session() as conn:
+            pack = indexer.music_pack(conn, pack_id)
+            if pack is None:
+                return None
+            album = indexer.create_music_album(conn, {
+                "name": pack["name"], "artist": pack["artist"], "note": pack["note"],
+                "from_name": pack["from_name"],
+            })
+            album = indexer.add_tracks_to_album(
+                conn, album["id"], [track["id"] for track in pack["tracks"]])
+        return {"pack": pack, "album": album}
+
+    def share_music_selection(self, payload: dict) -> dict:
+        """Zip de nummers die je aanvinkte, zonder er eerst een album van te maken."""
+        try:
+            track_ids = [int(value) for value in (payload.get("track_ids") or [])]
+        except (TypeError, ValueError):
+            raise ValueError("that is not a track") from None
+        if not track_ids:
+            raise ValueError("select at least one song")
+        with self.session() as conn:
+            settings = indexer.get_settings(conn)
+            tracks = []
+            for track_id in track_ids:
+                track = indexer.music_track(conn, track_id)
+                if track is not None:
+                    tracks.append(track)
+        if not tracks:
+            raise ValueError("those songs are not in your music (any more)")
+        name = str(payload.get("name") or "").strip()[:120] or "Selection"
+        artist = str(payload.get("artist") or "").strip()[:160] or settings["share_name"]
+        allow_edit = bool(payload.get("allow_edit", settings["share_allow_edit"]))
+        return albums.build(
+            {
+                "name": name, "artist": artist,
+                "note": str(payload.get("note") or ""),
+                "tracks": tracks,
+            },
+            settings["export_dir"], sender=settings["share_name"],
+            message=str(payload.get("message") or ""), allow_edit=allow_edit,
+        )
+
+    def reveal_music_pack(self, pack_id: int) -> dict | None:
+        with self.session() as conn:
+            pack = indexer.music_pack(conn, pack_id)
+        if pack is None:
+            return None
+        folder = pack.get("folder") or ""
+        if not folder or not os.path.isdir(folder):
+            raise ValueError("that folder is not on this disk (any more)")
+        reveal_file(folder)
+        return {"id": pack_id, "path": folder}
+
+    def forget_music_pack(self, pack_id: int) -> dict | None:
+        """Haal een gedeeld album uit de index én van deze computer.
+
+        De uitgepakte audio in de ontvangstmap verdwijnt mee, behalve wat je
+        zelf al in een album hebt gezet.
+        """
+        root = os.path.join(self.inbox_dir(), "Albums")
+        with self.session() as conn:
+            if not indexer.delete_music_pack(conn, pack_id):
+                return None
+            return {"deleted": True, **indexer.prune_shared_audio(conn, root)}
+
+    # Een ontvangen album aanpassen mag alleen als de afzender het toestond;
+    # de indexer weigert het anders met een PermissionError.
+    def update_music_pack(self, pack_id: int, payload: dict) -> dict | None:
+        with self.session() as conn:
+            return indexer.update_music_pack(conn, pack_id, payload)
+
+    def move_music_pack_track(self, pack_id: int, payload: dict) -> dict | None:
+        with self.session() as conn:
+            return indexer.move_pack_track(conn, pack_id, payload)
+
+    def remove_music_pack_track(self, pack_id: int, track_id: int) -> dict | None:
+        with self.session() as conn:
+            return indexer.remove_track_from_pack(conn, pack_id, track_id)
+
+    def music_audio_path(self, track_id: int) -> str | None:
+        with self.session() as conn:
+            track = indexer.music_track(conn, track_id)
+        return track["path"] if track else None
+
+    # -- materiaal bij een album: hoes, video's, notities, whiteboard ------
+    def add_music_assets(self, album_id: int, payload: dict) -> dict | None:
+        """Kies een hoes of video's en hang ze aan het album.
+
+        De bestanden worden niet gekopieerd: het album onthoudt waar ze staan,
+        net als bij een track.
+        """
+        payload = payload or {}
+        kind = str(payload.get("kind") or "cover").strip().lower()
+        if kind not in ("cover", "video"):
+            raise ValueError("choose a cover image or a video")
+        raw_path = str(payload.get("path") or "").strip()
+        if raw_path:
+            paths = [os.path.expanduser(raw_path)]
+        else:
+            if not self._picker_lock.acquire(blocking=False):
+                raise PickerBusy("a file picker is already open")
+            try:
+                if kind == "cover":
+                    paths = pick_file_dialog(COVER_PICKER_TITLE, MUSIC_IMAGE_PICKER_TYPES, "Image") or []
+                else:
+                    paths = pick_files_dialog(VIDEO_PICKER_TITLE, MUSIC_VIDEO_PICKER_TYPES, "Video") or []
+            finally:
+                self._picker_lock.release()
+            if not paths:
+                return {"cancelled": True}
+        album = None
+        errors: list[str] = []
+        added = 0
+        with self.session() as conn:
+            if indexer.music_album(conn, album_id) is None:
+                return None
+            for path in paths:
+                try:
+                    album = indexer.music_add_asset(conn, album_id, kind, path)
+                    added += 1
+                except ValueError as exc:
+                    errors.append(str(exc))
+        if not added:
+            raise ValueError(errors[0] if errors else "that file could not be added")
+        return {"cancelled": False, "added": added, "errors": errors, "album": album}
+
+    def remove_music_asset(self, album_id: int, asset_id: int) -> dict | None:
+        with self.session() as conn:
+            return indexer.music_remove_asset(conn, album_id, asset_id)
+
+    def music_asset_path(self, asset_id: int) -> str | None:
+        with self.session() as conn:
+            asset = indexer.music_asset(conn, asset_id)
+        if asset is None or not asset.get("exists"):
+            return None
+        return asset["path"]
+
+    def add_music_note(self, album_id: int, payload: dict) -> dict | None:
+        with self.session() as conn:
+            return indexer.music_add_note(conn, album_id, str(payload.get("body") or ""))
+
+    def update_music_note(self, note_id: int, payload: dict) -> dict | None:
+        with self.session() as conn:
+            return indexer.music_update_note(conn, note_id, str(payload.get("body") or ""))
+
+    def delete_music_note(self, note_id: int) -> dict | None:
+        with self.session() as conn:
+            return indexer.music_delete_note(conn, note_id)
+
+    def save_music_board(self, album_id: int, payload: dict) -> dict | None:
+        board = (payload or {}).get("board", payload)
+        with self.session() as conn:
+            return indexer.music_save_board(conn, album_id, board)
+
+    def search_music(self, params: dict | None = None) -> dict:
+        """Zoek audio op naam, in je muziekkraam en in de audio-index."""
+        term = str((params or {}).get("q") or "")
+        with self.session() as conn:
+            return indexer.music_search(conn, term)
+
+    def add_music_file(self, album_id: int, payload: dict) -> dict | None:
+        """Zet een gevonden audiobestand uit de index in een album."""
+        payload = payload or {}
+        path = str(payload.get("path") or "").strip()
+        with self.session() as conn:
+            if indexer.music_album(conn, album_id) is None:
+                return None
+            if not path:
+                audio_id = payload.get("audio_id")
+                try:
+                    audio_id = int(audio_id)
+                except (TypeError, ValueError):
+                    raise ValueError("choose an audio file") from None
+                row = conn.execute(
+                    "SELECT path FROM audio_files WHERE id = ?", (audio_id,)
+                ).fetchone()
+                if row is None:
+                    raise ValueError("that audio file is not in the index (any more)")
+                path = row["path"]
+            track = indexer.music_add_track(conn, path)
+            return indexer.add_tracks_to_album(conn, album_id, [track["id"]])
+
+    # -- direct delen via Tailscale ----------------------------------------
+    def _peer_display_name(self) -> str:
+        with self.session() as conn:
+            return str(indexer.get_settings(conn)["share_name"] or "").strip()
+
+    def peer_contacts(self) -> list[dict]:
+        """De contacten waar een Tailscale-code bij staat.
+
+        Eén adresboek voor alles: de kaart die je voor leveringen gebruikt,
+        wijst ook de weg naar de andere Scanner.
+        """
+        with self.session() as conn:
+            return indexer.contacts_with_peer(conn)
+
+    def _peer_status(self) -> dict:
+        """De stand van de ontvanger plus het contactenboekje erbij.
+
+        De pagina pollt dit adres toch al, dus de contacten liften mee in
+        plaats van een tweede verzoek per keer.
+        """
+        status = self.peers.status()
+        status["contacts"] = self.peer_contacts()
+        return status
+
+    def peer_status(self) -> dict:
+        return self._peer_status()
+
+    def _peer_index_projects(self) -> list[dict]:
+        """Wat deze Scanner over zijn eigen bibliotheek laat zien."""
+        with self.session() as conn:
+            return indexer.peer_index_rows(conn)
+
+    def peer_catalog(self) -> dict:
+        """De bibliotheek van de verbonden Scanner, zonder iets te bewaren.
+
+        Elk project zegt erbij of het al in je eigen synced-lijst staat.
+        """
+        data = self.peers.pull_index()
+        with self.session() as conn:
+            synced = set(indexer.peer_synced_fingerprints(conn, data["name"]))
+        projects = [{**item, "synced": str(item.get("fingerprint") or "") in synced}
+                    for item in data["projects"] if isinstance(item, dict)]
+        return {"name": data["name"], "projects": projects}
+
+    def peer_sync(self, payload: dict | None = None) -> dict:
+        """Bewaar de projecten die je uit de catalogus koos.
+
+        Zonder keuze gebeurt er niets; ``all`` bewaart alles wat de andere
+        Scanner heeft. Wat al in de lijst stond blijft staan.
+        """
+        data = self.peers.pull_index()
+        payload = payload or {}
+        if payload.get("all"):
+            stored = indexer.replace_peer_projects(self.db_path, data["name"], data["projects"])
+            return {**stored, "name": data["name"], "mode": "all"}
+        chosen = [str(value) for value in payload.get("fingerprints") or [] if str(value)]
+        if not chosen:
+            raise ValueError("select the projects you want to sync")
+        stored = indexer.save_peer_projects(self.db_path, data["name"], data["projects"], chosen)
+        return {**stored, "name": data["name"], "mode": "selection"}
+
+    def peer_forget_projects(self, payload: dict) -> dict:
+        """Haal projecten uit de synced-lijst; de projecten zelf blijven bestaan."""
+        payload = payload or {}
+        if payload.get("all"):
+            removed = indexer.remove_peer_projects(self.db_path)
+        else:
+            chosen = [str(value) for value in payload.get("fingerprints") or [] if str(value)]
+            if not chosen:
+                raise ValueError("choose what to remove")
+            removed = indexer.remove_peer_projects(self.db_path, chosen)
+        with self.session() as conn:
+            left = len(indexer.peer_projects(conn))
+        return {"removed": removed, "left": left}
+
+    def peer_projects(self, params: dict) -> dict:
+        query = str((params or {}).get("q") or "").strip()
+        with self.session() as conn:
+            return {"items": indexer.peer_projects(conn, query), "query": query}
+
+    def peer_connect(self, payload: dict) -> dict:
+        code = str(payload.get("code") or "").strip()
+        if not code:
+            raise ValueError("paste the code from the other producer")
+        status = self.peers.connect(code)
+        self._remember_contact(code, (status.get("peer") or {}).get("name"))
+        return self._peer_status()
+
+    def _remember_contact(self, code: str, name: str = "") -> None:
+        """Onthoud waar je mee verbond, zodat het de volgende keer één klik is."""
+        try:
+            host, port, token = peers.parse_code(code)
+        except peers.PeerError:
+            return
+        stored = f"{host}:{port}:{token}"
+        label = str(name or "").strip()[:80] or host
+        with self.session() as conn:
+            if indexer.contact_for_peer(conn, stored) is not None:
+                return
+            # Staat de persoon al in het boek zonder code, dan vullen we die
+            # kaart aan in plaats van een tweede keer dezelfde naam te zetten.
+            match = indexer.contact_by_name(conn, label)
+            if match is not None and not match.get("peer"):
+                indexer.set_contact_peer(conn, match["id"], stored)
+            else:
+                indexer.create_contact(conn, {"name": label, "tailscale": stored})
+
+    def peer_contact_save(self, payload: dict) -> dict:
+        """Zet een code met een eigen naam in het contactenboekje (zonder te pingen)."""
+        code = str(payload.get("code") or "").strip()
+        if not code:
+            raise ValueError("paste the code from the other producer")
+        host, port, token = peers.parse_code(code)
+        stored = f"{host}:{port}:{token}"
+        name = str(payload.get("name") or "").strip()[:80] or host
+        with self.session() as conn:
+            existing = indexer.contact_for_peer(conn, stored)
+            if existing is not None:
+                indexer.update_contact(conn, existing["id"], {"name": name})
+            else:
+                indexer.create_contact(conn, {"name": name, "tailscale": stored})
+        return self._peer_status()
+
+    def peer_contact_forget(self, payload: dict) -> dict:
+        """Haal de Tailscale-code van een kaart; de kaart zelf blijft staan.
+
+        De code gaat mee terug in het antwoord, zodat de pagina hem met één klik
+        terug kan zetten ("Undo"). Hij stond toch al op deze computer.
+        """
+        contact_id = _contact_id(payload)
+        with self.session() as conn:
+            contact = indexer.get_contact(conn, contact_id)
+            code = indexer.contact_peer_code(conn, contact_id)
+            if contact is None or not indexer.set_contact_peer(conn, contact_id, ""):
+                raise ValueError("that contact is gone")
+        status = self._peer_status()
+        status["removed"] = {"id": contact_id, "name": contact["name"],
+                             "code": code or ""}
+        return status
+
+    def peer_contact_connect(self, payload: dict) -> dict:
+        """Verbind met een contact uit het boekje, zonder dat je de code nog hebt."""
+        contact_id = _contact_id(payload)
+        with self.session() as conn:
+            code = indexer.contact_peer_code(conn, contact_id)
+        if not code:
+            raise ValueError("that contact has no Tailscale code")
+        self.peers.connect(code)
+        with self.session() as conn:
+            indexer.set_contact_peer(conn, contact_id, code)
+        return self._peer_status()
+
+    def peer_forget(self) -> dict:
+        self.peers.forget()
+        return self._peer_status()
+
+    def peer_send(self, payload: dict) -> dict:
+        """Stuur een zip, een album of een project naar een andere Scanner."""
+        self._connect_contact_for_send(payload)
+        if payload.get("async"):
+            return self.start_peer_send(payload)
+        path, kind, title = self._peer_send_target(payload)
+        sent = self.peers.send(path, kind=kind)
+        if title:
+            sent["title"] = title
+        return sent
+
+    def peer_contact_rename(self, payload: dict) -> dict:
+        """Een contact een andere naam geven; de code blijft gewoon staan."""
+        contact_id = _contact_id(payload)
+        name = " ".join(str(payload.get("name") or "").split())[:80]
+        if not name:
+            raise ValueError("give that contact a name")
+        with self.session() as conn:
+            if indexer.update_contact(conn, contact_id, {"name": name}) is None:
+                raise ValueError("that contact is gone")
+        return self._peer_status()
+
+    def peer_contacts_reachable(self, payload: dict) -> dict:
+        """Per contact uit het boekje: antwoordt die Scanner nu echt?
+
+        De kiezer toont een rondje per persoon. Dit vraagt het voor de hele
+        lijst in één keer, met een korte time-out en een klein beetje parallel,
+        zodat een lange lijst niet één voor één hoeft te wachten.
+        """
+        raw = payload.get("ids")
+        ids: list[int] = []
+        for item in raw if isinstance(raw, list) else []:
+            try:
+                ids.append(int(item))
+            except (TypeError, ValueError):
+                continue
+        ids = ids[:MAX_CONTACT_PROBES]
+        # "fresh": nu echt kijken in plaats van het antwoord van zo-even gebruiken.
+        max_age = 0.0 if payload.get("fresh") else 20.0
+        with self.session() as conn:
+            codes = {contact_id: indexer.contact_peer_code(conn, contact_id)
+                     for contact_id in ids}
+        result: dict[str, dict] = {}
+        pending = {contact_id: code for contact_id, code in codes.items() if code}
+        if pending:
+            with ThreadPoolExecutor(max_workers=min(6, len(pending))) as pool:
+                jobs = {contact_id: pool.submit(self.peers.reachable_code, code, max_age)
+                        for contact_id, code in pending.items()}
+                for contact_id, job in jobs.items():
+                    try:
+                        result[str(contact_id)] = job.result()
+                    except Exception:  # noqa: BLE001 - één kontakt mag de rest niet stoppen
+                        result[str(contact_id)] = {"reachable": False,
+                                                   "reason": "the check failed"}
+        for contact_id in ids:
+            result.setdefault(str(contact_id), {"reachable": False,
+                                               "reason": "no Tailscale code yet"})
+        return {"contacts": result}
+
+    def _connect_contact_for_send(self, payload: dict) -> None:
+        """Sturen naar iemand uit het contactenboekje: verbind eerst met zijn code.
+
+        Zo hoef je niet eerst naar Gedeelde projecten om te verbinden: de code
+        die je ooit bewaarde is genoeg. Zonder code blijft de bestaande
+        verbinding staan en gaat de zip daarheen.
+        """
+        raw = payload.get("contact_id")
+        if raw in (None, ""):
+            return
+        try:
+            contact_id = int(raw)
+        except (TypeError, ValueError):
+            raise ValueError("that is not a contact") from None
+        with self.session() as conn:
+            code = indexer.contact_peer_code(conn, contact_id)
+            if code:
+                # Opnieuw bewaren stempelt het contact als "nu gebruikt", zodat
+                # de mensen met wie je werkt bovenaan het boekje staan.
+                indexer.set_contact_peer(conn, contact_id, code)
+        if not code:
+            raise ValueError("that contact has no Tailscale code (any more)")
+        self.peers.connect(code)
+
+    def peer_reachable(self) -> dict:
+        return self.peers.peer_reachable()
+
+    # -- live luisteren: geen zip, wel dezelfde lijn ----------------------
+    def live_share(self, payload: dict) -> dict:
+        """Zet de audio van één project live; de andere kant hoeft niets te halen."""
+        path = str(payload.get("path") or "").strip()
+        if not path:
+            raise ValueError("which project do you want to share live?")
+        if not os.path.exists(path):
+            raise ValueError("that project is not on this disk (any more)")
+        sources = live_audio_sources(path, live_sample_sources(self.db_path, path))
+        if not sources:
+            raise ValueError(
+                "there is no audio to share live: this project has no render next "
+                "to it and the index found no sample files that still exist"
+            )
+        clean = str(path).rstrip("/\\")
+        project = {
+            "title": os.path.splitext(os.path.basename(clean))[0],
+            "name": os.path.basename(clean),
+            "kind": "logic" if clean.lower().endswith(".logicx") else "flp",
+        }
+        self.peers.live_add(project, [{"path": file, "kind": kind}
+                                     for file, kind in sources])
+        return self.live_status()
+
+    def live_stop(self, payload: dict) -> dict:
+        share_id = str(payload.get("id") or "").strip()
+        if not share_id:
+            raise ValueError("which share do you want to stop?")
+        if not self.peers.live_remove(share_id):
+            raise ValueError("that project is not shared live (any more)")
+        return self.live_status()
+
+    def live_status(self) -> dict:
+        """Wat je zelf deelt, en wat de andere Scanner deelt."""
+        return {"mine": self.peers.live_list(), "peer": self.peers.live_remote()}
+
+    def _peer_send_target(self, payload: dict) -> tuple[str, str, str]:
+        """Welke zip gaat er weg, als wat, en onder welke titel?"""
+        title = ""
+        kind = str(payload.get("kind") or "")
+        album_id = payload.get("album_id")
+        project_id = payload.get("project_id")
+        if project_id is not None:
+            try:
+                project_id = int(project_id)
+            except (TypeError, ValueError):
+                raise ValueError("that is not a project") from None
+            with self.session() as conn:
+                project = indexer.get_project(conn, project_id)
+            if project is None:
+                raise ValueError("project not found")
+            # Zelfde standaard als het klaarzetten in de projectkaart: het
+            # projectbestand en de render, niet de hele samplemap erbij.
+            contents = payload.get("contents") or ["project", "render"]
+            exported = self.export_project(project_id, {
+                "contents": contents, "message": str(payload.get("message") or ""),
+            })
+            if exported is None:
+                raise ValueError("project not found")
+            path = exported["path"]
+            title = str(project.get("title") or project.get("name") or exported["name"])
+            kind = kind or str(project.get("kind") or "")
+        elif album_id is not None:
+            try:
+                album_id = int(album_id)
+            except (TypeError, ValueError):
+                raise ValueError("that is not an album") from None
+            with self.session() as conn:
+                album = indexer.music_album(conn, album_id)
+            if album is None:
+                raise ValueError("album not found")
+            # Dezelfde payload, zodat een gekozen "mag aanpassen" meegaat in
+            # de zip die nu over Tailscale vertrekt.
+            result = self.share_music_album(album_id, payload)
+            if result is None:
+                raise ValueError("album not found")
+            path = result["path"]
+            title = str(album.get("name") or result["name"])
+            kind = kind or "album"
+        else:
+            path = self.export_zip_path(payload)
+        return path, kind, title
+
+    # -- een verzending op de achtergrond, met voortgang en een stopknop ----
+    def start_peer_send(self, payload: dict) -> dict:
+        peer = self.peers.connected_peer()
+        if peer is None:
+            raise ValueError("connect a Scanner first (paste their code under Direct via Tailscale)")
+        path, kind, title = self._peer_send_target(payload)
+        try:
+            total = os.path.getsize(path)
+        except OSError:
+            total = 0
+        job = {
+            "id": os.urandom(6).hex(),
+            "state": "sending",
+            "sent": 0,
+            "total": total,
+            "name": os.path.basename(path),
+            "title": title,
+            "peer": str(peer.get("name") or "the other Scanner"),
+            "error": "",
+            "result": None,
+            "cancel": threading.Event(),
+            "at": time.time(),
+        }
+        with self._peer_lock:
+            if any(other["state"] in ("sending", "cancelling")
+                   for other in self.peer_jobs.values()):
+                raise ValueError("a send is already running; wait for it or cancel it")
+            self.peer_jobs[job["id"]] = job
+            self._forget_old_peer_jobs()
+        threading.Thread(target=self._run_peer_send, args=(job, path, kind),
+                         name="scanner-peer-send", daemon=True).start()
+        return self._peer_job_json(job)
+
+    def _forget_old_peer_jobs(self) -> None:
+        """Alleen de laatste paar afgeronde verzendingen blijven staan."""
+        finished = [job for job in self.peer_jobs.values()
+                    if job["state"] not in ("sending", "cancelling")]
+        for job in finished[:-5]:
+            self.peer_jobs.pop(job["id"], None)
+
+    def _peer_job_json(self, job: dict) -> dict:
+        total = int(job["total"] or 0)
+        sent = int(job["sent"] or 0)
+        return {
+            "id": job["id"],
+            "state": job["state"],
+            "sent": sent,
+            "total": total,
+            "progress": round(sent / total, 3) if total else 0.0,
+            "name": job["name"],
+            "peer": job["peer"],
+            "title": job["title"],
+            "error": job["error"],
+            "result": job["result"] or None,
+        }
+
+    def peer_job(self, job_id: str) -> dict:
+        with self._peer_lock:
+            job = self.peer_jobs.get(str(job_id))
+            if job is None:
+                raise ValueError("that send is not running (any more)")
+            return self._peer_job_json(job)
+
+    def cancel_peer_send(self, job_id: str) -> dict:
+        with self._peer_lock:
+            job = self.peer_jobs.get(str(job_id))
+            if job is None:
+                raise ValueError("that send is not running (any more)")
+            if job["state"] == "sending":
+                job["state"] = "cancelling"
+                job["cancel"].set()
+            return self._peer_job_json(job)
+
+    def _run_peer_send(self, job: dict, path: str, kind: str) -> None:
+        def progress(sent: int, total: int) -> None:
+            job["sent"] = sent
+            if total:
+                job["total"] = total
+
+        try:
+            job["result"] = self.peers.send(path, kind=kind, progress=progress,
+                                            cancel=job["cancel"])
+            job["state"] = "done"
+            job["sent"] = job["total"] or job["sent"]
+        except Exception as exc:  # noqa: BLE001 - de kaart moet altijd een eindstand hebben
+            if job["cancel"].is_set():
+                job["state"] = "cancelled"
+                job["error"] = ""
+            elif isinstance(exc, ValueError):
+                job["state"] = "error"
+                job["error"] = str(exc)
+            else:
+                traceback.print_exc()
+                job["state"] = "error"
+                job["error"] = f"{type(exc).__name__}: {exc}"
+        finally:
+            job["finished"] = time.time()
+
+    # -- support: één rapport met alles wat een fout verklaart -------------- 
+    def diagnostics(self) -> dict:
+        """Versie, systeem, index en de laatste logregels in één antwoord."""
+        log = self.log_path or ""
+        return {
+            "version": diagnostics.app_version(),
+            "db": self.db_path,
+            "log": log,
+            "system": diagnostics.system_report(self.db_path, log),
+            "report": diagnostics.report(self.db_path, log),
+        }
+
+    def diagnostics_report(self) -> str:
+        log = self.log_path or ""
+        return diagnostics.report(self.db_path, log)
+
+    def log_client_error(self, payload: dict) -> dict:
+        """Een fout uit de interface in hetzelfde log als de server schrijven.
+
+        In een venster-app is er geen console, dus dit is het enige spoor van
+        een fout die alleen in de browser optreedt.
+        """
+        message = str(payload.get("message") or "").strip()
+        if not message:
+            raise ValueError("a message is needed")
+        stored = diagnostics.append_client_error(
+            self.log_path or "", message,
+            stack=str(payload.get("stack") or ""),
+            url=str(payload.get("url") or ""),
+        )
+        return {"stored": stored}
+
+    # -- gedeelde projecten: ontvangen en verzonden -------------------------
+    def shared_overview(self) -> dict:
+        """Wat je ontving van anderen en welke zips je zelf klaarmaakte.
+
+        Ontvangen: projecten in de ontvangstmap, met de gegevens uit het
+        manifest van de zip (van wie, wanneer, welke notitie). Verzonden: de
+        zips in de exportmap, nieuwste eerst. Beide mappen zijn gewone mappen
+        op schijf; er gaat niets door een cloud.
+        """
+        with self.session() as conn:
+            settings = indexer.get_settings(conn)
+            inbox_dir = settings["inbox_dir"] or inbox.default_inbox()
+            rows = indexer.projects_under(conn, inbox_dir)
+            # Het label van een ontvangen project, zodat je het hier ook kunt
+            # indelen zonder eerst naar de hoofdlijst te gaan.
+            labels = {mark["id"]: {"id": mark["id"], "name": mark["name"], "color": mark["color"]}
+                      for mark in conn.execute("SELECT id, name, color FROM labels")}
+            ids = [row["id"] for row in rows]
+            label_of: dict[int, dict | None] = {}
+            opens_of: dict[int, int] = {}
+            if ids:
+                marks = ",".join("?" for _ in ids)
+                extra = {mark["id"]: mark for mark in conn.execute(
+                    f"SELECT id, label_id, opens FROM projects WHERE id IN ({marks})", ids)}
+                label_of = {pid: labels.get(mark["label_id"]) for pid, mark in extra.items()}
+                opens_of = {pid: mark["opens"] or 0 for pid, mark in extra.items()}
+        received = []
+        for row in rows:
+            info = inbox.shared_info(row["path"]) or {}
+            received.append({
+                "id": row["id"],
+                "title": delivery.project_label(row),
+                "name": row["name"],
+                "kind": row["kind"] or "flp",
+                "path": row["path"],
+                "folder": os.path.dirname(row["path"].rstrip("/\\")),
+                "mtime": row["mtime"],
+                "has_render": bool(row["linked_render"] or row["preview"]),
+                "from": info.get("from") or "",
+                "message": info.get("message") or "",
+                "shared_at": info.get("created") or "",
+                "label": label_of.get(row["id"]),
+                "opens": opens_of.get(row["id"], 0),
+            })
+        received.sort(key=lambda item: item["mtime"] or 0, reverse=True)
+        sent = delivery.exports(settings["export_dir"])
+        return {
+            "inbox": inbox_dir,
+            "export_dir": settings["export_dir"],
+            "received": received,
+            "sent": sent,
+            "export_status": delivery.exports_status(settings["export_dir"]),
+        }
+
+    def language(self, accept_language: str = "") -> str:
+        """De taal van de interface: wat je in Instellingen koos, anders die van je systeem."""
+        with self.session() as conn:
+            chosen = indexer.get_settings(conn)["language"]
+        if chosen:
+            return chosen
+        first = (accept_language.split(",")[0] or "").strip().lower()
+        return "nl" if first.startswith("nl") else "en"
+
+    def localize_index(self, body: bytes, accept_language: str = "") -> bytes:
+        """Zet de taal al in de pagina, zodat er bij het laden niets van taal wisselt."""
+        lang = self.language(accept_language)
+        return body.replace(b'<html lang="en">', f'<html lang="{lang}">'.encode(), 1)
+
+    def inbox_dir(self) -> str:
+        with self.session() as conn:
+            return indexer.get_settings(conn)["inbox_dir"] or inbox.default_inbox()
+
+    def receive_share(self, payload: dict) -> dict | None:
+        """Pak een gedeeld project uit, zet de ontvangstmap in de index en scan.
+
+        Geeft None als de bestandskiezer geannuleerd werd.
+        """
+        path = str(payload.get("path") or "").strip()
+        if not path:
+            if not self._picker_lock.acquire(blocking=False):
+                raise PickerBusy("a file picker is already open")
+            try:
+                path = pick_file_dialog(ZIP_PICKER_TITLE, ("zip",), "Zip") or ""
+            finally:
+                self._picker_lock.release()
+            if not path:
+                return None
+        return self._receive_shared_zip(os.path.expanduser(path))
+
+    def _receive_shared_zip(self, zip_path: str) -> dict:
+        """Pak een ontvangen projectzip uit, zet de ontvangstmap in de index en scan.
+
+        Dezelfde weg voor een zip die je zelf opent en voor een project dat een
+        andere Scanner over Tailscale stuurt.
+        """
+        target = self.inbox_dir()
+        result = inbox.receive(zip_path, target)
+        with self.session() as conn:
+            settings = indexer.get_settings(conn)
+            real = os.path.realpath(target)
+            covered = any(
+                real == os.path.realpath(root) or real.startswith(os.path.realpath(root).rstrip(os.sep) + os.sep)
+                for root in settings["roots"]
+            )
+            if not covered:
+                indexer.save_settings(conn, {"roots": settings["roots"] + [target]})
+        result["scan_started"] = self.scanner.start("scan")
+        result["inbox"] = target
+        self.invalidate_stats()
+        return result
 
     def project_label(self, project_id: int, payload: dict) -> dict | None:
         label_id = payload.get("label_id")
@@ -1172,7 +3187,7 @@ class App:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "FLPScanner/1.0"
+    server_version = "Scanner/1.0"
     protocol_version = "HTTP/1.1"
 
     @property
@@ -1209,6 +3224,19 @@ class Handler(BaseHTTPRequestHandler):
         body = text.encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/vcard; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def _send_text(self, text: str, filename: str) -> None:
+        """Een tekstbestand als download, bijvoorbeeld het supportrapport."""
+        body = text.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
         self.send_header("Cache-Control", "no-store")
@@ -1292,11 +3320,70 @@ class Handler(BaseHTTPRequestHandler):
             # Er kan al een antwoord onderweg zijn; dan is er niets meer te redden.
             pass
 
+    # -- verzoekcontrole -------------------------------------------------------
+    # De server luistert op een vaste poort op deze Mac. Elke webpagina die je
+    # in een browser open hebt, kan daar verzoeken naartoe sturen. Een POST met
+    # Content-Type text/plain gaat zonder CORS-preflight de deur door, dus
+    # zonder deze controles kon een willekeurige site de prullenbak legen.
+    def _host_allowed(self) -> bool:
+        """Weer DNS-rebinding: alleen een IP-adres, localhost of een .local-naam.
+
+        Bij rebinding wijst de domeinnaam van de aanvaller ineens naar
+        127.0.0.1; de browser stuurt dan nog steeds die naam als Host mee.
+        """
+        host = (self.headers.get("Host") or "").strip().lower()
+        if not host:
+            return True  # geen Host-header: geen browser
+        name = urlparse("//" + host).hostname or ""
+        if name == "localhost" or name.endswith((".localhost", ".local")):
+            return True
+        try:
+            ipaddress.ip_address(name)
+        except ValueError:
+            return False
+        return True
+
+    def _refuse_request(self, write: bool) -> bool:
+        """Stuur een weigering als het verzoek niet van Scanner zelf komt.
+
+        Geeft True terug als er al geantwoord is. Een browser zet bij elke
+        POST, PUT, PATCH en DELETE vanaf een andere site een Origin-header;
+        clients zonder browser (tests, curl) laten hem weg en mogen door.
+        """
+        if not self._host_allowed():
+            self.close_connection = True
+            self._error(403, "unknown host name")
+            return True
+        if not write:
+            return False
+        origin = self.headers.get("Origin")
+        site = (self.headers.get("Sec-Fetch-Site") or "").lower()
+        if (origin is not None and not self._same_origin()) or (
+            origin is None and site in ("cross-site", "same-site")
+        ):
+            self.close_connection = True
+            self._error(403, "requests from other websites are refused")
+            return True
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        kind = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        upload = (self.headers.get("X-Scanner-Upload") == "1"
+                  and kind in ("application/octet-stream", "audio/wav", "audio/x-wav"))
+        if length > 0 and kind != "application/json" and not upload:
+            self.close_connection = True
+            self._error(415, "send the body as application/json")
+            return True
+        return False
+
     def do_HEAD(self) -> None:
         self.do_GET()
 
     # -- GET ---------------------------------------------------------------
     def do_GET(self) -> None:
+        if self._refuse_request(write=False):
+            return
         parts = self._segments()
         query = parse_qs(urlparse(self.path).query)
         params = {key: values[-1] for key, values in query.items()}
@@ -1304,6 +3391,49 @@ class Handler(BaseHTTPRequestHandler):
             if parts[:1] == ["api"]:
                 if parts == ["api", "state"]:
                     return self._send_json(self.app.state(params))
+                if parts == ["api", "renders"]:
+                    return self._send_json(self.app.render_status())
+                if parts == ["api", "plugins"]:
+                    return self._send_json(self.app.installed_plugins(params.get("refresh") == "1"))
+                if parts == ["api", "shared"]:
+                    return self._send_json(self.app.shared_overview())
+                if parts == ["api", "peers", "projects"]:
+                    return self._send_json(self.app.peer_projects(params))
+                if parts == ["api", "peers", "catalog"]:
+                    try:
+                        return self._send_json(self.app.peer_catalog())
+                    except ValueError as exc:
+                        return self._error(400, str(exc))
+                if parts == ["api", "peers", "reachable"]:
+                    return self._send_json(self.app.peer_reachable())
+                if len(parts) == 4 and parts[:3] == ["api", "peers", "send"]:
+                    return self._send_json(self.app.peer_job(parts[3]))
+                if parts == ["api", "peers"]:
+                    return self._send_json(self.app.peer_status())
+                if parts == ["api", "live"]:
+                    if params.get("refresh") == "1":
+                        return self._send_json({"mine": self.app.peers.live_list(),
+                                                "peer": self.app.peers.live_remote(max_age=0)})
+                    return self._send_json(self.app.live_status())
+                if (len(parts) == 5 and parts[:2] == ["api", "live"]
+                        and parts[3] == "audio" and parts[4].isdigit()):
+                    return self._serve_live_audio(parts[2], int(parts[4]))
+                if parts == ["api", "music"]:
+                    return self._send_json(self.app.music_page(params))
+                if parts == ["api", "music", "search"]:
+                    return self._send_json(self.app.search_music(params))
+                if (len(parts) == 5 and parts[1] == "music" and parts[2] == "assets"
+                        and parts[3].isdigit() and parts[4] == "file"):
+                    path = self.app.music_asset_path(int(parts[3]))
+                    if not path:
+                        return self._error(404, "album file not found")
+                    return self._serve_file(path, "album file not found")
+                if (len(parts) == 5 and parts[1] == "music" and parts[2] == "tracks"
+                        and parts[3].isdigit() and parts[4] == "audio"):
+                    path = self.app.music_audio_path(int(parts[3]))
+                    if not path:
+                        return self._error(404, "music track not found")
+                    return self._serve_file(path, "music track not found")
                 if parts == ["api", "facets"]:
                     return self._send_json(self.app.facets(params))
                 if parts == ["api", "projects"]:
@@ -1313,6 +3443,12 @@ class Handler(BaseHTTPRequestHandler):
                 if parts == ["api", "random"]:
                     project = self.app.random_project(params)
                     return self._send_json({"project": project})
+                if (len(parts) == 4 and parts[1] == "projects" and parts[2].isdigit()
+                        and parts[3] == "versions"):
+                    result = self.app.project_versions(int(parts[2]))
+                    if result is None:
+                        return self._error(404, "project not found")
+                    return self._send_json(result)
                 if parts == ["api", "labels"]:
                     return self._send_json(self.app.labels(params))
                 if parts == ["api", "contacts"]:
@@ -1328,6 +3464,10 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send_vcard(*card)
                 if parts == ["api", "folders"]:
                     return self._send_json(self.app.folders(params))
+                if parts == ["api", "release", "profiles"]:
+                    return self._send_json(self.app.release_profiles())
+                if parts == ["api", "release", "agenda"]:
+                    return self._send_json(self.app.release_agenda())
                 if parts == ["api", "albums"]:
                     return self._send_json(self.app.albums(params))
                 if parts == ["api", "audio-files"]:
@@ -1344,6 +3484,29 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send_json(project)
                 if len(parts) == 3 and parts[1] == "audio" and parts[2].isdigit():
                     return self._serve_audio(int(parts[2]))
+                if len(parts) == 4 and parts[1] == "projects" and parts[2].isdigit() and parts[3] == "effects-audio":
+                    path = self.app.effects_audio_path(int(parts[2]))
+                    if not path:
+                        return self._error(404, "no render with effects yet")
+                    return self._serve_file(path, "no render with effects yet")
+                if (len(parts) == 4 and parts[1] == "projects" and parts[2].isdigit()
+                        and parts[3] == "ab"):
+                    result = self.app.project_ab(int(parts[2]))
+                    if result is None:
+                        return self._error(404, "project not found")
+                    return self._send_json(result)
+                if (len(parts) == 4 and parts[1] == "projects" and parts[2].isdigit()
+                        and parts[3] == "ab-audio"):
+                    path = self.app.ab_audio_path(int(parts[2]), params.get("variant") or "wet")
+                    if not path:
+                        return self._error(404, "that version has not been rendered yet")
+                    return self._serve_file(path, "that version has not been rendered yet")
+                if (len(parts) == 4 and parts[1] == "projects" and parts[2].isdigit()
+                        and parts[3] == "peaks"):
+                    result = self.app.render_waveform(int(parts[2]))
+                    if result is None:
+                        return self._error(404, "project not found")
+                    return self._send_json(result)
                 if len(parts) == 4 and parts[1] == "projects" and parts[2].isdigit() and parts[3] == "player":
                     payload = self.app.player_payload(int(parts[2]))
                     if payload is None:
@@ -1366,10 +3529,18 @@ class Handler(BaseHTTPRequestHandler):
                     return self._serve_file(path, "audio file not found")
                 if parts == ["api", "sounds"]:
                     return self._send_json(self.app.sounds())
+                if parts == ["api", "insights"]:
+                    return self._send_json(self.app.insights())
+                if parts == ["api", "samples", "usage"]:
+                    return self._send_json(self.app.sample_usage(params))
+                if parts == ["api", "samples", "unused"]:
+                    return self._send_json(self.app.unused_samples(params))
                 if parts == ["api", "samples", "missing"]:
                     return self._send_json(self.app.missing_samples(params))
                 if parts == ["api", "lists"]:
                     return self._send_json(self.app.lists())
+                if parts == ["api", "tags"]:
+                    return self._send_json(self.app.tags())
                 if parts == ["api", "backups"]:
                     return self._send_json(self.app.backups())
                 if parts == ["api", "cleanup"]:
@@ -1382,7 +3553,7 @@ class Handler(BaseHTTPRequestHandler):
                 if parts == ["api", "sounds", "matches"]:
                     return self._send_json(self.app.sound_matches(params))
                 if parts == ["api", "backup"]:
-                    filename = time.strftime("scanur-backup-%Y-%m-%d.json")
+                    filename = time.strftime("scanner-backup-%Y-%m-%d.json")
                     return self._send_json(
                         self.app.export_backup(),
                         extra_headers={
@@ -1393,6 +3564,14 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send_json(self.app.settings())
                 if parts == ["api", "access"]:
                     return self._send_json(self.app.access_report())
+                if parts in (["api", "diagnostics"], ["api", "diagnostics", "report"]):
+                    # Het rapport noemt paden uit je bibliotheek: alleen deze computer.
+                    if not is_loopback(self.client_address[0]):
+                        return self._error(403, "the support report is only for this machine")
+                    if parts[-1] == "report":
+                        filename = f"scanner-report-{time.strftime('%Y-%m-%d')}.txt"
+                        return self._send_text(self.app.diagnostics_report(), filename)
+                    return self._send_json(self.app.diagnostics())
                 if parts == ["api", "browse"]:
                     try:
                         return self._send_json(places.browse(params.get("path", "")))
@@ -1414,6 +3593,8 @@ class Handler(BaseHTTPRequestHandler):
 
     # -- POST / PUT --------------------------------------------------------
     def do_POST(self) -> None:
+        if self._refuse_request(write=True):
+            return
         parts = self._segments()
         self.app.invalidate_stats()
         try:
@@ -1421,6 +3602,14 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError as exc:
             return self._error(400, str(exc))
         try:
+            if parts == ["api", "system", "sound-settings"]:
+                if not self._same_origin() or not is_loopback(self.client_address[0]):
+                    return self._error(403, "request from another site refused")
+                return self._send_json({"opened": open_sound_settings()})
+            if parts == ["api", "client-log"]:
+                if not is_loopback(self.client_address[0]):
+                    return self._error(403, "logging only works on this machine")
+                return self._send_json(self.app.log_client_error(payload))
             if parts == ["api", "scan"]:
                 started = self.app.scanner.start()
                 return self._send_json({"started": started, "scan": self.app.scanner.status()}, 202)
@@ -1428,6 +3617,44 @@ class Handler(BaseHTTPRequestHandler):
                 if not self.app.start_cleanup():
                     return self._error(409, "the analysis is already running")
                 return self._send_json({"started": True}, 202)
+            if parts == ["api", "release", "agenda"]:
+                if not is_loopback(self.client_address[0]):
+                    return self._error(403, "planning only works on this machine")
+                try:
+                    return self._send_json(self.app.create_release_plan(payload), 201)
+                except ValueError as exc:
+                    return self._error(400, str(exc))
+            if parts == ["api", "release", "export"]:
+                if not is_loopback(self.client_address[0]):
+                    return self._error(403, "exporting only works on this machine")
+                try:
+                    return self._send_json(self.app.export_release(payload))
+                except ValueError as exc:
+                    return self._error(400, str(exc))
+                except OSError as exc:
+                    return self._error(500, str(exc))
+            if parts == ["api", "release", "open"]:
+                if not is_loopback(self.client_address[0]):
+                    return self._error(403, "opening a browser only works on this machine")
+                try:
+                    return self._send_json(self.app.open_release_link(payload))
+                except ValueError as exc:
+                    return self._error(400, str(exc))
+                except LaunchUnavailable as exc:
+                    return self._error(503, str(exc))
+                except LaunchError as exc:
+                    return self._error(500, str(exc))
+            if parts == ["api", "release", "reveal"]:
+                if not is_loopback(self.client_address[0]):
+                    return self._error(403, "opening a folder only works on this machine")
+                try:
+                    return self._send_json(self.app.reveal_release_folder(payload))
+                except ValueError as exc:
+                    return self._error(400, str(exc))
+                except LaunchUnavailable as exc:
+                    return self._error(503, str(exc))
+                except LaunchError as exc:
+                    return self._error(500, str(exc))
             if parts == ["api", "samples", "link"]:
                 return self._send_json(self.app.link_sample(payload))
             if parts == ["api", "lists"]:
@@ -1445,12 +3672,65 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(self.app.purge_trash(payload))
             if parts == ["api", "cleanup", "empty"]:
                 return self._send_json(self.app.empty_trash())
+            if parts == ["api", "renders", "batch"]:
+                return self._send_json(self.app.render_batch(payload), 202)
+            if (len(parts) == 4 and parts[1] == "projects" and parts[2].isdigit()
+                    and parts[3] == "peaks"):
+                try:
+                    result = self.app.save_waveform(int(parts[2]), payload)
+                except ValueError as exc:
+                    return self._error(400, str(exc))
+                if result is None:
+                    return self._error(404, "project not found")
+                return self._send_json(result)
+            if (len(parts) == 4 and parts[1] == "projects" and parts[2].isdigit()
+                    and parts[3] == "session"):
+                try:
+                    result = self.app.export_session(int(parts[2]))
+                except ValueError as exc:
+                    return self._error(409, str(exc))
+                if result is None:
+                    return self._error(404, "project not found")
+                return self._send_json(result)
+            if parts == ["api", "duplicates", "trash"]:
+                try:
+                    return self._send_json(self.app.trash_duplicates(payload))
+                except ValueError as exc:
+                    return self._error(400, str(exc))
+            if (len(parts) == 4 and parts[1] == "projects" and parts[2].isdigit()
+                    and parts[3] == "stems"):
+                status = self.app.render_project(int(parts[2]), {**payload, "stems": True, "force": True})
+                if status is None:
+                    return self._error(404, "project not found")
+                return self._send_json(status, 202)
+            if parts == ["api", "renders", "stop"]:
+                self.app.renders.stop()
+                return self._send_json(self.app.render_status())
+            if (len(parts) == 4 and parts[1] == "projects" and parts[2].isdigit()
+                    and parts[3] == "effects"):
+                status = self.app.effects_audio(int(parts[2]), start=bool(payload.get("start", True)))
+                if status is None:
+                    return self._error(404, "project not found")
+                return self._send_json(status)
+            if (len(parts) == 4 and parts[1] == "projects" and parts[2].isdigit()
+                    and parts[3] == "render-audio"):
+                status = self.app.render_project(int(parts[2]), payload)
+                if status is None:
+                    return self._error(404, "project not found")
+                return self._send_json(status, 202)
             if parts == ["api", "scan", "stop"]:
                 stopping = self.app.stop_scan()
                 return self._send_json(
                     {"stopping": stopping, "scan": self.app.scanner.status()},
                     202 if stopping else 409,
                 )
+            if (len(parts) == 4 and parts[1] == "projects" and parts[2].isdigit()
+                    and parts[3] in ("note", "tags")):
+                setter = self.app.set_note if parts[3] == "note" else self.app.set_tags
+                result = setter(int(parts[2]), payload)
+                if result is None:
+                    return self._error(404, "project not found")
+                return self._send_json(result)
             if parts == ["api", "projects", "label"]:
                 return self._send_json(self.app.projects_label(payload))
             if parts == ["api", "projects", "favorite"]:
@@ -1489,6 +3769,224 @@ class Handler(BaseHTTPRequestHandler):
                 if result is None:
                     return self._error(404, "project not found")
                 return self._send_json(result)
+            if parts == ["api", "wetransfer"]:
+                if not self._same_origin() or not is_loopback(self.client_address[0]):
+                    return self._error(403, "request from another site refused")
+                try:
+                    return self._send_json(self.app.send_with_wetransfer(payload))
+                except ValueError as exc:
+                    return self._error(400, str(exc))
+                except LaunchError as exc:
+                    return self._error(500, str(exc))
+            if parts == ["api", "export", "reveal"]:
+                if not self._same_origin() or not is_loopback(self.client_address[0]):
+                    return self._error(403, "request from another site refused")
+                try:
+                    return self._send_json(self.app.reveal_export(payload))
+                except LaunchError as exc:
+                    return self._error(500, str(exc))
+            if parts == ["api", "export", "folder"]:
+                if not self._same_origin() or not is_loopback(self.client_address[0]):
+                    return self._error(403, "request from another site refused")
+                try:
+                    return self._send_json(self.app.reveal_export_folder())
+                except LaunchUnavailable as exc:
+                    return self._error(501, str(exc))
+                except LaunchError as exc:
+                    return self._error(500, str(exc))
+            if parts == ["api", "music", "albums"]:
+                return self._send_json(self.app.create_music_album(payload), 201)
+            if len(parts) == 5 and parts[:3] == ["api", "music", "albums"] and parts[3].isdigit():
+                album_id = int(parts[3])
+                if parts[4] in ("add", "notes", "board", "assets"):
+                    if not self._same_origin():
+                        return self._error(403, "request from another site refused")
+                if parts[4] == "add":
+                    album = self.app.add_music_file(album_id, payload)
+                    if album is None:
+                        return self._error(404, "album not found")
+                    return self._send_json(album)
+                if parts[4] == "notes":
+                    album = self.app.add_music_note(album_id, payload)
+                    if album is None:
+                        return self._error(404, "album not found")
+                    return self._send_json(album)
+                if parts[4] == "board":
+                    result = self.app.save_music_board(album_id, payload)
+                    if result is None:
+                        return self._error(404, "album not found")
+                    return self._send_json(result)
+                if parts[4] == "assets":
+                    if not payload.get("path") and (
+                            not self._same_origin() or not is_loopback(self.client_address[0])):
+                        return self._error(403, "the file picker only works on this machine")
+                    try:
+                        result = self.app.add_music_assets(album_id, payload)
+                    except PickerBusy as exc:
+                        return self._error(409, str(exc))
+                    except PickerUnavailable as exc:
+                        return self._error(501, str(exc))
+                    except PickerError as exc:
+                        return self._error(500, str(exc))
+                    if result is None:
+                        return self._error(404, "album not found")
+                    return self._send_json(result)
+            if (len(parts) == 5 and parts[1] == "music" and parts[2] == "albums"
+                    and parts[3].isdigit() and parts[4] == "tracks"):
+                album = self.app.add_music_tracks(int(parts[3]), payload)
+                if album is None:
+                    return self._error(404, "album not found")
+                return self._send_json(album)
+            if (len(parts) == 5 and parts[1] == "music" and parts[2] == "albums"
+                    and parts[3].isdigit() and parts[4] == "move"):
+                album = self.app.move_music_track(int(parts[3]), payload)
+                if album is None:
+                    return self._error(404, "album not found")
+                return self._send_json(album)
+            if (len(parts) == 5 and parts[1] == "music" and parts[2] == "albums"
+                    and parts[3].isdigit() and parts[4] == "pick"):
+                if not self._same_origin() or not is_loopback(self.client_address[0]):
+                    return self._error(403, "the file picker only works on this machine")
+                try:
+                    result = self.app.pick_music_for_album(int(parts[3]))
+                except PickerBusy as exc:
+                    return self._error(409, str(exc))
+                except PickerUnavailable as exc:
+                    return self._error(501, str(exc))
+                except PickerError as exc:
+                    return self._error(500, str(exc))
+                if result is None:
+                    return self._error(404, "album not found")
+                return self._send_json(result)
+            if (len(parts) == 5 and parts[1] == "music" and parts[2] == "albums"
+                    and parts[3].isdigit() and parts[4] == "export"):
+                if not self._same_origin():
+                    return self._error(403, "request from another site refused")
+                result = self.app.share_music_album(int(parts[3]), payload)
+                if result is None:
+                    return self._error(404, "album not found")
+                return self._send_json(result)
+            if parts == ["api", "music", "import"]:
+                if not self._same_origin():
+                    return self._error(403, "request from another site refused")
+                if not payload.get("path") and not is_loopback(self.client_address[0]):
+                    return self._error(403, "the file picker only works on this machine")
+                try:
+                    result = self.app.receive_music_album(payload)
+                except PickerBusy as exc:
+                    return self._error(409, str(exc))
+                except PickerUnavailable as exc:
+                    return self._error(501, str(exc))
+                except PickerError as exc:
+                    return self._error(500, str(exc))
+                return self._send_json(result or {"cancelled": True})
+            if parts == ["api", "music", "share"]:
+                if not self._same_origin():
+                    return self._error(403, "request from another site refused")
+                return self._send_json(self.app.share_music_selection(payload))
+            if (len(parts) == 5 and parts[1] == "music" and parts[2] == "packs"
+                    and parts[3].isdigit() and parts[4] == "album"):
+                if not self._same_origin():
+                    return self._error(403, "request from another site refused")
+                result = self.app.create_album_from_pack(int(parts[3]))
+                if result is None:
+                    return self._error(404, "shared music not found")
+                return self._send_json(result)
+            if (len(parts) == 5 and parts[1] == "music" and parts[2] == "packs"
+                    and parts[3].isdigit() and parts[4] == "reveal"):
+                if not self._same_origin() or not is_loopback(self.client_address[0]):
+                    return self._error(403, "opening only works on this machine")
+                try:
+                    result = self.app.reveal_music_pack(int(parts[3]))
+                except LaunchUnavailable as exc:
+                    return self._error(501, str(exc))
+                except LaunchError as exc:
+                    return self._error(500, str(exc))
+                if result is None:
+                    return self._error(404, "shared music not found")
+                return self._send_json(result)
+            if (len(parts) == 5 and parts[1] == "music" and parts[2] == "packs"
+                    and parts[3].isdigit() and parts[4] == "move"):
+                if not self._same_origin():
+                    return self._error(403, "request from another site refused")
+                try:
+                    pack = self.app.move_music_pack_track(int(parts[3]), payload)
+                except PermissionError as exc:
+                    return self._error(403, str(exc))
+                if pack is None:
+                    return self._error(404, "shared music not found")
+                return self._send_json(pack)
+            if parts == ["api", "share", "receive"]:
+                if not self._same_origin():
+                    return self._error(403, "request from another site refused")
+                if not payload.get("path") and not is_loopback(self.client_address[0]):
+                    return self._error(403, "the file picker only works on this machine")
+                try:
+                    result = self.app.receive_share(payload)
+                except PickerBusy as exc:
+                    return self._error(409, str(exc))
+                except PickerUnavailable as exc:
+                    return self._error(501, str(exc))
+                except PickerError as exc:
+                    return self._error(500, str(exc))
+                return self._send_json(result or {"cancelled": True})
+            if len(parts) == 5 and parts[:3] == ["api", "peers", "send"] and parts[4] == "cancel":
+                return self._send_json(self.app.cancel_peer_send(parts[3]))
+            if parts[:3] == ["api", "peers", "contacts"] and len(parts) == 4:
+                if not self._same_origin():
+                    return self._error(403, "request from another site refused")
+                action = parts[3]
+                handlers = {
+                    "save": self.app.peer_contact_save,
+                    "forget": self.app.peer_contact_forget,
+                    "connect": self.app.peer_contact_connect,
+                    "rename": self.app.peer_contact_rename,
+                    "reachable": self.app.peer_contacts_reachable,
+                }
+                if action not in handlers:
+                    return self._error(404, "not found")
+                try:
+                    return self._send_json(handlers[action](payload))
+                except ValueError as exc:
+                    return self._error(400, str(exc))
+            if parts == ["api", "peers", "sync"]:
+                if not self._same_origin() or not is_loopback(self.client_address[0]):
+                    return self._error(403, "syncing only works on this machine")
+                try:
+                    return self._send_json(self.app.peer_sync(payload))
+                except ValueError as exc:
+                    return self._error(400, str(exc))
+            if parts == ["api", "peers", "forget-projects"]:
+                if not self._same_origin() or not is_loopback(self.client_address[0]):
+                    return self._error(403, "syncing only works on this machine")
+                try:
+                    return self._send_json(self.app.peer_forget_projects(payload))
+                except ValueError as exc:
+                    return self._error(400, str(exc))
+            if parts == ["api", "peers", "connect"]:
+                if not self._same_origin():
+                    return self._error(403, "request from another site refused")
+                try:
+                    return self._send_json(self.app.peer_connect(payload))
+                except ValueError as exc:
+                    return self._error(400, str(exc))
+            if parts == ["api", "peers", "forget"]:
+                if not self._same_origin():
+                    return self._error(403, "request from another site refused")
+                return self._send_json(self.app.peer_forget())
+            if parts == ["api", "peers", "send"]:
+                if not self._same_origin() or not is_loopback(self.client_address[0]):
+                    return self._error(403, "sending only works on this machine")
+                return self._send_json(self.app.peer_send(payload))
+            if parts in (["api", "live", "share"], ["api", "live", "stop"]):
+                if not self._same_origin() or not is_loopback(self.client_address[0]):
+                    return self._error(403, "live sharing only works on this machine")
+                try:
+                    if parts[2] == "share":
+                        return self._send_json(self.app.live_share(payload))
+                    return self._send_json(self.app.live_stop(payload))
+                except ValueError as exc:
+                    return self._error(400, str(exc))
             if (len(parts) == 4 and parts[1] == "projects" and parts[3] == "export"
                     and parts[2].isdigit()):
                 if not self._same_origin():
@@ -1568,9 +4066,23 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(500, str(exc))
 
     def do_PATCH(self) -> None:
+        if self._refuse_request(write=True):
+            return
         parts = self._segments()
         self.app.invalidate_stats()
-        known = len(parts) == 3 and parts[2].isdigit() and parts[1] in ("labels", "contacts")
+        known = (len(parts) == 3 and parts[2].isdigit() and parts[1] in ("labels", "contacts")) or (
+            len(parts) == 4 and parts[1] == "music" and parts[2] == "albums"
+            and parts[3].isdigit()
+        ) or (
+            len(parts) == 4 and parts[1] == "music" and parts[2] == "packs"
+            and parts[3].isdigit()
+        ) or (
+            len(parts) == 4 and parts[1] == "music" and parts[2] == "notes"
+            and parts[3].isdigit()
+        ) or (
+            len(parts) == 4 and parts[1] == "release" and parts[2] == "agenda"
+            and parts[3].isdigit()
+        )
         if not known:
             return self._error(404, "unknown API path")
         try:
@@ -1578,6 +4090,29 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError as exc:
             return self._error(400, str(exc))
         try:
+            if len(parts) == 4 and parts[1] == "release" and parts[2] == "agenda":
+                result = self.app.update_release_plan(int(parts[3]), payload)
+                if result is None:
+                    return self._error(404, "release not found")
+                return self._send_json(result)
+            if parts[1] == "music":
+                if parts[2] == "notes":
+                    result = self.app.update_music_note(int(parts[3]), payload)
+                    if result is None:
+                        return self._error(404, "note not found")
+                    return self._send_json(result)
+                if parts[2] == "packs":
+                    try:
+                        pack = self.app.update_music_pack(int(parts[3]), payload)
+                    except PermissionError as exc:
+                        return self._error(403, str(exc))
+                    if pack is None:
+                        return self._error(404, "shared music not found")
+                    return self._send_json(pack)
+                result = self.app.update_music_album(int(parts[3]), payload)
+                if result is None:
+                    return self._error(404, "album not found")
+                return self._send_json(result)
             if parts[1] == "contacts":
                 result = self.app.update_contact(int(parts[2]), payload)
                 if result is None:
@@ -1595,11 +4130,67 @@ class Handler(BaseHTTPRequestHandler):
             return self._internal_error(exc)
 
     def do_DELETE(self) -> None:
+        if self._refuse_request(write=True):
+            return
         parts = self._segments()
         self.app.invalidate_stats()
-        if not (len(parts) == 3 and parts[1] in ("labels", "lists", "contacts") and parts[2].isdigit()):
+        known = (
+            len(parts) == 4 and parts[1] == "release" and parts[2] == "agenda"
+            and parts[3].isdigit()) or (
+            len(parts) == 3 and parts[1] in ("labels", "lists", "contacts")
+            and parts[2].isdigit()) or (
+            len(parts) == 4 and parts[1] == "music" and parts[2] == "albums"
+            and parts[3].isdigit()) or (
+            len(parts) == 4 and parts[1] == "music" and parts[2] == "packs"
+            and parts[3].isdigit()) or (
+            len(parts) == 4 and parts[1] == "music" and parts[2] == "notes"
+            and parts[3].isdigit()) or (
+            len(parts) == 6 and parts[1] == "music" and parts[2] == "packs"
+            and parts[3].isdigit() and parts[4] == "tracks" and parts[5].isdigit()) or (
+            len(parts) == 6 and parts[1] == "music" and parts[2] == "albums"
+            and parts[3].isdigit() and parts[4] == "tracks" and parts[5].isdigit()) or (
+            len(parts) == 6 and parts[1] == "music" and parts[2] == "albums"
+            and parts[3].isdigit() and parts[4] == "assets" and parts[5].isdigit())
+        if not known:
             return self._error(404, "unknown API path")
         try:
+            if len(parts) == 4 and parts[1] == "release" and parts[2] == "agenda":
+                if not self.app.delete_release_plan(int(parts[3])):
+                    return self._error(404, "release not found")
+                return self._send_json({"deleted": True})
+            if parts[1] == "music":
+                if len(parts) == 6 and parts[2] == "packs":
+                    try:
+                        pack = self.app.remove_music_pack_track(int(parts[3]), int(parts[5]))
+                    except PermissionError as exc:
+                        return self._error(403, str(exc))
+                    if pack is None:
+                        return self._error(404, "shared music not found")
+                    return self._send_json(pack)
+                if len(parts) == 4 and parts[2] == "packs":
+                    result = self.app.forget_music_pack(int(parts[3]))
+                    if result is None:
+                        return self._error(404, "shared music not found")
+                    return self._send_json(result)
+                if len(parts) == 4 and parts[2] == "notes":
+                    album = self.app.delete_music_note(int(parts[3]))
+                    if album is None:
+                        return self._error(404, "note not found")
+                    return self._send_json(album)
+                if len(parts) == 6 and parts[4] == "assets":
+                    album = self.app.remove_music_asset(int(parts[3]), int(parts[5]))
+                    if album is None:
+                        return self._error(404, "album not found")
+                    return self._send_json(album)
+                if len(parts) == 6:
+                    album = self.app.remove_music_track(int(parts[3]), int(parts[5]))
+                    if album is None:
+                        return self._error(404, "album not found")
+                    return self._send_json(album)
+                result = self.app.delete_music_album(int(parts[3]))
+                if result is None:
+                    return self._error(404, "album not found")
+                return self._send_json(result)
             if parts[1] == "lists":
                 if not self.app.delete_list(int(parts[2])):
                     return self._error(404, "list not found")
@@ -1619,6 +4210,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._internal_error(exc)
 
     def do_PUT(self) -> None:
+        if self._refuse_request(write=True):
+            return
         self.app.invalidate_stats()
         if self._segments() != ["api", "settings"]:
             return self._error(404, "unknown API path")
@@ -1645,6 +4238,8 @@ class Handler(BaseHTTPRequestHandler):
                 body = fh.read()
         except OSError as exc:
             return self._error(500, str(exc))
+        if os.path.basename(target) == "index.html":
+            body = self.app.localize_index(body, self.headers.get("Accept-Language") or "")
         self.send_response(200)
         self.send_header("Content-Type", content_type + ("; charset=utf-8" if content_type.startswith("text/") else ""))
         self.send_header("Content-Length", str(len(body)))
@@ -1653,6 +4248,52 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
+
+    def _serve_live_audio(self, share_id: str, index: int) -> None:
+        """Geef een live track van de andere Scanner door.
+
+        De pagina speelt van je eigen adres, dus de speler merkt niet dat de
+        bytes bij iemand anders vandaan komen; Range gaat heen en weer mee,
+        zodat spoelen blijft werken.
+        """
+        try:
+            conn, response = self.app.peers.live_open(
+                share_id, index, self.headers.get("Range") or "")
+        except ValueError as exc:
+            return self._error(404, str(exc))
+        try:
+            self.send_response(response.status)
+            self.send_header("Content-Type",
+                             response.getheader("Content-Type") or "application/octet-stream")
+            length = response.getheader("Content-Length")
+            if length:
+                self.send_header("Content-Length", length)
+            self.send_header("Accept-Ranges", "bytes")
+            content_range = response.getheader("Content-Range")
+            if content_range:
+                self.send_header("Content-Range", content_range)
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            if self.command == "HEAD":
+                return
+            while True:
+                chunk = response.read(65536)
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            pass
+        finally:
+            try:
+                response.close()
+            except Exception:  # noqa: BLE001 - opruimen mag niets breken
+                pass
+            finally:
+                try:
+                    conn.close()
+                except Exception:  # noqa: BLE001
+                    pass
 
     # -- audio with HTTP range support ------------------------------------
     def _serve_audio(self, project_id: int) -> None:
@@ -1776,6 +4417,18 @@ def create_server(host: str, port: int, db_path: str, web_dir: str = WEB_DIR) ->
     return ScannerServer((host, port), Handler, app)
 
 
+def start_peer_share(app: App) -> None:
+    """Start de Tailscale-ontvanger en meld alleen waar hij luistert, nooit de sleutel."""
+    try:
+        if not app.peers.start():
+            print("Tailscale sharing is off; open Shared projects to retry.", flush=True)
+            return
+        status = app.peers.status()
+        print(f"Tailscale sharing ready on {status['ip']}:{status['port']}", flush=True)
+    except Exception:  # noqa: BLE001 - delen mag het starten van de app nooit stoppen
+        traceback.print_exc()
+
+
 def candidate_ports(port: int, span: int = 10) -> list[int]:
     """De gevraagde poort en de eerstvolgende nummers erbij.
 
@@ -1828,6 +4481,25 @@ class InstanceRunning(Exception):
         self.url = url
 
 
+def running_scanner_url(host: str, port: int, timeout: float = 1.5) -> str | None:
+    """Het adres van een Scanner die hier al draait, met welke index dan ook.
+
+    Start je het venster vanuit het menu terwijl de service al op 8765 luistert,
+    dan zijn dat twee indexen en dus geen ‘zelfde exemplaar’ — maar wel dezelfde
+    poort. Het venster hoort dan naar het draaiende exemplaar te kijken in
+    plaats van te weigeren of een tweede server te beginnen.
+    """
+    request = urllib.request.Request(f"http://{host}:{port}/api/state")
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except (OSError, ValueError):
+        return None
+    if isinstance(payload, dict) and "scan" in payload:
+        return f"http://{host}:{port}/"
+    return None
+
+
 def open_server(host: str, port: int, db_path: str, span: int = 10) -> ScannerServer:
     """Open de server op de eerste poort die vrij is.
 
@@ -1867,7 +4539,7 @@ def log_file() -> str:
             os.environ.get("XDG_STATE_HOME") or os.path.join(os.path.expanduser("~"), ".local", "state"),
             "flp-scanner",
         )
-    return os.path.join(base, "FLP Scanner.log")
+    return os.path.join(base, "Scanner.log")
 
 
 def keep_output(path: str | None = None) -> str | None:
@@ -1911,7 +4583,7 @@ def keep_output(path: str | None = None) -> str | None:
                 stream.reconfigure(line_buffering=True)
             except (AttributeError, ValueError, OSError):
                 pass
-    print(f"--- FLP Scanner started {time.strftime('%Y-%m-%d %H:%M:%S')} ---", flush=True)
+    print(f"--- Scanner started {time.strftime('%Y-%m-%d %H:%M:%S')} ---", flush=True)
     return target
 
 
@@ -1942,7 +4614,7 @@ def window_wanted(window_flag: bool, no_window_flag: bool) -> bool:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="FLP Scanner - index and search your FL Studio projects.")
+    parser = argparse.ArgumentParser(description="Scanner - index and search your FL Studio projects.")
     parser.add_argument("--host", default="127.0.0.1", help="bindadres (default 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8765, help="poort (default 8765)")
     parser.add_argument("--db", default=indexer.default_db_path(), help="path to the SQLite index")
@@ -1959,65 +4631,85 @@ def main(argv: list[str] | None = None) -> int:
     # Een pakket opent een eigen venster; --open is een bewuste keuze voor de
     # browser en wint daarvan, ook in een pakket.
     wants_window = window_wanted(args.window, args.no_window) and not args.open
+    window_reason = ""
     if wants_window:
         why = window.problem()
         if why:
             why = offer_webview2(why)
         if why:
-            if resources.is_frozen():
-                # Een app hoort een app te zijn: geen stille terugval op een tab.
-                report_window_failure(why)
-                return 1
+            # Geen venster is geen reden om te stoppen: de pagina gaat dan naar
+            # de browser, met de reden in het log. Een pakket dat zonder GTK is
+            # geinstalleerd hoort te werken in plaats van te weigeren.
+            window_reason = why
             print(f"No app window: {why}. Falling back to the browser.", flush=True)
+            if resources.is_frozen():
+                report_window_failure(why)
             wants_window = False
-    wants_browser = browser_wanted(args.open, args.no_open)
+    wants_browser = browser_wanted(args.open, args.no_open) or (
+        bool(window_reason) and not args.no_open
+    )
 
     try:
         server = open_server(args.host, args.port, args.db)
     except InstanceRunning as running:
-        print(f"FLP Scanner already runs on {running.url}", flush=True)
-        if wants_window:
-            if show_window(running.url):
-                return 0
-            if resources.is_frozen():
-                report_window_failure(
-                    "the window for the running instance did not open", window_error()
-                )
-                return 1
-        if wants_browser:
+        print(f"Scanner already runs on {running.url}", flush=True)
+        if wants_window and show_window(running.url):
+            return 0
+        if resources.is_frozen() and wants_window:
+            report_window_failure(
+                "the window for the running instance did not open", window_error()
+            )
+        if not args.no_open:
             open_in_browser(running.url)
         return 0
     except OSError as exc:
+        # Staat er al een Scanner op deze poort — bijvoorbeeld de service — dan
+        # is een tweede server niet nodig en een fout niet nodig: het venster
+        # hoort naar het exemplaar te kijken dat er staat.
+        other = (running_scanner_url(args.host, args.port)
+                 if getattr(exc, "errno", None) == errno.EADDRINUSE else None)
+        if other:
+            print(f"Scanner already runs on {other}; showing that one.", flush=True)
+            if wants_window and show_window(other):
+                return 0
+            if resources.is_frozen() and wants_window:
+                report_window_failure(
+                    "the window for the running instance did not open", window_error()
+                )
+            if not args.no_open:
+                open_in_browser(other)
+            return 0
         print(f"Could not start the server: {exc}", file=sys.stderr)
         return 1
 
     server.app.backup_job.start()
+    # De Tailscale-ontvanger start naast de app. Zonder Tailscale blijft hij
+    # uit; de pagina vraagt het opnieuw zodra je Tailscale aanzet.
+    threading.Thread(target=start_peer_share, args=(server.app,),
+                     name="scanner-peer-start", daemon=True).start()
     host, port = server.server_address[:2]
     url = f"http://{host}:{port}/"
-    print(f"FLP Scanner is running on {url}")
+    print(f"Scanner is running on {url}")
     print(f"Index: {args.db}")
 
     if wants_window:
         # Het venster vraagt de hoofdthread (macOS-eis), dus de server draait
         # hiernaast. Zodra het venster dicht gaat, stopt de app mee: een
         # dubbelklik-app hoort niet als sluip-proces te blijven hangen.
-        serving = threading.Thread(target=server.serve_forever, name="scanur-http", daemon=True)
+        serving = threading.Thread(target=server.serve_forever, name="scanner-http", daemon=True)
         serving.start()
         if show_window(url):
             server.shutdown()
             serving.join(timeout=5)
+            server.app.peers.stop()
             server.server_close()
             return 0
-        # Geen venster. In een pakket is dat het einde: eerst het rapport, dan
-        # stoppen — een tab is geen vervanging voor de app die je installeerde.
-        server.shutdown()
-        serving.join(timeout=5)
+        # Het venster kwam niet op gang (WebKit die omvalt, een scherm dat
+        # intussen weg is). De pagina gaat dan naar de browser, tenzij je met
+        # --no-open uitdrukkelijk zei dat je die niet wilt.
         if resources.is_frozen():
             report_window_failure("the window did not start", window_error())
-            server.server_close()
-            return 1
-        # Buiten een pakket blijft de browser de gewone weg.
-        wants_browser = True
+        wants_browser = not args.no_open
 
     if wants_browser:
         open_in_browser(url)
@@ -2026,6 +4718,7 @@ def main(argv: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         print("\nStopping...")
     finally:
+        server.app.peers.stop()
         server.server_close()
     return 0
 
@@ -2057,7 +4750,7 @@ def show_window(url: str) -> bool:
     return True
 
 
-WINDOW_FAILURE = "FLP Scanner could not open its own window"
+WINDOW_FAILURE = "Scanner could not open its own window"
 
 
 def window_report(reason: str, details: dict | None = None,
@@ -2088,7 +4781,7 @@ def window_report(reason: str, details: dict | None = None,
 
 
 WEBVIEW2_QUESTION = (
-    "FLP Scanner shows its window with Microsoft Edge WebView2, and that is not "
+    "Scanner shows its window with Microsoft Edge WebView2, and that is not "
     "installed on this PC.\n\n"
     "WebView2 is free, comes from Microsoft and takes about half a minute. "
     "Download and install it now?\n\n"
@@ -2164,4 +4857,9 @@ if __name__ == "__main__":
         import scan_manager
 
         raise SystemExit(scan_manager.main())
+    # Hetzelfde voor een render: het pakket start zichzelf met --render.
+    if "--render" in sys.argv[1:]:
+        from engine import cli as engine_cli
+
+        raise SystemExit(engine_cli.main([a for a in sys.argv[1:] if a != "--render"]))
     raise SystemExit(main())

@@ -89,7 +89,9 @@ class BrowseTests(unittest.TestCase):
     def test_lists_directories_sorted_and_skips_hidden_and_files(self):
         result = places.browse(self.root)
         self.assertEqual([entry["name"] for entry in result["entries"]], ["ambient", "Techno"])
-        self.assertEqual(result["parent"], os.path.dirname(self.root))
+        # browse() geeft het echte pad terug; op macOS is /var een symlink naar
+        # /private/var, dus vergelijk ook met het echte pad.
+        self.assertEqual(result["parent"], os.path.realpath(os.path.dirname(self.root)))
         self.assertIsNone(result["error"])
         self.assertFalse(result["truncated"])
         self.assertTrue(result["selectable"])

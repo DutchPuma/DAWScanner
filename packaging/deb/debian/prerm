@@ -1,0 +1,18 @@
+#!/bin/sh
+# Stopt en disablen voor het pakket weggaat of vervangen wordt.
+set -e
+
+NAME=scanur
+
+case "$1" in
+    remove|upgrade|deconfigure)
+        if [ -d /run/systemd/system ]; then
+            systemctl stop "$NAME.service" || true
+            systemctl disable "$NAME.service" || true
+        elif command -v systemctl >/dev/null 2>&1; then
+            systemctl disable "$NAME.service" >/dev/null 2>&1 || true
+        fi
+        ;;
+esac
+
+exit 0

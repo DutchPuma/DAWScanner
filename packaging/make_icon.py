@@ -141,7 +141,7 @@ def make_ico(out: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Teken het icoon van FLP Scanner.")
+    parser = argparse.ArgumentParser(description="Teken het icoon van Scanner.")
     parser.add_argument("--out", default=str(HERE), help="map voor de icoonbestanden")
     parser.add_argument("--png-only", action="store_true", help="alleen de PNG van 1024x1024")
     args = parser.parse_args(argv)

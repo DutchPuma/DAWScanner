@@ -14,12 +14,21 @@ weigeren.
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
+from urllib.parse import urlparse
 
 import resources
 
-TITLE = "FLP Scanner"
+TITLE = "Scanur"
+# De naam waaronder de app bij de systeemwereld bekendstaat: het programmanaam
+# voor WebKit (zijn opslag komt daarmee in ~/.local/share/scanur) en de
+# WM_CLASS die de .desktop met StartupWMClass verwacht.
+APP_ID = "scanur"
+LINUX = ("linux", "linux2")
+GTK_VERSION = "3.0"
+WEBKIT_VERSION = "4.1"
 
 # Groot genoeg voor de tabel met alle kolommen, en nog te gebruiken op een
 # 13-inch scherm. De minimusmaat houdt de kopbalk en de tabbalk bruikbaar.
@@ -33,7 +42,7 @@ class WindowUnavailable(Exception):
 
 
 def supported(platform: str | None = None) -> bool:
-    """Waar een webdeel zonder extra installatie klaarstaat: macOS en Windows.
+    """Waar een eigen venster kan: macOS, Windows en Linux.
 
     Op macOS is dat WKWebView, dat in het systeem zelf zit. Op Windows is dat
     WebView2 (de engine van Edge), dat op elke Windows 10 en 11 met updates
@@ -41,10 +50,11 @@ def supported(platform: str | None = None) -> bool:
     dan weigert pywebview en valt de app terug op de browser — daarom vraagt
     :func:`available` ook naar het pakket en niet alleen naar het platform.
 
-    Linux blijft erbuiten: daar hangt pywebview aan GTK of Qt, en die staan er
-    niet zonder meer op.
+    Op Linux is het webdeel WebKitGTK, dat de distributie zelf levert
+    (``gir1.2-webkit2-4.1``). Dat praat via PyGObject met Python; pywebview is
+    daar niet nodig en zou er juist een extra installatie bij maken.
     """
-    return (platform or sys.platform) in ("darwin", "win32")
+    return (platform or sys.platform) in ("darwin", "win32", *LINUX)
 
 
 def load_webview():
@@ -56,8 +66,66 @@ def load_webview():
     return webview
 
 
+def _gi():
+    """PyGObject, of None als het er niet is (ook een half kapotte telt zo)."""
+    try:
+        import gi
+    except Exception:
+        return None
+    return gi
+
+
+def _gtk():
+    """Gtk 3, WebKit2 4.1 en GLib via PyGObject, of None als ze ontbreken."""
+    gi = _gi()
+    if gi is None:
+        return None
+    try:
+        gi.require_version("Gtk", GTK_VERSION)
+        gi.require_version("WebKit2", WEBKIT_VERSION)
+        from gi.repository import GLib, Gtk, WebKit2
+    except Exception:  # ontbrekende typelib of een versie die er niet is
+        return None
+    return Gtk, WebKit2, GLib
+
+
+def _has_display() -> bool:
+    """Is er een scherm om een venster op te zetten?"""
+    return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+
+
+def linux_problem() -> str | None:
+    """Waarom Linux hier geen venster kan geven, of None als het kan.
+
+    Per ontbrekend stuk een eigen regel met het pakket erbij, zodat de melding
+    zegt wat je moet installeren in plaats van alleen dat het niet lukte.
+    """
+    gi = _gi()
+    if gi is None:
+        return ("PyGObject is not installed (apt install python3-gi "
+                "gir1.2-gtk-3.0 gir1.2-webkit2-4.1)")
+    for namespace, version, package in (
+        ("Gtk", GTK_VERSION, "gir1.2-gtk-3.0"),
+        ("WebKit2", WEBKIT_VERSION, "gir1.2-webkit2-4.1"),
+    ):
+        try:
+            gi.require_version(namespace, version)
+            module = __import__("gi.repository", fromlist=[namespace])
+            getattr(module, namespace)
+        except Exception:  # ValueError, ImportError of een kapotte typelib
+            return f"the {namespace} {version} bindings are not installed (apt install {package})"
+    if not _has_display():
+        return "there is no display to open a window on"
+    return None
+
+
 def available(platform: str | None = None) -> bool:
-    return supported(platform) and load_webview() is not None
+    platform = platform or sys.platform
+    if not supported(platform):
+        return False
+    if platform in LINUX:
+        return _gtk() is not None and _has_display()
+    return load_webview() is not None
 
 
 # Waar Windows bijhoudt wat er voor een venster nodig is. pywebview kijkt hier
@@ -159,6 +227,8 @@ def problem(platform: str | None = None) -> str | None:
     platform = platform or sys.platform
     if not supported(platform):
         return f"this system has no app window ({platform})"
+    if platform in LINUX:
+        return linux_problem()
     if load_webview() is None:
         return "pywebview is not available"
     if platform == "win32":
@@ -170,6 +240,126 @@ def problem(platform: str | None = None) -> str | None:
         if not _version_at_least(build, MIN_WEBVIEW2):
             return f"Microsoft Edge WebView2 is too old ({build}); {MIN_WEBVIEW2} or newer is needed"
     return None
+
+
+def app_icon() -> str | None:
+    """Het icoon van de app, waar het ook staat: pakket, map of bundel."""
+    candidates = []
+    if sys.platform in LINUX:
+        candidates.append("/usr/share/pixmaps/scanur.png")
+    candidates += [
+        os.path.join(resources.base_dir(), "scanur.png"),
+        os.path.join(resources.base_dir(), "packaging", "icon-1024.png"),
+    ]
+    for path in candidates:
+        if path and os.path.isfile(path):
+            return path
+    return None
+
+
+def _gtk_ready(Gtk) -> bool:
+    """Kan GTK hier een scherm openen?
+
+    Zonder DISPLAY zegt de omgeving van alles ja en valt ``Gtk.main()`` daarna
+    om; dit is de vraag die dat vóór blijft.
+    """
+    try:
+        result = Gtk.init_check()
+    except Exception:
+        return False
+    if isinstance(result, tuple):
+        return bool(result[0])
+    return bool(result)
+
+
+def _gtk_context(WebKit2, GLib):
+    """Een WebKit-context met een eigen opslagmap voor deze app, of None.
+
+    Zonder eigen map belandt localStorage onder de naam van het programma, en
+    is je thema en je laatste pagina na elke start weer weg. De map staat naast
+    de index: bij de gebruiker, niet in het pakket.
+    """
+    try:
+        data = os.path.join(GLib.get_user_data_dir(), APP_ID, "webkit")
+        cache = os.path.join(GLib.get_user_cache_dir(), APP_ID, "webkit")
+        os.makedirs(data, exist_ok=True)
+        os.makedirs(cache, exist_ok=True)
+        manager = WebKit2.WebsiteDataManager(
+            base_data_directory=data, base_cache_directory=cache
+        )
+        return WebKit2.WebContext(website_data_manager=manager)
+    except Exception:  # een WebKit zonder deze constructor: dan de standaardcontext
+        return None
+
+
+def _allow_local_permission(view, request) -> bool:
+    """Microfoon en media alleen voor de eigen pagina, net als op macOS."""
+    try:
+        host = urlparse(str(view.get_uri() or "")).hostname or ""
+    except Exception:
+        host = ""
+    try:
+        if host in LOCAL_HOSTS:
+            request.allow()
+        else:
+            request.deny()
+    except Exception:
+        pass
+    return True
+
+
+def _gtk_window(url: str, title: str = TITLE, parts=None):
+    """Bouwt het venster met de webview erin; geeft ``(window, view)`` terug."""
+    Gtk, WebKit2, GLib = parts or _gtk() or (None, None, None)
+    if Gtk is None:
+        raise WindowUnavailable(linux_problem() or "GTK is not available")
+    try:
+        GLib.set_prgname(APP_ID)
+        GLib.set_application_name(TITLE)
+    except Exception:  # alleen de naam op het scherm; geen reden om te stoppen
+        pass
+    context = _gtk_context(WebKit2, GLib)
+    view = (WebKit2.WebView.new_with_context(context) if context is not None
+            else WebKit2.WebView())
+    try:
+        view.get_settings().set_enable_developer_extras(False)
+    except Exception:
+        pass
+    window = Gtk.Window()
+    window.set_title(title)
+    window.set_default_size(WIDTH, HEIGHT)
+    window.set_size_request(*MIN_SIZE)
+    # Dezelfde WM_CLASS die in scanur.desktop als StartupWMClass staat, zodat
+    # de taakbalk en de dock dit venster bij het menu-item vinden.
+    try:
+        window.set_wmclass(APP_ID, APP_ID.title())
+    except Exception:
+        pass
+    icon = app_icon()
+    if icon:
+        try:
+            window.set_icon_from_file(icon)
+        except Exception:
+            pass
+    window.add(view)
+    window.connect("destroy", Gtk.main_quit)
+    view.connect("permission-request", _allow_local_permission)
+    return window, view
+
+
+def _show_gtk(url: str, title: str = TITLE):
+    """Open de pagina in een GTK-venster en wacht tot het weer dicht is."""
+    parts = _gtk()
+    if parts is None:
+        raise WindowUnavailable(linux_problem() or "GTK is not available")
+    Gtk = parts[0]
+    if not _gtk_ready(Gtk):
+        raise WindowUnavailable(linux_problem() or "there is no display to open a window on")
+    window, view = _gtk_window(url, title, parts)
+    window.show_all()
+    view.load_uri(url)
+    Gtk.main()
+    return window
 
 
 def _pywebview_version(module) -> str | None:
@@ -198,7 +388,25 @@ def diagnose(platform: str | None = None) -> dict:
     if platform == "win32":
         info["webview2"] = webview2_build()
         info["dotnet"] = dotnet_release()
+    if platform in LINUX:
+        info["engine"] = "gtk3-webkit2" if _gtk() is not None else None
+        info["gtk"] = _gtk_version()
     return info
+
+
+def _gtk_version() -> str | None:
+    """De versie van de GTK waarmee een venster zou openen, of None."""
+    gi = _gi()
+    if gi is None:
+        return None
+    try:
+        gi.require_version("Gtk", GTK_VERSION)
+        from gi.repository import Gtk
+    except Exception:
+        return None
+    return ".".join(str(part) for part in (
+        Gtk.get_major_version(), Gtk.get_minor_version(), Gtk.get_micro_version()
+    ))
 
 
 def _applescript(value: str) -> str:
@@ -269,11 +477,55 @@ def alert(title: str, text: str) -> bool:
     return False
 
 
+LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
+
+
+def allow_local_microphone() -> bool:
+    """Laat het venster de microfoon gebruiken, alleen voor Scanner zelf (127.0.0.1).
+
+    pywebview beantwoordt de vraag van WebKit om microfoontoegang niet; dan
+    werkt opnemen in een sessie niet. We voegen het antwoord toe aan pywebview's
+    UI-delegate: toestaan voor de eigen pagina, weigeren voor al het andere.
+    macOS vraagt daarna zelf nog één keer (Info.plist: NSMicrophoneUsageDescription).
+    """
+    if sys.platform != "darwin":
+        return False
+    try:
+        from webview.platforms import cocoa  # type: ignore
+    except Exception:  # noqa: BLE001 - geen cocoa: dan ook geen venster hier
+        return False
+    base = cocoa.BrowserView.BrowserDelegate
+    if getattr(base, "scanner_microphone", False):
+        return True
+
+    class ScannerBrowserDelegate(base):  # type: ignore[misc, valid-type]
+        scanner_microphone = True
+
+        def webView_requestMediaCapturePermissionForOrigin_initiatedByFrame_type_decisionHandler_(
+            self, webview, origin, frame, kind, handler
+        ):
+            try:
+                host = str(origin.host() or "")
+            except Exception:  # noqa: BLE001
+                host = ""
+            # WKPermissionDecision: 0 = vragen, 1 = toestaan, 2 = weigeren
+            handler(1 if host in LOCAL_HOSTS else 2)
+
+    cocoa.BrowserView.BrowserDelegate = ScannerBrowserDelegate
+    return True
+
+
 def show(url: str, title: str = TITLE, loader=None):
     """Open de pagina in een eigen venster en wacht tot het weer dicht is."""
+    if sys.platform in LINUX:
+        return _show_gtk(url, title)
     webview = (loader or load_webview)()
     if webview is None:
         raise WindowUnavailable("pywebview is not installed")
+    try:
+        allow_local_microphone()
+    except Exception:  # noqa: BLE001 - zonder microfoon werkt de rest gewoon
+        pass
     window = webview.create_window(
         title,
         url,

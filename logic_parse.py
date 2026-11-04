@@ -6,9 +6,11 @@ daarin ``Resources/ProjectInformation.plist`` en per alternatief een
 is een ``EvSq`` met events van 32 bytes die met ``0x60`` beginnen, met de BPM
 als geheel getal × 10000 op +16.
 
-De rest van Logic's formaat (sporen, plugins, regio's) laten we met rust: dit
-leest alleen wat de app nodig heeft om een project te kunnen tonen en de
-render ernaast af te spelen.
+Uit ``Alternatives/000/MetaData.plist`` komen verder toonsoort, maatsoort,
+aantal sporen, samplerate en de lijst gebruikte audiobestanden; uit
+``Resources/ProjectInformation.plist`` de Logic-versie. De rest van het binaire
+formaat (spoornamen, regio-posities, pluginstate) is maar deels ontcijferd en
+laten we met rust: liever niets tonen dan een gok.
 """
 
 from __future__ import annotations
@@ -33,7 +35,8 @@ TITLE_KEYS = ("title", "songtitle", "song title", "projectname", "project name",
 AUTHOR_KEYS = ("artist", "artistname", "artist name", "composer", "composername",
                "composer name", "author", "songwriter")
 GENRE_KEYS = ("genre", "style")
-TEMPO_KEYS = ("tempo", "bpm")
+TEMPO_KEYS = ("beatsperminute", "tempo", "bpm")
+AUDIO_LIST_KEYS = ("audiofiles", "quicksamplerfiles", "playbackfiles")
 
 
 def _first_existing(bundle: str, parts: tuple[str, ...]) -> str | None:
@@ -115,10 +118,85 @@ def tempo_from_projectdata(data: bytes) -> float | None:
     return None
 
 
+def _int(value) -> int | None:
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return int(value)
+    if isinstance(value, str) and value.strip().isdigit():
+        return int(value.strip())
+    return None
+
+
+def song_key(values: dict[str, object]) -> str | None:
+    """"C major" / "A minor" uit SongKey en SongGenderKey."""
+    key = values.get("songkey")
+    if not isinstance(key, str) or not key.strip():
+        return None
+    gender = values.get("songgenderkey")
+    mode = gender.strip().lower() if isinstance(gender, str) and gender.strip() else ""
+    return f"{key.strip()} {mode}".strip()
+
+
+def time_signature(values: dict[str, object]) -> str | None:
+    top = _int(values.get("songsignaturenumerator"))
+    bottom = _int(values.get("songsignaturedenominator"))
+    if top and bottom and 0 < top <= 64 and bottom in (1, 2, 4, 8, 16, 32):
+        return f"{top}/{bottom}"
+    return None
+
+
+def resolve_audio_file(entry: str, bundle: str) -> str:
+    """Zoek een audiobestand uit MetaData.plist op; anders het pad zoals het er staat.
+
+    Logic schrijft paden relatief aan de bundel ("Media/…"), relatief aan de
+    projectmap ("Audio Files/…") of absoluut. Niet gevonden: het oorspronkelijke
+    pad blijft staan, zodat de indexer het via je samplebibliotheken of een
+    koppeling alsnog kan vinden.
+    """
+    raw = entry.strip()
+    if not raw:
+        return raw
+    if os.path.isabs(raw) and os.path.isfile(raw):
+        return raw
+    parent = os.path.dirname(os.path.abspath(bundle))
+    name = os.path.basename(raw.replace("\\", "/"))
+    for candidate in (
+        os.path.join(bundle, raw),
+        os.path.join(parent, raw),
+        os.path.join(bundle, "Media", "Audio Files", name),
+        os.path.join(bundle, "Media", name),
+        os.path.join(parent, "Audio Files", name),
+    ):
+        if os.path.isfile(candidate):
+            return os.path.normpath(candidate)
+    return raw
+
+
+def audio_files(values: dict[str, object], bundle: str) -> list[str]:
+    seen: set[str] = set()
+    found: list[str] = []
+    for key in AUDIO_LIST_KEYS:
+        items = values.get(key)
+        if not isinstance(items, list):
+            continue
+        for item in items:
+            if not isinstance(item, str) or not item.strip():
+                continue
+            resolved = resolve_audio_file(item, bundle)
+            if resolved.casefold() in seen:
+                continue
+            seen.add(resolved.casefold())
+            found.append(resolved)
+    return found
+
+
 def read_logic_project(path: str, is_bundle: bool) -> dict:
-    """Titel, auteur, genre en tempo van een Logic-project (of None)."""
+    """Wat Scanner van een Logic-project laat zien (onbekende velden blijven None)."""
     meta: dict[str, object] = {
         "title": None, "author": None, "genre": None, "tempo": None, "error": None,
+        "key": None, "time_signature": None, "tracks": None, "sample_rate": None,
+        "logic_version": None, "audio_files": [], "unused_audio": 0,
     }
     if not is_bundle:
         # Een los .logic-bestand heeft geen leesbare metadata; de app gebruikt
@@ -131,6 +209,19 @@ def read_logic_project(path: str, is_bundle: bool) -> dict:
         if full is None:
             continue
         values.update(_plist_values(full))
+
+    meta["key"] = song_key(values)
+    meta["time_signature"] = time_signature(values)
+    tracks = _int(values.get("numberoftracks"))
+    meta["tracks"] = tracks if tracks is not None and 0 <= tracks <= 10000 else None
+    rate = _int(values.get("samplerate"))
+    meta["sample_rate"] = rate if rate and 8000 <= rate <= 768000 else None
+    version = values.get("lastsavedfrom")
+    if isinstance(version, str) and version.strip():
+        meta["logic_version"] = version.strip()[:40]
+    meta["audio_files"] = audio_files(values, path)
+    unused = values.get("unusedaudiofiles")
+    meta["unused_audio"] = len(unused) if isinstance(unused, list) else 0
 
     meta["title"] = _text(values, TITLE_KEYS)
     meta["author"] = _text(values, AUTHOR_KEYS)
@@ -151,5 +242,5 @@ def read_logic_project(path: str, is_bundle: bool) -> dict:
                     raw = fh.read(MAX_PROJECT_DATA)
                 meta["tempo"] = tempo_from_projectdata(raw)
         except OSError as exc:
-            meta["error"] = f"ProjectData onleesbaar: {exc.strerror or exc}"
+            meta["error"] = f"ProjectData unreadable: {exc.strerror or exc}"
     return meta

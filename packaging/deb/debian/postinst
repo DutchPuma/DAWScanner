@@ -1,0 +1,47 @@
+#!/bin/sh
+# Maakt de systeemgebruiker aan, zet de service aan en start hem.
+set -e
+
+NAME=scanur
+DATA=/var/lib/scanur
+
+create_user() {
+    getent group "$NAME" >/dev/null 2>&1 || {
+        if command -v addgroup >/dev/null 2>&1; then
+            addgroup --system "$NAME"
+        else
+            groupadd --system "$NAME"
+        fi
+    }
+    getent passwd "$NAME" >/dev/null 2>&1 || {
+        if command -v adduser >/dev/null 2>&1; then
+            adduser --system --ingroup "$NAME" --home "$DATA" --no-create-home \
+                    --disabled-login --gecos "Scanur" "$NAME"
+        else
+            useradd --system --gid "$NAME" --home-dir "$DATA" --no-create-home \
+                    --shell /usr/sbin/nologin --comment "Scanur" "$NAME"
+        fi
+    }
+}
+
+case "$1" in
+    configure)
+        create_user
+        # StateDirectory= in de unit maakt deze map zelf aan; hier alvast zodat
+        # de index ook zonder draaiende systemd op de juiste plek staat.
+        install -d -o "$NAME" -g "$NAME" -m 0750 "$DATA"
+
+        if [ -d /run/systemd/system ]; then
+            systemctl daemon-reload
+            systemctl enable --now "$NAME.service"
+        elif command -v systemctl >/dev/null 2>&1; then
+            # chroot, container of debootstrap: geen draaiende systemd. Alleen
+            # de enable-symlink zetten; het starten doet de eerste boot.
+            systemctl enable "$NAME.service" >/dev/null 2>&1 || true
+        fi
+        ;;
+    abort-upgrade|abort-remove|abort-deconfigure)
+        ;;
+esac
+
+exit 0

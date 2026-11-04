@@ -1,4 +1,6 @@
+import os
 import sys
+import tempfile
 import types
 import unittest
 from unittest import mock
@@ -33,16 +35,19 @@ class SupportTests(unittest.TestCase):
         self.assertTrue(window.supported("darwin"))
         self.assertTrue(window.supported("win32"))
 
-    def test_linux_falls_back_to_the_browser(self):
-        # Daar hangt pywebview aan GTK of Qt, en die staan er niet zonder meer.
-        self.assertFalse(window.supported("linux"))
+    def test_linux_has_a_window_of_its_own(self):
+        # Niet via pywebview maar via Gtk 3 en WebKitGTK, die de distributie
+        # zelf levert; daarom staat Linux er nu bij.
+        self.assertTrue(window.supported("linux"))
 
     def test_available_needs_both_a_platform_and_the_package(self):
         fake = FakeWebview()
         with mock.patch.object(window, "load_webview", return_value=fake):
             self.assertTrue(window.available("darwin"))
             self.assertTrue(window.available("win32"))
-            self.assertFalse(window.available("linux"))
+            # Op Linux is pywebview niet de vraag: daar telt de GTK-stack.
+            with mock.patch.object(window, "_gtk", return_value=None):
+                self.assertFalse(window.available("linux"))
         with mock.patch.object(window, "load_webview", return_value=None):
             self.assertFalse(window.available("darwin"))
 
@@ -62,9 +67,18 @@ class ProblemTests(unittest.TestCase):
         with mock.patch.object(window, "load_webview", return_value=None):
             self.assertIn("pywebview", window.problem("darwin"))
 
-    def test_linux_has_no_window(self):
-        with mock.patch.object(window, "load_webview", return_value=FakeWebview()):
-            self.assertIn("linux", window.problem("linux"))
+    def test_linux_without_pygobject_names_the_package(self):
+        with mock.patch.object(window, "_gi", return_value=None):
+            self.assertIn("python3-gi", window.linux_problem())
+
+    def test_a_linux_box_without_a_display_is_named(self):
+        with mock.patch.object(window, "linux_problem",
+                               return_value="there is no display to open a window on"):
+            self.assertIn("display", window.problem("linux"))
+
+    def test_a_complete_linux_has_no_problem(self):
+        with mock.patch.object(window, "linux_problem", return_value=None):
+            self.assertIsNone(window.problem("linux"))
 
     def test_a_windows_pc_without_webview2_is_named(self):
         # Zonder WebView2 blijft alleen Internet Explorer over, en daar draait
@@ -163,6 +177,131 @@ class AlertTests(unittest.TestCase):
     def test_where_there_is_no_way_to_show_it_the_answer_is_no(self):
         with mock.patch.object(window.sys, "platform", "linux"):
             self.assertFalse(window.alert("titel", "tekst"))
+
+
+class FakeGtkWindow:
+    """Onthoudt wat het venster allemaal gevraagd is."""
+
+    def __init__(self):
+        self.props = {}
+        self.signals = {}
+
+    def set_title(self, value):
+        self.props["title"] = value
+
+    def set_default_size(self, width, height):
+        self.props["size"] = (width, height)
+
+    def set_size_request(self, width, height):
+        self.props["min"] = (width, height)
+
+    def set_wmclass(self, name, wmclass):
+        self.props["wmclass"] = (name, wmclass)
+
+    def set_icon_from_file(self, path):
+        self.props["icon"] = path
+
+    def add(self, view):
+        self.props["view"] = view
+
+    def connect(self, signal, handler):
+        self.signals[signal] = handler
+
+
+class FakeView:
+    def __init__(self):
+        self.signals = {}
+
+    def get_settings(self):
+        return types.SimpleNamespace(set_enable_developer_extras=lambda value: None)
+
+    def connect(self, signal, handler):
+        self.signals[signal] = handler
+
+
+class LinuxWindowTests(unittest.TestCase):
+    """Het venster op Linux: titel, maat, WM_CLASS en een eigen WebKit-map."""
+
+    def build(self):
+        created = {}
+
+        class FakeGtk:
+            @staticmethod
+            def Window():
+                created["window"] = FakeGtkWindow()
+                return created["window"]
+
+            @staticmethod
+            def main_quit():
+                created["quit"] = True
+
+        class FakeWebKit2:
+            @staticmethod
+            def WebView():
+                created["view"] = FakeView()
+                return created["view"]
+
+        glib = types.SimpleNamespace(
+            set_prgname=lambda name: None, set_application_name=lambda name: None
+        )
+        with mock.patch.object(window, "_gtk_context", return_value=None), \
+                mock.patch.object(window, "app_icon", return_value="/usr/share/pixmaps/scanur.png"):
+            result = window._gtk_window("http://127.0.0.1:8765/", "Scanur",
+                                        (FakeGtk, FakeWebKit2, glib))
+        return result, created
+
+    def test_the_window_has_the_title_scanur_and_the_size_we_asked_for(self):
+        (gtk_window, view), created = self.build()
+        self.assertIs(gtk_window, created["window"])
+        self.assertIs(view, created["view"])
+        self.assertEqual(created["window"].props["title"], "Scanur")
+        self.assertEqual(created["window"].props["size"], (window.WIDTH, window.HEIGHT))
+        self.assertEqual(created["window"].props["min"], window.MIN_SIZE)
+
+    def test_the_wm_class_matches_the_desktop_entry(self):
+        (_, _), created = self.build()
+        self.assertEqual(created["window"].props["wmclass"], ("scanur", "Scanur"))
+
+    def test_the_window_has_the_app_icon(self):
+        (_, _), created = self.build()
+        self.assertEqual(created["window"].props["icon"], "/usr/share/pixmaps/scanur.png")
+
+    def test_the_webview_is_in_the_window_and_closing_it_quits(self):
+        (gtk_window, view), created = self.build()
+        self.assertIs(created["window"].props["view"], view)
+        self.assertIn("destroy", created["window"].signals)
+        self.assertIn("permission-request", view.signals)
+
+    def test_webkit_gets_its_own_storage_folder(self):
+        manager_calls = {}
+
+        class FakeDataManager:
+            def __init__(self, **kwargs):
+                manager_calls.update(kwargs)
+
+        class FakeContext:
+            def __init__(self, **kwargs):
+                manager_calls["context"] = kwargs
+
+        webkit = types.SimpleNamespace(WebsiteDataManager=FakeDataManager, WebContext=FakeContext)
+        with tempfile.TemporaryDirectory() as tmp:
+            data = os.path.join(tmp, "data")
+            cache = os.path.join(tmp, "cache")
+            glib = types.SimpleNamespace(
+                get_user_data_dir=lambda: data,
+                get_user_cache_dir=lambda: cache,
+            )
+            window._gtk_context(webkit, glib)
+            self.assertTrue(os.path.isdir(os.path.join(data, "scanur", "webkit")))
+            self.assertTrue(os.path.isdir(os.path.join(cache, "scanur", "webkit")))
+        self.assertEqual(manager_calls["base_data_directory"],
+                         os.path.join(data, "scanur", "webkit"))
+
+    def test_on_linux_show_dispatches_to_the_gtk_window(self):
+        with mock.patch.object(window.sys, "platform", "linux"), \
+                mock.patch.object(window, "_show_gtk", return_value="gtk-venster") as show_gtk:
+            self.assertEqual(window.show("http://127.0.0.1:8765/"), "gtk-venster")
+        show_gtk.assert_called_once()
 
 
 class ShowTests(unittest.TestCase):

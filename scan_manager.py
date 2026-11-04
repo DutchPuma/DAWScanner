@@ -620,7 +620,7 @@ def run_worker(db_path: str, kind: str = "scan", stop: threading.Event | None = 
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="FLP Scanner - los scanproces")
+    parser = argparse.ArgumentParser(description="Scanner - los scanproces")
     parser.add_argument("--worker", action="store_true", help="run the scan process")
     parser.add_argument("--sizes", action="store_true", help="measure folder sizes only")
     parser.add_argument("--audio", action="store_true", help="index mp3 and wav files")

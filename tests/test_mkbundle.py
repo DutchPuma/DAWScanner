@@ -200,6 +200,31 @@ class BundleTests(unittest.TestCase):
         self.assertIn("damaged", broken_result.stderr)
         self.assertFalse((self.prefix / "share" / "my-app").exists())
 
+    def test_installer_survives_a_realpath_without_dash_m(self):
+        """BSD/macOS-realpath kent -m niet; daar mag het script niet op stuklopen."""
+        self.build()
+        shim = self.root / "shim"
+        shim.mkdir()
+        fake = shim / "realpath"
+        fake.write_text("#!/bin/sh\necho 'realpath: illegal option -- m' >&2\nexit 1\n")
+        fake.chmod(0o755)
+        (self.root / "tmp").mkdir(exist_ok=True)
+        result = subprocess.run(
+            [str(self.bundle()), "--prefix", str(self.prefix / "diep" / "..") + "/"],
+            text=True,
+            capture_output=True,
+            env={
+                "HOME": str(self.home),
+                "XDG_DATA_HOME": str(self.data_home),
+                "PATH": f"{shim}:{os.environ.get('PATH', '/usr/bin:/bin')}",
+                "TMPDIR": str(self.root / "tmp"),
+            },
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("illegal option", result.stderr)
+        self.assertTrue((self.prefix / "share" / "my-app" / "data" / "a.txt").is_file(),
+                        list(self.root.rglob("a.txt")))
+
     def test_build_rejects_bad_entry_and_existing_output(self):
         with self.assertRaises(mkbundle.BuildError):
             self.build(entry="bestaat-niet.sh")

@@ -88,6 +88,85 @@ class IndexerTests(unittest.TestCase):
         with indexer.connect(self.db) as conn:
             self.assertEqual(indexer.get_settings(conn)["scan_speed"], 8.0)
 
+    def test_insights_summarise_the_library(self):
+        self.scan()
+        with indexer.connect(self.db) as conn:
+            data = indexer.insights(conn)
+        self.assertEqual(data["projects"], 2)
+        self.assertEqual(data["unique"], 1)  # de tweede is een kopie van dezelfde bytes
+        self.assertEqual(data["kinds"], {"flp": 2})
+        self.assertEqual(data["plays"], 0)
+        self.assertEqual({row["bpm"] for row in data["bpm"]}, {126})
+        self.assertEqual(sum(row["count"] for row in data["bpm"]), 2)
+        self.assertTrue(any(row["month"] for row in data["months"]))
+        self.assertTrue(data["labels"])
+        self.assertTrue(data["folders"])
+        missing = {row["name"]: row["count"] for row in data["missing_samples"]}
+        self.assertEqual(missing.get(r"D:\Samples\snare.wav"), 2)
+        self.assertNotIn(r"D:\Samples\kick.wav", missing)
+
+    def test_waveform_peaks_are_cached(self):
+        render = os.path.join(self.tmp.name, "render.wav")
+        with self.assertRaises(ValueError):
+            indexer.save_peaks(self.db, render, [])
+        stored = indexer.save_peaks(self.db, render, [0.1, 2, "x", -1], duration=3.5)
+        self.assertEqual(stored["peaks"], [0.1, 1.0, 0.0])
+        with indexer.connect(self.db) as conn:
+            self.assertEqual(indexer.stored_peaks(conn, render), {"peaks": [0.1, 1.0, 0.0], "duration": 3.5})
+        indexer.save_peaks(self.db, render, [0.4], duration=1.0)
+        with indexer.connect(self.db) as conn:
+            self.assertEqual(indexer.stored_peaks(conn, render)["peaks"], [0.4])
+            self.assertIsNone(indexer.stored_peaks(conn, render + "x"))
+
+    def test_sample_usage_and_unused_audio(self):
+        self.scan()
+        with indexer.connect(self.db) as conn:
+            used = indexer.sample_usage(conn, "kick")
+            self.assertEqual(len(used), 2)
+            self.assertTrue(all("kick" in row["sample"].lower() for row in used))
+            self.assertEqual(indexer.sample_usage(conn, ""), [])
+            self.assertLessEqual(len(indexer.sample_usage(conn, "kick", 1)), 1)
+            unused = indexer.unused_samples(conn)
+        self.assertIsInstance(unused, list)
+        self.assertFalse([row for row in unused if row["name"] == "kick.wav"])
+
+    def test_the_peer_catalog_carries_details_but_no_paths(self):
+        self.scan()
+        with indexer.connect(self.db) as conn:
+            rows = indexer.peer_index_rows(conn)
+        # De twee lokale projecten hebben dezelfde bytes: één catalogusregel.
+        self.assertEqual(len(rows), 1)
+        for row in rows:
+            self.assertTrue(row["fingerprint"])
+            self.assertNotIn("path", row)
+            self.assertNotIn("hash", row)
+            self.assertIn(row["has_render"], (0, 1))
+        self.assertEqual(rows[0]["title"], "Midnight Drive")
+
+        stored = indexer.replace_peer_projects(self.db, "Puma", rows)
+        self.assertEqual(stored["projects"], 1)
+        with indexer.connect(self.db) as conn:
+            items = indexer.peer_projects(conn)
+            self.assertEqual(len(items), 1)
+            self.assertTrue(items[0]["remote"])
+            self.assertEqual(items[0]["peer"], "Puma")
+            self.assertEqual(items[0]["title"], "Midnight Drive")
+            self.assertEqual(indexer.peer_projects(conn, "midnight"), items)
+            self.assertEqual(indexer.peer_projects(conn, "zzz"), [])
+            # Een nieuwe sync vervangt de oude catalogus; lokale projecten blijven.
+            self.assertEqual(indexer.replace_peer_projects(self.db, "Puma", rows[:1])["projects"], 1)
+            self.assertEqual(len(indexer.peer_projects(conn)), 1)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM projects").fetchone()[0], 2)
+            self.assertEqual(indexer.peer_projects(conn, "", 1)[0]["peer"], "Puma")
+            self.assertEqual(indexer.peer_synced_fingerprints(conn), [items[0]["fingerprint"]])
+        # Alleen wat je koos komt in de lijst; niets kiezen bewaart niets.
+        self.assertEqual(indexer.save_peer_projects(self.db, "Puma", rows, [])["projects"], 0)
+        self.assertEqual(indexer.remove_peer_projects(self.db, ["nope"]), 0)
+        self.assertEqual(indexer.remove_peer_projects(self.db), 1)
+        with indexer.connect(self.db) as conn:
+            self.assertEqual(indexer.peer_projects(conn), [])
+            self.assertEqual(indexer.peer_synced_fingerprints(conn), [])
+
         # Een lopende scan volgt de instelling zonder opnieuw te starten.
         values = {"speed": 0.25}
         pace = indexer.ScanPace(1, refresh=lambda: values["speed"])
@@ -208,6 +287,27 @@ class IndexerTests(unittest.TestCase):
             self.assertEqual(item["title"], "Midnight Drive")
             self.assertGreater(item["samples_total"], 0)
             self.assertIsNone(indexer.random_project(conn, {"exclude": str(item["id"])}))
+
+    def test_rediscover_puts_never_heard_before_the_oldest(self):
+        self.write("House/Oud.flp", project_blob(title="Oud", samples=SAMPLES))
+        self.write("House/Nieuw.flp", project_blob(title="Nieuw", samples=SAMPLES))
+        self.scan()
+        with indexer.connect(self.db) as conn:
+            first = indexer.rediscover(conn, {})
+        self.assertGreaterEqual(first["total"], 3)
+        self.assertEqual(first["heard"], 0)
+        self.assertEqual(first["items"][0]["plays"], 0)
+        heard = first["items"][0]
+        self.assertEqual(indexer.mark_played(self.db, heard["id"])["id"], heard["id"])
+        self.assertIsNone(indexer.mark_played(self.db, 999999))
+        with indexer.connect(self.db) as conn:
+            again = indexer.rediscover(conn, {})
+            without = indexer.rediscover(conn, {"exclude": str(heard["id"])})
+        self.assertEqual(again["heard"], 1)
+        self.assertEqual(again["items"][-1]["id"], heard["id"])
+        self.assertGreater(again["items"][-1]["played_at"], 0)
+        self.assertEqual(again["items"][-1]["plays"], 1)
+        self.assertNotIn(heard["id"], [item["id"] for item in without["items"]])
 
     def test_hits_are_in_the_index_while_the_scan_still_runs(self):
         real_parse = indexer.parse_flp
@@ -342,6 +442,43 @@ class IndexerTests(unittest.TestCase):
             self.assertTrue(indexer.get_project(conn, first["id"])["favorite"])
         self.assertFalse(indexer.toggle_favorite(self.db, first["id"], False))
 
+    def test_notes_and_tags_stay_with_the_project(self):
+        self.scan()
+        first = self.projects()["items"][0]["id"]
+        indexer.set_project_note(self.db, first, "  bounce this  ")
+        tags = indexer.set_project_tags(self.db, first, ["Techno", "techno", " keeper "])
+        self.assertEqual(sorted(tags, key=str.casefold), ["keeper", "Techno"])
+        with indexer.connect(self.db) as conn:
+            self.assertEqual(indexer.project_note(conn, first)["body"], "bounce this")
+            self.assertEqual(indexer.project_tags(conn, first), ["keeper", "Techno"])
+            self.assertEqual([item["tag"] for item in indexer.all_tags(conn)], ["keeper", "Techno"])
+        # Een tag is net zo doorzoekbaar als een titel of plugin.
+        self.assertEqual([item["id"] for item in self.projects(q="keeper")["items"]], [first])
+        self.assertEqual([item["id"] for item in self.projects(tag="techno")["items"]], [first])
+        indexer.set_project_note(self.db, first, "")
+        indexer.set_project_tags(self.db, first, [])
+        with indexer.connect(self.db) as conn:
+            self.assertEqual(indexer.project_note(conn, first)["body"], "")
+            self.assertEqual(indexer.project_tags(conn, first), [])
+
+    def test_played_counts_sort_and_filter(self):
+        self.scan()
+        items = self.projects()["items"]
+        self.assertTrue(items)
+        favourite = items[0]["id"]
+        with indexer.connect(self.db) as conn:
+            conn.execute("UPDATE projects SET plays = 0, played_at = NULL")
+            conn.execute("UPDATE projects SET plays = 5 WHERE id = ?", (favourite,))
+        heard = self.projects(plays="heard")["items"]
+        self.assertEqual([item["id"] for item in heard], [favourite])
+        self.assertTrue(all(item["id"] != favourite for item in self.projects(plays="never")["items"]))
+        top = self.projects(sort="plays")["items"][0]
+        self.assertEqual(top["id"], favourite)
+        self.assertEqual(top["plays"], 5)
+        with indexer.connect(self.db) as conn:
+            counts = {item["id"]: item["count"] for item in indexer.collection_counts(conn)}
+        self.assertEqual(counts["onrepeat"], 1)
+
     def test_collections_count_and_filter_with_one_rule(self):
         now = time.time()
         directory = os.path.join(self.root, "Collecties")
@@ -400,8 +537,10 @@ class IndexerTests(unittest.TestCase):
             [item["id"] for item in facets["collections"]],
             [spec["id"] for spec in indexer.COLLECTIONS],
         )
-        self.assertEqual(counts, {"unheard": 3, "stale": 1, "unrendered": 1, "ready": 1})
-        self.assertEqual(hidden, {"unheard": 2, "stale": 1, "unrendered": 1, "ready": 1})
+        self.assertEqual(counts, {"unheard": 3, "stale": 1, "unrendered": 1, "ready": 1,
+                                 "neverplayed": 2, "onrepeat": 0})
+        self.assertEqual(hidden, {"unheard": 2, "stale": 1, "unrendered": 1, "ready": 1,
+                                 "neverplayed": 2, "onrepeat": 0})
 
         # De lijst gebruikt dezelfde regel als de telling.
         for key, expected in counts.items():
@@ -460,6 +599,15 @@ class IndexerTests(unittest.TestCase):
             {row["name"]: row["count"] for row in facets_hidden["categories"]},
             {"Album": 1, "House": 1, "Techno": 1},
         )
+
+    def test_hide_autosaves_also_hides_overwritten_backups(self):
+        # FL bewaart bij overschrijven "Song (overwritten at 4h51).flp".
+        self.write("Mix/Tune.flp", project_blob(title="Tune", tempo=120.0))
+        self.write("Mix/Tune (overwritten at 4h51).flp", project_blob(title="Tune old", tempo=121.0))
+        self.scan()
+        self.assertEqual(self.projects(q="Tune")["total"], 2)
+        hidden = self.projects(q="Tune", hide_autosaves="1")
+        self.assertEqual([item["name"] for item in hidden["items"]], ["Tune.flp"])
 
     def test_sort_by_samples_size_plugins_and_category(self):
         self.write("House/Big.flp", project_blob(
@@ -1184,6 +1332,28 @@ class IndexMaintenanceTests(unittest.TestCase):
         self.db = os.path.join(self.tmp.name, "index.db")
         indexer.init_db(self.db)
 
+    def test_a_locked_index_does_not_block_opening_a_project(self):
+        # Een lopende scan houdt de schrijflock even vast. De opening telt dan
+        # niet mee, maar het project moet wel gewoon opengaan.
+        with indexer.connect(self.db) as conn:
+            cur = conn.execute(
+                "INSERT INTO projects(path, kind, root, name, dir, size, mtime) "
+                "VALUES(?, 'flp', ?, ?, ?, 10, 1.0)",
+                (os.path.join(self.tmp.name, "Song.flp"), self.tmp.name, "Song.flp", self.tmp.name),
+            )
+            project_id = cur.lastrowid
+            conn.commit()
+        writer = indexer.connect(self.db)
+        try:
+            writer.execute("BEGIN IMMEDIATE")
+            with mock.patch.object(indexer, "BUSY_TIMEOUT_MS", 40):
+                opened = indexer.increment_open(self.db, project_id)
+            writer.rollback()
+        finally:
+            writer.close()
+        self.assertIsNotNone(opened)
+        self.assertEqual(opened["id"], project_id)
+
     def test_old_sample_table_is_migrated_to_ids(self):
         # Index van vóór de normalisatie: raw en resolved staan in elke rij.
         legacy = os.path.join(self.tmp.name, "legacy.db")
@@ -1248,7 +1418,7 @@ class IndexMaintenanceTests(unittest.TestCase):
         indexer.set_render_link(self.db, 1, render)
         with indexer.connect(self.db) as conn:
             backup = indexer.export_backup(conn)
-        self.assertEqual(backup["app"], "Scanur")
+        self.assertEqual(backup["app"], "Scanner")
         self.assertEqual(len(backup["projects"]), 1)
         item = backup["projects"][0]
         self.assertEqual(item["path"], "/p/een.flp")
@@ -1465,5 +1635,71 @@ class ContactTests(unittest.TestCase):
                              ["Jan"])
 
 
+CODE = "100.64.1.2:8791:" + "a" * 48
+
+
+class ContactTests(unittest.TestCase):
+    """Het adresboek, met de Tailscale-code per kaart."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        indexer.init_db(os.path.join(self.tmp.name, "index.db"))
+        self.conn = indexer.connect(os.path.join(self.tmp.name, "index.db"))
+        self.addCleanup(self.conn.close)
+
+    def test_a_card_keeps_the_code_but_never_shows_the_key(self):
+        contact = indexer.create_contact(self.conn, {"name": "Ana", "tailscale": CODE})
+        self.assertEqual(contact["peer"], "100.64.1.2:8791")
+        listed = indexer.list_contacts(self.conn)["contacts"][0]
+        self.assertEqual(listed["peer"], "100.64.1.2:8791")
+        self.assertNotIn("a" * 48, repr(listed), "de sleutel hoort de deur niet uit")
+
+    def test_only_cards_with_a_code_show_up_in_the_peer_list(self):
+        indexer.create_contact(self.conn, {"name": "Bo"})
+        indexer.create_contact(self.conn, {"name": "Ana", "tailscale": CODE})
+        self.assertEqual([contact["name"] for contact in indexer.contacts_with_peer(self.conn)],
+                         ["Ana"])
+
+    def test_editing_a_card_keeps_its_code(self):
+        contact = indexer.create_contact(self.conn, {"name": "Ana", "tailscale": CODE})
+        indexer.update_contact(self.conn, contact["id"], {"name": "Ana Bakker", "role": "Mixer"})
+        self.assertEqual(indexer.contact_peer_code(self.conn, contact["id"]), CODE)
+
+    def test_clearing_the_code_keeps_the_card(self):
+        contact = indexer.create_contact(self.conn, {"name": "Ana", "tailscale": CODE})
+        self.assertTrue(indexer.set_contact_peer(self.conn, contact["id"], ""))
+        self.assertIsNone(indexer.contact_peer_code(self.conn, contact["id"]))
+        self.assertEqual(len(indexer.list_contacts(self.conn)["contacts"]), 1)
+
+    def test_a_code_and_a_name_both_find_their_card(self):
+        contact = indexer.create_contact(self.conn, {"name": "Ana", "tailscale": CODE})
+        self.assertEqual(indexer.contact_for_peer(self.conn, CODE)["id"], contact["id"])
+        self.assertEqual(indexer.contact_by_name(self.conn, "ana")["id"], contact["id"])
+
+    def test_an_old_address_book_gains_the_column(self):
+        self.conn.execute("ALTER TABLE contacts DROP COLUMN tailscale")
+        self.conn.commit()
+        indexer.init_db(os.path.join(self.tmp.name, "index.db"))
+        self.assertEqual(indexer.contacts_with_peer(self.conn), [])
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class InvalidFilterTests(unittest.TestCase):
+    """Een filter met onzin mag de lijst niet laten crashen."""
+
+    def test_non_numeric_bpm_and_label_are_ignored(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = os.path.join(tmp, "index.db")
+            indexer.init_db(db)
+            conn = indexer.connect(db)
+            try:
+                for params in ({"bpm_min": "abc"}, {"bpm_max": "nan"}, {"label": "abc"},
+                               {"bpm_min": "abc", "bpm_max": "-5", "label": "x"}):
+                    result = indexer.query_projects(conn, params)
+                    self.assertEqual(result["total"], 0, params)
+            finally:
+                conn.close()

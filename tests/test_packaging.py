@@ -161,18 +161,23 @@ class WindowTests(unittest.TestCase):
             self.assertFalse(server_module.window_wanted(False, True))
             self.assertFalse(server_module.window_wanted(True, True), "--no-window wint")
 
-    def test_a_package_without_a_window_refuses_instead_of_a_tab(self):
-        # Zonder venster start de app niet door: eerst het rapport, dan stoppen.
+    def test_a_package_without_a_window_falls_back_to_the_browser(self):
+        # Een ontbrekende GTK-stack is geen reden om een geïnstalleerde app te
+        # laten weigeren: de pagina gaat naar de browser en de reden staat in
+        # het log, zodat je kunt zien wat je mist.
         with mock.patch.object(server_module.window, "problem",
-                               return_value="pywebview is not available"), \
+                               return_value="PyGObject is not installed"), \
                 mock.patch.object(server_module, "report_window_failure") as report, \
                 mock.patch.object(server_module, "open_server") as started, \
                 mock.patch.object(server_module, "open_in_browser") as browser, \
                 mock.patch.object(server_module.resources, "is_frozen", return_value=True):
-            self.assertEqual(server_module.main([]), 1)
-        self.assertTrue(report.called, "zonder venster hoort er een rapport te komen")
-        self.assertFalse(started.called, "zonder venster hoeft er geen server te starten")
-        self.assertFalse(browser.called, "een pakket valt niet terug op de browser")
+            server = started.return_value
+            server.server_address = ("127.0.0.1", 1234)
+            server.serve_forever.side_effect = KeyboardInterrupt
+            self.assertEqual(server_module.main([]), 0)
+        self.assertTrue(report.called, "de reden hoort in het log")
+        self.assertTrue(started.called, "de app hoort gewoon te starten")
+        self.assertTrue(browser.called, "zonder venster gaat de pagina naar de browser")
 
     def test_from_the_folder_a_missing_window_is_not_fatal(self):
         # Daar is de terminal de uitvoer, dus een regel volstaat; geen rapport,
@@ -400,13 +405,13 @@ class BuildScriptTests(unittest.TestCase):
         self.assertEqual(mkapp.build_windows("1.0.0"), 0)
 
         args = calls[0]
-        self.assertEqual(args[args.index("--name") + 1], f"FLP-Scanner-{bits}bit")
+        self.assertEqual(args[args.index("--name") + 1], f"Scanner-{bits}bit")
         self.assertIn("--onefile", args, "één bestand om weg te geven")
         self.assertIn("--windowed", args, "geen zwart consolevenster naast de app")
         self.assertIn(str(mkapp.PACKAGING / "FLPScanner.ico"), args)
         data = args[args.index("--add-data") + 1]
         self.assertEqual(data, f"{mkapp.WEB_DIR}{os.pathsep}web")
-        self.assertTrue((self.dist / f"FLP-Scanner-{bits}bit.exe").is_file())
+        self.assertTrue((self.dist / f"Scanner-{bits}bit.exe").is_file())
 
     def test_macos_build_makes_an_app_and_a_dmg(self):
         calls = self.fake_installer("macos")

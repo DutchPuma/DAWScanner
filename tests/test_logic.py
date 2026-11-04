@@ -73,7 +73,49 @@ class LogicParseTests(unittest.TestCase):
         meta = logic_parse.read_logic_project("/ergens/Oud nummer.logic", False)
         self.assertEqual(meta, {
             "title": None, "author": None, "genre": None, "tempo": None, "error": None,
+            "key": None, "time_signature": None, "tracks": None, "sample_rate": None,
+            "logic_version": None, "audio_files": [], "unused_audio": 0,
         })
+
+    def test_metadata_plist_gives_key_signature_tracks_and_audio_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = os.path.join(tmp, "Song")
+            bundle = os.path.join(folder, "Song.logicx")
+            os.makedirs(os.path.join(bundle, "Alternatives", "000"))
+            os.makedirs(os.path.join(bundle, "Resources"))
+            os.makedirs(os.path.join(bundle, "Media", "Audio Files"))
+            os.makedirs(os.path.join(folder, "Audio Files"))
+            for path in (os.path.join(bundle, "Media", "Audio Files", "kick.wav"),
+                         os.path.join(folder, "Audio Files", "vox.wav")):
+                with open(path, "wb") as fh:
+                    fh.write(b"RIFF")
+            with open(os.path.join(bundle, "Alternatives", "000", "MetaData.plist"), "wb") as fh:
+                plistlib.dump({
+                    "BeatsPerMinute": 92.0, "SongKey": "A", "SongGenderKey": "minor",
+                    "SongSignatureNumerator": 6, "SongSignatureDenominator": 8,
+                    "NumberOfTracks": 14, "SampleRate": 48000,
+                    "AudioFiles": ["Media/Audio Files/kick.wav", "Audio Files/vox.wav", "/elders/weg.wav"],
+                    "UnusedAudioFiles": ["oud.wav"],
+                }, fh)
+            with open(os.path.join(bundle, "Resources", "ProjectInformation.plist"), "wb") as fh:
+                plistlib.dump({"LastSavedFrom": "11.1.2"}, fh, fmt=plistlib.FMT_BINARY)
+            meta = logic_parse.read_logic_project(bundle, True)
+        self.assertEqual(meta["tempo"], 92.0)
+        self.assertEqual(meta["key"], "A minor")
+        self.assertEqual(meta["time_signature"], "6/8")
+        self.assertEqual(meta["tracks"], 14)
+        self.assertEqual(meta["sample_rate"], 48000)
+        self.assertEqual(meta["logic_version"], "11.1.2")
+        self.assertEqual(meta["unused_audio"], 1)
+        self.assertEqual(len(meta["audio_files"]), 3)
+        self.assertTrue(meta["audio_files"][0].endswith(os.path.join("Media", "Audio Files", "kick.wav")))
+        self.assertTrue(meta["audio_files"][1].endswith(os.path.join("Song", "Audio Files", "vox.wav")))
+        self.assertEqual(meta["audio_files"][2], "/elders/weg.wav")
+
+    def test_odd_metadata_values_are_ignored(self):
+        values = {"songkey": " ", "songsignaturenumerator": 7, "songsignaturedenominator": 3}
+        self.assertIsNone(logic_parse.song_key(values))
+        self.assertIsNone(logic_parse.time_signature(values))
 
 
 class LogicScanTests(unittest.TestCase):
@@ -96,6 +138,12 @@ class LogicScanTests(unittest.TestCase):
             plistlib.dump({"Title": "Mijn nummer", "Artist": "Dylan"}, fh)
         with open(os.path.join(bundle, "Media", "Audio Files", "take.wav"), "wb") as fh:
             fh.write(b"RIFF" + b"\x00" * 64)
+        with open(os.path.join(bundle, "Alternatives", "000", "MetaData.plist"), "wb") as fh:
+            plistlib.dump({
+                "SongKey": "F", "SongGenderKey": "major", "SongSignatureNumerator": 4,
+                "SongSignatureDenominator": 4, "NumberOfTracks": 9, "SampleRate": 44100,
+                "AudioFiles": ["Media/Audio Files/take.wav", "/elders/weg.wav"],
+            }, fh)
         with open(os.path.join(self.root, "Muziek", "Mijn nummer.wav"), "wb") as fh:
             fh.write(b"RIFF" + b"\x00" * 400)
         with open(os.path.join(self.root, "Muziek", "Oud nummer.logic"), "wb") as fh:
@@ -166,4 +214,30 @@ class LogicScanTests(unittest.TestCase):
             project = indexer.get_project(conn, bundle["id"])
         self.assertEqual(project["kind"], "logic")
         self.assertEqual(project["title"], "Mijn nummer")
-        self.assertEqual(project["samples"], [])
+        # De audiobestanden uit MetaData.plist: één in de bundel, één onvindbaar.
+        self.assertEqual(
+            sorted(sample["status"] for sample in project["samples"]), ["missing", "ok"]
+        )
+
+    def test_logic_details_and_audio_files_reach_the_index(self):
+        self.scan()
+        item = self.projects()["Mijn nummer.logicx"]
+        with indexer.connect(self.db) as conn:
+            project = indexer.get_project(conn, item["id"])
+        self.assertEqual(project["extra"]["key"], "F major")
+        self.assertEqual(project["extra"]["time_signature"], "4/4")
+        self.assertEqual(project["extra"]["sample_rate"], 44100)
+        self.assertEqual(project["channels"], 9)
+        self.assertEqual(project["samples_total"], 2)
+        self.assertEqual(project["samples_missing"], 1)
+
+    def test_old_logic_rows_without_details_are_read_again(self):
+        self.scan()
+        with indexer.connect(self.db) as conn:
+            conn.execute("UPDATE projects SET extra = NULL, channels = NULL WHERE kind = 'logic'")
+            conn.commit()
+        self.scan()
+        item = self.projects()["Mijn nummer.logicx"]
+        with indexer.connect(self.db) as conn:
+            project = indexer.get_project(conn, item["id"])
+        self.assertEqual(project["channels"], 9)

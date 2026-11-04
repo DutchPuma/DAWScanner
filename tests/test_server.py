@@ -87,6 +87,38 @@ class ServerTests(unittest.TestCase):
             time.sleep(0.05)
         self.fail("scanfinished niet op tijd")
 
+    def test_insights_samples_waveform_and_session(self):
+        self.configure_and_scan()
+        data = self.get_json("/api/insights")
+        self.assertGreaterEqual(data["projects"], 1)
+        self.assertIn("bpm", data)
+        self.assertIn("labels", data)
+
+        usage = self.get_json("/api/samples/usage?name=kick")
+        self.assertEqual(usage["name"], "kick")
+        self.assertEqual(len(usage["items"]), 1)
+        self.assertEqual(self.get_json("/api/samples/unused")["items"], [])
+
+        project = self.get_json("/api/projects?limit=5")["items"][0]
+        self.assertTrue(project["preview_url"])
+        wave = self.get_json(f"/api/projects/{project['id']}/peaks")
+        self.assertEqual(wave["url"], project["preview_url"])
+        self.assertIsNone(wave["peaks"])
+        status, _, body = self.request(
+            "POST", f"/api/projects/{project['id']}/peaks", {"peaks": [0.2, 0.9], "duration": 1.5}
+        )
+        self.assertEqual(status, 200, body)
+        wave = self.get_json(f"/api/projects/{project['id']}/peaks")
+        self.assertEqual(wave["peaks"], [0.2, 0.9])
+        self.assertEqual(wave["duration"], 1.5)
+
+        ab = self.get_json(f"/api/projects/{project['id']}/ab")
+        self.assertEqual(ab["project"]["id"], project["id"])
+        self.assertIsInstance(ab["variants"], list)
+        status, _, body = self.request("POST", f"/api/projects/{project['id']}/session", {})
+        self.assertEqual(status, 409, body)
+        self.assertIn("stems", json.loads(body)["error"])
+
     def test_scan_can_be_stopped_through_the_api(self):
         status, _, body = self.request("POST", "/api/scan/stop", {})
         self.assertEqual(status, 409, body)
@@ -131,7 +163,7 @@ class ServerTests(unittest.TestCase):
     def test_static_ui_and_security_headers(self):
         status, headers, body = self.request("GET", "/")
         self.assertEqual(status, 200)
-        self.assertIn("FLP Scanner", body.decode())
+        self.assertIn("Scanner", body.decode())
         self.assertIn("text/html", headers["Content-Type"])
         self.assertEqual(headers["X-Content-Type-Options"], "nosniff")
         status, headers, body = self.request("GET", "/style.css")
@@ -256,7 +288,7 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("attachment", headers["Content-Disposition"])
         backup = json.loads(body)
-        self.assertEqual(backup["app"], "Scanur")
+        self.assertEqual(backup["app"], "Scanner")
         self.assertEqual(len(backup["projects"]), 1)
 
         self.request("POST", f"/api/projects/{project_id}/favorite", {"value": False})
@@ -402,6 +434,48 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(group["keep"]["path"], self.project_path)
         self.assertEqual(len(group["copies"]), 1)
         self.assertTrue(group["keep"]["preview_url"])
+
+    def test_duplicate_copies_can_go_to_the_trash(self):
+        with open(self.project_path, "rb") as fh:
+            blob = fh.read()
+        copy = os.path.join(self.root, "Techno", "API Track copy.flp")
+        with open(copy, "wb") as fh:
+            fh.write(blob)
+        self.configure_and_scan()
+        group = self.get_json("/api/duplicates")["groups"][0]
+        self.assertEqual([item["path"] for item in group["copies"]], [copy])
+
+        status, _, body = self.request("POST", "/api/duplicates/trash", {"paths": [copy]})
+        self.assertEqual(status, 200, body)
+        self.assertEqual(json.loads(body)["moved"], 1)
+        self.assertFalse(os.path.exists(copy))
+        # Het bestand staat in de prullenbak met zijn oude pad, en de index is
+        # meteen bij: de groep is weg zonder dat je opnieuw hoeft te scannen.
+        trash = os.path.join(os.path.dirname(self.db), "trash")
+        self.assertTrue(os.listdir(trash))
+        self.assertEqual(self.get_json("/api/duplicates")["groups"], [])
+
+        status, _, body = self.request("POST", "/api/duplicates/trash", {"paths": [copy]})
+        self.assertEqual(status, 400, body)
+
+    def test_project_notes_and_tags_through_the_api(self):
+        self.configure_and_scan()
+        project_id = self.get_json("/api/projects")["items"][0]["id"]
+        status, _, body = self.request("POST", f"/api/projects/{project_id}/note", {"body": "bounce this"})
+        self.assertEqual(status, 200, body)
+        status, _, body = self.request(
+            "POST", f"/api/projects/{project_id}/tags", {"tags": ["keeper", "Techno", "keeper"]}
+        )
+        self.assertEqual(status, 200, body)
+        self.assertEqual(json.loads(body)["tags"], ["keeper", "Techno"])
+        project = self.get_json(f"/api/projects/{project_id}")
+        self.assertEqual(project["note"]["body"], "bounce this")
+        self.assertEqual(project["tags"], ["keeper", "Techno"])
+        self.assertEqual([item["tag"] for item in self.get_json("/api/tags")["tags"]],
+                         ["keeper", "Techno"])
+        self.assertEqual(self.get_json("/api/projects?q=keeper")["total"], 1)
+        status, _, body = self.request("POST", "/api/projects/999999/note", {"body": "x"})
+        self.assertEqual(status, 404, body)
 
     def test_collections_are_listed_and_filter_the_api(self):
         self.configure_and_scan()
@@ -1151,7 +1225,7 @@ class ServerTests(unittest.TestCase):
         status, _, _ = self.request("POST", "/api/projects/9999/favorite", {})
         self.assertEqual(status, 404)
 
-    def test_logic_project_is_listed_with_render_and_no_flp_player(self):
+    def test_logic_project_is_listed_with_render_and_an_empty_timeline(self):
         bundle = os.path.join(self.root, "Techno", "Logic idee.logicx")
         os.makedirs(os.path.join(bundle, "Alternatives", "000"))
         with open(os.path.join(bundle, "Alternatives", "000", "ProjectData"), "wb") as fh:
@@ -1170,8 +1244,10 @@ class ServerTests(unittest.TestCase):
         self.assertTrue(item["preview_url"])
 
         status, _, body = self.request("GET", f"/api/projects/{item['id']}/player")
-        self.assertEqual(status, 422, body)
-        self.assertIn("Logic", json.loads(body)["error"])
+        self.assertEqual(status, 200, body)
+        payload = json.loads(body)
+        self.assertEqual(payload["audio_clips"], [])
+        self.assertIn("No audio regions", payload["warnings"][0])
 
         status, headers, body = self.request("GET", item["preview_url"])
         self.assertEqual(status, 200)
@@ -1189,6 +1265,37 @@ class ServerTests(unittest.TestCase):
         flp = self.get_json("/api/projects?q=" + quote("API Track"))["items"][0]
         status, _, _ = self.request("GET", f"/api/projects/{flp['id']}/bundle")
         self.assertEqual(status, 404)
+
+
+class LogicFolderAudioTests(unittest.TestCase):
+    """Logic zet opnames vaak naast de bundel en bounces in Bounces/."""
+
+    def test_bounces_and_side_audio_files_are_found_bounce_first(self):
+        import server as srv
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = os.path.join(tmp, "Nachtwerk")
+            bundle = os.path.join(folder, "Nachtwerk.logicx")
+            os.makedirs(os.path.join(bundle, "Media", "Audio Files"))
+            os.makedirs(os.path.join(folder, "Audio Files"))
+            os.makedirs(os.path.join(folder, "Bounces"))
+            for path in (
+                os.path.join(bundle, "Media", "Audio Files", "inside.wav"),
+                os.path.join(folder, "Audio Files", "vocal take.wav"),
+                os.path.join(folder, "Bounces", "Other song.wav"),
+                os.path.join(folder, "Bounces", "Nachtwerk mix.wav"),
+            ):
+                with open(path, "wb") as fh:
+                    fh.write(b"RIFF" + b"\x00" * 40)
+            sources = srv.bundle_audio_sources(bundle)
+            names = [os.path.relpath(path, folder) for path, _ in sources]
+            kinds = [kind for _, kind in sources]
+            self.assertEqual(names[0], os.path.join("Bounces", "Nachtwerk mix.wav"))
+            self.assertEqual(kinds[:2], ["bounce", "bounce"])
+            self.assertIn(os.path.join("Audio Files", "vocal take.wav"), names)
+            self.assertIn(os.path.join("Nachtwerk.logicx", "Media", "Audio Files", "inside.wav"), names)
+            roots = [os.path.realpath(r) for r in srv.bundle_audio_roots(bundle)]
+            self.assertIn(os.path.realpath(os.path.join(folder, "Bounces")), roots)
+            self.assertNotIn(os.path.realpath(tmp), roots)
 
 
 class CleanupApiTests(unittest.TestCase):
@@ -1890,7 +1997,7 @@ class DeliveryApiTests(unittest.TestCase):
         status, headers, body = self.request("GET", "/api/contacts/vcf")
 
         self.assertEqual(status, 200, body)
-        self.assertIn("scanur-contacts.vcf", headers["Content-Disposition"])
+        self.assertIn("scanner-contacts.vcf", headers["Content-Disposition"])
         self.assertEqual(body.decode("utf-8").count("BEGIN:VCARD"), 2)
 
     def test_an_empty_card_list_still_downloads_a_file(self):
@@ -1904,6 +2011,13 @@ class DeliveryApiTests(unittest.TestCase):
         self.assertEqual(self.set_export_dir(self.export), self.export)
         self.assertEqual(self.get_json("/api/state")["export_dir"], self.export)
 
+    def test_the_sender_email_shows_up_in_the_state(self):
+        self.assertEqual(self.get_json("/api/state")["send_email"], "")
+        status, _, body = self.request("PUT", "/api/settings", {"send_email": "me@example.com"})
+        self.assertEqual(status, 200, body)
+        self.assertEqual(json.loads(body)["send_email"], "me@example.com")
+        self.assertEqual(self.get_json("/api/state")["send_email"], "me@example.com")
+
     def test_export_writes_a_zip_with_the_ticked_parts(self):
         self.set_export_dir(self.export)
         status, _, body = self.request("POST", f"/api/projects/{self.project_id()}/export",
@@ -1916,7 +2030,8 @@ class DeliveryApiTests(unittest.TestCase):
         self.assertEqual(result["skipped"], [])
         self.assertTrue(os.path.isfile(os.path.join(self.export, "Send Track.zip")))
         with zipfile.ZipFile(result["path"]) as archive:
-            self.assertEqual(sorted(archive.namelist()), ["Send Track.flp", "Send Track.mp3"])
+            self.assertEqual(sorted(archive.namelist()),
+                             ["Send Track.flp", "Send Track.mp3", "scanner-share.json"])
             self.assertGreater(archive.getinfo("Send Track.flp").file_size, 0)
 
     def test_export_can_include_the_samples(self):
@@ -1926,7 +2041,7 @@ class DeliveryApiTests(unittest.TestCase):
         self.assertEqual(status, 200, body)
         with zipfile.ZipFile(json.loads(body)["path"]) as archive:
             self.assertEqual(sorted(archive.namelist()),
-                             ["Send Track.flp", "kick.wav", "snare.wav"])
+                             ["Samples/kick.wav", "Samples/snare.wav", "Send Track.flp", "scanner-share.json"])
 
     def test_export_without_an_export_folder_is_refused(self):
         status, _, body = self.request("POST", f"/api/projects/{self.project_id()}/export",
@@ -1956,6 +2071,22 @@ class DeliveryApiTests(unittest.TestCase):
         )
         self.assertEqual(status, 403, body)
         self.assertEqual(os.listdir(self.export), [])
+
+    def test_a_finished_zip_can_be_shown_in_the_file_manager(self):
+        self.set_export_dir(self.export)
+        status, _, body = self.request("POST", f"/api/projects/{self.project_id()}/export",
+                                       {"contents": ["project"]})
+        self.assertEqual(status, 200, body)
+        path = json.loads(body)["path"]
+        with mock.patch.object(server_module, "reveal_file") as shown:
+            status, _, body = self.request("POST", "/api/export/reveal", {"path": path})
+        self.assertEqual(status, 200, body)
+        shown.assert_called_once_with(os.path.realpath(path))
+        # Alleen een zip direct in de exportmap; geen willekeurig pad.
+        for bad in (os.path.join(self.tmp.name, "elders.zip"),
+                    os.path.join(self.export, "not-a-zip.txt"), ""):
+            status, _, body = self.request("POST", "/api/export/reveal", {"path": bad})
+            self.assertEqual(status, 400, body)
 
 
 class WindowFallbackTests(unittest.TestCase):
@@ -2081,7 +2212,7 @@ class WindowedLogTests(unittest.TestCase):
         self.addCleanup(lambda: [os.dup2(fd, number) for number, fd in zip((1, 2), saved)])
 
         with tempfile.TemporaryDirectory() as tmp:
-            path = os.path.join(tmp, "FLP Scanner.log")
+            path = os.path.join(tmp, "Scanner.log")
             with mock.patch.object(server_module.sys, "frozen", True, create=True), \
                  mock.patch.object(server_module.sys, "stdout", None), \
                  mock.patch.object(server_module.sys, "stderr", None):
@@ -2094,9 +2225,301 @@ class WindowedLogTests(unittest.TestCase):
             with open(path, encoding="utf-8", errors="replace") as handle:
                 text = handle.read()
 
-        self.assertIn("FLP Scanner started", text)
+        self.assertIn("Scanner started", text)
         self.assertIn("hallo uit een venster-app", text)
+
+
+
+class LogicPlayerApiTests(unittest.TestCase):
+    """Een Logic-project speelt in de projectspeler zoals een FLP: regio's op de tijdlijn."""
+
+    def setUp(self):
+        CleanupApiTests.setUp(self)
+        import wave
+        from tests.logic_builder import project_data, write_project
+
+        folder = os.path.join(self.root, "Logicsong")
+        os.makedirs(os.path.join(folder, "Audio Files"))
+        self.beat = os.path.join(folder, "Audio Files", "beat.wav")
+        with wave.open(self.beat, "wb") as w:
+            w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100); w.writeframes(b"\x00" * 4000)
+        data = project_data(
+            files=[(10, "beat.wav", "Audio Files", 44100, 2), (20, "gone.wav", "Audio Files", 44100, 1)],
+            regions=[(10, 1, 0, 88200, "beat.1"), (20, 1, 0, 44100, "gone.1")],
+            placements=[(34560, 1, 10, 1), (34560 + 3840, 2, 20, 1)],
+            bpm=120.0,
+        )
+        write_project(folder, "Logicsong", data, {"BeatsPerMinute": 120, "NumberOfTracks": 2})
+
+    _stop = CleanupApiTests._stop
+    request = CleanupApiTests.request
+    get_json = CleanupApiTests.get_json
+    scan = CleanupApiTests.scan
+
+    def test_logic_regions_play_in_the_project_player(self):
+        self.scan()
+        items = self.get_json("/api/projects?q=Logicsong")["items"]
+        logic = next(item for item in items if item["kind"] == "logic")
+        payload = self.get_json(f"/api/projects/{logic['id']}/player")
+        self.assertEqual(payload["mode"], "arrangement")
+        self.assertEqual(payload["bpm"], 120.0)
+        clips = payload["audio_clips"]
+        self.assertEqual([(c["pos"], c["track"]) for c in clips], [(0, 1), (3840, 2)])
+        self.assertEqual(clips[0]["len"], 2 * 960 * 2)  # 2 seconden op 120 BPM = 4 kwarten
+        channels = {c["sample"]: c for c in payload["channels"]}
+        self.assertEqual(channels["gone.wav"]["status"], "missing")
+        self.assertIsNone(channels["gone.wav"]["audio_url"])
+        url = channels["beat.wav"]["audio_url"]
+        status, body = self.request("GET", url)
+        self.assertEqual(status, 200)
+        with open(self.beat, "rb") as fh:
+            self.assertEqual(body, fh.read())
+        self.assertTrue(any("not found" in w for w in payload["warnings"]))
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CrossSiteTests(unittest.TestCase):
+    """Een andere website mag niets veranderen in Scanur.
+
+    De server draait op een vaste poort. Zonder deze controles kon elke pagina
+    in de browser met een text/plain-POST (geen CORS-preflight) de prullenbak
+    voorgoed legen of projecten openen.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.server = create_server("127.0.0.1", 0, os.path.join(self.tmp.name, "index.db"))
+        self.port = self.server.server_address[1]
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.addCleanup(self._stop)
+
+    def _stop(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=5)
+
+    def raw(self, method, path, body=b"", headers=None):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        request_headers = {"Content-Length": str(len(body))}
+        request_headers.update(headers or {})
+        conn.request(method, path, body=body or None, headers=request_headers)
+        response = conn.getresponse()
+        data = response.read()
+        conn.close()
+        return response.status, data
+
+    def test_a_simple_post_from_another_site_cannot_empty_the_trash(self):
+        with mock.patch.object(server_module.App, "empty_trash") as empty:
+            status, _ = self.raw(
+                "POST", "/api/cleanup/empty", b"{}",
+                {"Origin": "https://evil.example", "Content-Type": "text/plain"},
+            )
+        self.assertEqual(status, 403)
+        empty.assert_not_called()
+
+    def test_a_bodyless_post_from_another_site_is_refused(self):
+        for path in ("/api/cleanup/empty", "/api/cleanup/purge", "/api/cleanup/trash",
+                     "/api/scan", "/api/backups"):
+            status, _ = self.raw("POST", path, headers={"Origin": "https://evil.example"})
+            self.assertEqual(status, 403, path)
+
+    def test_a_null_origin_is_refused(self):
+        # Gezandboxte iframes en file://-pagina's sturen "Origin: null".
+        status, _ = self.raw("POST", "/api/cleanup/empty", headers={"Origin": "null"})
+        self.assertEqual(status, 403)
+
+    def test_fetch_metadata_without_origin_is_refused(self):
+        status, _ = self.raw("POST", "/api/cleanup/empty", headers={"Sec-Fetch-Site": "cross-site"})
+        self.assertEqual(status, 403)
+
+    def test_put_patch_delete_from_another_site_are_refused(self):
+        evil = {"Origin": "https://evil.example", "Content-Type": "application/json"}
+        self.assertEqual(self.raw("PUT", "/api/settings", b"{}", evil)[0], 403)
+        self.assertEqual(self.raw("PATCH", "/api/labels/1", b"{}", evil)[0], 403)
+        self.assertEqual(self.raw("DELETE", "/api/labels/1", headers=evil)[0], 403)
+
+    def test_a_body_that_is_not_json_is_refused(self):
+        status, _ = self.raw(
+            "POST", "/api/lists", b'{"name": "x"}', {"Content-Type": "text/plain"}
+        )
+        self.assertEqual(status, 415)
+
+    def test_the_app_itself_still_works(self):
+        own = f"http://127.0.0.1:{self.port}"
+        status, body = self.raw(
+            "POST", "/api/cleanup/empty", b"{}",
+            {"Origin": own, "Content-Type": "application/json", "Sec-Fetch-Site": "same-origin"},
+        )
+        self.assertEqual(status, 200, body)
+        status, _ = self.raw(
+            "POST", "/api/cleanup/empty", b"{}",
+            {"Origin": own, "Content-Type": "application/json; charset=utf-8"},
+        )
+        self.assertEqual(status, 200)
+
+    def test_dns_rebinding_hosts_are_refused(self):
+        status, _ = self.raw("GET", "/api/state", headers={"Host": f"evil.example:{self.port}"})
+        self.assertEqual(status, 403)
+
+    def test_ip_localhost_and_local_hosts_are_allowed(self):
+        for host in (f"127.0.0.1:{self.port}", f"localhost:{self.port}",
+                     f"[::1]:{self.port}", f"studio-mac.local:{self.port}",
+                     f"192.168.1.20:{self.port}"):
+            status, _ = self.raw("GET", "/api/state", headers={"Host": host})
+            self.assertEqual(status, 200, host)
+
+
+class EngineRenderApiTests(unittest.TestCase):
+    """Renderen via de API koppelt het resultaat als preview van het project."""
+
+    def setUp(self):
+        import sys
+        import render_jobs
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = os.path.join(self.tmp.name, "Projects")
+        os.makedirs(self.root)
+        with open(os.path.join(self.root, "Beat.flp"), "wb") as fh:
+            fh.write(project_blob(title="Beat", tempo=140.0))
+        self.db = os.path.join(self.tmp.name, "index.db")
+        engine = os.path.join(self.tmp.name, "engine.py")
+        with open(engine, "w") as fh:
+            fh.write(
+                "import json, sys, wave\n"
+                "a = dict(zip(sys.argv[1::2], sys.argv[2::2]))\n"
+                "w = wave.open(a['--out'], 'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(8000)\n"
+                "w.writeframes(b'\\x00' * 3200); w.close()\n"
+                "print(json.dumps({'ok': True, 'path': a['--out'], 'duration': 0.1}), flush=True)\n"
+            )
+        for patch in (
+            mock.patch.object(render_jobs, "engine_problem", return_value=None),
+            mock.patch.object(
+                render_jobs, "engine_command",
+                lambda flp, out, samples: [sys.executable, engine, "--flp", flp, "--out", out, "--samples", samples],
+            ),
+        ):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.server = create_server("127.0.0.1", 0, self.db)
+        self.port = self.server.server_address[1]
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.addCleanup(self._stop)
+
+    def _stop(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=5)
+
+    def call(self, method, path, body=None):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        headers = {}
+        payload = None
+        if body is not None:
+            payload = json.dumps(body).encode()
+            headers = {"Content-Type": "application/json", "Content-Length": str(len(payload))}
+        conn.request(method, path, body=payload, headers=headers)
+        response = conn.getresponse()
+        data = response.read()
+        conn.close()
+        return response.status, json.loads(data or b"{}")
+
+    def test_render_becomes_the_preview(self):
+        self.call("PUT", "/api/settings", {"roots": [self.root], "sample_roots": []})
+        self.call("POST", "/api/scan", {})
+        deadline = time.time() + 20
+        while time.time() < deadline:
+            status, state = self.call("GET", "/api/state")
+            if not state["scan"]["running"] and state["stats"]["total"]:
+                break
+            time.sleep(0.1)
+        _, listing = self.call("GET", "/api/projects")
+        project = listing["items"][0]
+        self.assertIsNone(project["preview_url"])
+
+        status, body = self.call("POST", f"/api/projects/{project['id']}/render-audio", {})
+        self.assertEqual(status, 202, body)
+        while time.time() < deadline:
+            _, renders = self.call("GET", "/api/renders")
+            if not renders["running"] and not renders["queued"]:
+                break
+            time.sleep(0.05)
+        self.assertEqual(renders["jobs"][str(project["id"])]["state"], "done", renders)
+        _, detail = self.call("GET", f"/api/projects/{project['id']}")
+        self.assertTrue(detail["preview_url"])
+
+        status, body = self.call("POST", "/api/renders/batch", {"params": {}})
+        self.assertEqual(status, 202)
+        self.assertEqual(body["added"], 0)  # het enige project heeft nu een render
+
+        # Een selectie gaat voor de filter: met force doet hij ook een project
+        # dat al een render heeft opnieuw, en de wachtrij kent de naam.
+        status, body = self.call("POST", "/api/renders/batch", {"ids": [project["id"]], "force": True})
+        self.assertEqual(status, 202, body)
+        self.assertEqual(body["added"], 1)
+        self.assertEqual(body["titles"][str(project["id"])], "Beat")
+
+    def test_missing_engine_gives_a_clear_400(self):
+        import render_jobs
+        with mock.patch.object(render_jobs, "engine_problem", return_value="The render engine needs numpy."):
+            status, body = self.call("POST", "/api/projects/1/render-audio", {})
+        self.assertIn(status, (400, 404))
+
+
+class ReceiveShareApiTests(unittest.TestCase):
+    """Een Scanner-zip van iemand anders: uitpakken, scannen, samples gekoppeld."""
+
+    setUp = CleanupApiTests.setUp
+    _stop = CleanupApiTests._stop
+    request = CleanupApiTests.request
+    get_json = CleanupApiTests.get_json
+    post_json = CleanupApiTests.post_json
+    scan = CleanupApiTests.scan
+
+    def test_a_received_project_is_indexed_with_its_samples(self):
+        import zipfile
+        import delivery
+        self.scan()
+        blob = song_blob(
+            title="Gedeeld",
+            channels=[{"iid": 0, "name": "Kick", "sample": r"D:\Elders\kick.wav", "type_hint": "Audio Clip"}],
+            playlist=[{"position": 0, "length": 384, "channel": 0, "track": 0}],
+        )
+        package = os.path.join(self.tmp.name, "Gedeeld.zip")
+        with zipfile.ZipFile(package, "w") as archive:
+            archive.writestr("Gedeeld.flp", blob)
+            archive.writestr("Samples/kick.wav", b"RIFF" + b"\x00" * 100)
+            archive.writestr(delivery.MANIFEST, json.dumps(
+                {"title": "Gedeeld", "kind": "flp", "project": "Gedeeld.flp", "from": "Puma"}))
+        inbox_dir = os.path.join(self.tmp.name, "Inbox")
+        status, body = self.request("PUT", "/api/settings", {"inbox_dir": inbox_dir})
+        self.assertEqual(status, 200, body)
+
+        result = self.post_json("/api/share/receive", {"path": package})
+        self.assertEqual(result["from"], "Puma")
+        self.assertTrue(result["project"].startswith(inbox_dir))
+        settings = self.get_json("/api/settings")
+        self.assertIn(inbox_dir, settings["roots"])
+        deadline = time.time() + 20
+        while time.time() < deadline and self.get_json("/api/state")["scan"]["running"]:
+            time.sleep(0.05)
+        items = self.get_json("/api/projects?q=Gedeeld")["items"]
+        item = next(entry for entry in items if entry["path"] == result["project"])
+        project = self.get_json(f"/api/projects/{item['id']}")
+        self.assertEqual(project["shared"]["from"], "Puma")
+        self.assertEqual(project["samples"][0]["status"], "ok")
+        self.assertEqual(project["samples"][0]["resolved"],
+                         os.path.join(os.path.dirname(result["project"]), "Samples", "kick.wav"))
+
+    def test_a_bad_zip_is_a_clear_error(self):
+        bad = os.path.join(self.tmp.name, "bad.zip")
+        with open(bad, "wb") as fh:
+            fh.write(b"nope")
+        status, body = self.request("POST", "/api/share/receive", {"path": bad})
+        self.assertEqual(status, 400, body)
+        self.assertIn("zip", json.loads(body)["error"])

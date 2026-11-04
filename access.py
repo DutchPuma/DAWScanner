@@ -220,7 +220,7 @@ def ask_system_folders(platform: str | None = None) -> dict:
 
     De lijst "Bestanden en mappen" vult zich met apps die het systeem al eens
     iets gevraagd heeft. Door deze mappen echt te openen komt die vraag, en
-    daarna staat FLP Scanner er met een schakelaar per map — ook als je hem
+    daarna staat Scanner er met een schakelaar per map — ook als je hem
     eerder hebt weggedrukt, want dit is een nieuwe vraag over een andere map.
 
     Wat de app ermee doet verandert niet: het is een leesprobe, en weigeren is
@@ -248,13 +248,13 @@ def system_item(platform: str) -> dict:
             "detail": (
                 "Files and Folders only lists apps that macOS has already asked "
                 "about, and there is no button in that pane to add one. So if "
-                "FLP Scanner is not in that list, macOS never had to ask: your "
+                "Scanner is not in that list, macOS never had to ask: your "
                 "folder sits somewhere macOS does not protect, and the app may "
                 "read it without a question. Do not go looking for a switch that "
                 "cannot be there. If a folder is still refused — a real "
                 "permission problem — use Full Disk Access: that pane does have "
-                "a + and you can add FLP Scanner from Applications there. To get "
-                "FLP Scanner into the Files and Folders list itself, use the "
+                "a + and you can add Scanner from Applications there. To get "
+                "Scanner into the Files and Folders list itself, use the "
                 "last button: it asks macOS about Desktop, Documents and "
                 "Downloads, which is exactly what puts an app in that list."
             ),
@@ -270,7 +270,7 @@ def system_item(platform: str) -> dict:
             "detail": (
                 "Windows asks nothing extra for folders you can open yourself. "
                 "Only if Controlled folder access in Windows Security is on and "
-                "it blocks the export folder, allow FLP Scanner there and try "
+                "it blocks the export folder, allow Scanner there and try "
                 "the export again."
             ),
             "actions": [],

@@ -52,14 +52,14 @@ class DeliveryTests(unittest.TestCase):
 
     def names(self, path):
         with zipfile.ZipFile(path) as archive:
-            return archive.namelist()
+            return [name for name in archive.namelist() if name != delivery.MANIFEST]
 
     def test_the_project_the_render_and_the_samples_go_in(self):
         result = delivery.build(self.project, ["project", "render", "samples"], self.export)
 
         self.assertEqual(
             self.names(result["path"]),
-            ["puma - ready.flp", "puma - ready.mp3", "kick.wav", "Percs/kick.wav"],
+            ["puma - ready.flp", "puma - ready.mp3", "Samples/kick.wav", "Samples/Percs/kick.wav"],
         )
         self.assertEqual(result["files"], 4)
         self.assertEqual(result["name"], "Puma Ready.zip")
@@ -82,10 +82,10 @@ class DeliveryTests(unittest.TestCase):
 
     def test_two_samples_with_the_same_name_do_not_overwrite_each_other(self):
         result = delivery.build(self.project, ["samples"], self.export)
-        self.assertEqual(self.names(result["path"]), ["kick.wav", "Percs/kick.wav"])
+        self.assertEqual(self.names(result["path"]), ["Samples/kick.wav", "Samples/Percs/kick.wav"])
         with zipfile.ZipFile(result["path"]) as archive:
-            self.assertGreater(archive.getinfo("kick.wav").file_size,
-                               archive.getinfo("Percs/kick.wav").file_size)
+            self.assertGreater(archive.getinfo("Samples/kick.wav").file_size,
+                               archive.getinfo("Samples/Percs/kick.wav").file_size)
 
     def test_audio_is_stored_and_the_rest_is_deflated(self):
         result = delivery.build(self.project, ["project", "render"], self.export)
@@ -94,6 +94,22 @@ class DeliveryTests(unittest.TestCase):
                              zipfile.ZIP_STORED)
             self.assertEqual(archive.getinfo("puma - ready.flp").compress_type,
                              zipfile.ZIP_DEFLATED)
+
+    def test_logic_caf_audio_is_stored_too(self):
+        # Logic neemt opnames op als .caf. Die zijn al gecomprimeerd; nog eens
+        # deflate-en maakt het zippen alleen maar traag.
+        caf = write(os.path.join(self.tmp.name, "Song.logicx", "Audio Files", "take.caf"),
+                    b"caff" + b"\x00" * 500)
+        project = dict(self.project, kind="logic", samples=[
+            {"raw": "take.caf", "status": "ok", "resolved": caf},
+        ])
+
+        result = delivery.build(project, ["samples"], self.export)
+
+        self.assertEqual(self.names(result["path"]), ["Audio Files/take.caf"])
+        with zipfile.ZipFile(result["path"]) as archive:
+            self.assertEqual(archive.getinfo("Audio Files/take.caf").compress_type,
+                             zipfile.ZIP_STORED)
 
     def test_a_logic_bundle_keeps_its_folder(self):
         bundle = os.path.join(self.tmp.name, "Song.logicx")
@@ -113,7 +129,10 @@ class DeliveryTests(unittest.TestCase):
     def test_the_same_file_is_only_added_once(self):
         project = dict(self.project, preview=None, linked_render=self.kick)
         result = delivery.build(project, ["render", "samples"], self.export)
-        self.assertEqual(self.names(result["path"]).count("kick.wav"), 1)
+        names = self.names(result["path"])
+        # De render is kick.wav; dezelfde kick als sample gaat niet nog eens mee,
+        # alleen de andere kick (Percs) wel.
+        self.assertEqual(names, ["kick.wav", "Samples/kick.wav"])
 
     def test_nothing_to_put_in_the_zip_is_refused(self):
         with self.assertRaises(ValueError) as caught:

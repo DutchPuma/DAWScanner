@@ -1,4 +1,4 @@
-/* FLP Scanner frontend - no build step, no dependencies. */
+/* Scanner frontend - no build step, no dependencies. */
 "use strict";
 
 const PAGE_SIZE = 50;
@@ -18,6 +18,12 @@ const COLUMNS_KEY = "flpScanner.columns";
 const COLUMN_WIDTH_MIN = 48;
 const COLUMN_WIDTH_MAX = 620;
 const NAME_MIN_WIDTH = 160;
+// Standaardbreedtes uit style.css, en de volgorde waarin kolommen wijken als
+// de tabel te smal wordt. De naamkolom wil minstens NAME_FIT_WIDTH houden.
+const COLUMN_DEFAULT_WIDTHS = { bpm: 66, plugins: 200, cat: 120, samples: 96, size: 82, date: 104 };
+const COLUMN_FIT_ORDER = ["plugins", "size", "cat", "date", "bpm", "samples"];
+const COLUMN_FIXED_WIDTH = 36 + 42 + 81; // selectie, ster, knoppen
+const NAME_FIT_WIDTH = 260;
 const AUTOSAVE_KEY = "flpScanner.hideAutosaves";
 const GROUP_KEY = "flpScanner.groupCategories";
 
@@ -56,13 +62,51 @@ const state = {
   indexSamples: true,
   scanSpeed: 1,
   exportDir: "",
+  shareName: "",
+  sendEmail: "",
+  settingsTab: "folders",
+  zipMessage: {},
   contacts: [],
   contactEdits: [],
   contactRemoved: [],
   // Wat er per project in de zip gaat; .flp en render standaard, samples niet.
   zipByProject: {},
+  // Waar het "Tailscale share"-venster op dit moment voor openstaat.
+  sendTarget: null,
+  // De zip en het adres waar het WeTransfer-venster op dit moment voor openstaat.
+  wetransfer: null,
+  // Wat er van dit project in de zip klinkt: is er een render, en welke
+  // plugins reizen er niet mee naar de ontvanger?
+  sendSound: null,
+  sendRendering: false,
+  // Staat het contactenboekje in de peer-kaart open? De kaart wordt bij elke
+  // verversing opnieuw getekend, dus die stand moet buiten de DOM leven.
+  peerBookOpen: false,
+  // Laatste antwoord per contact: antwoordt die Scanner nu of niet.
+  sendReach: {},
+  sendProbe: 0,
+  // Ontvangen projecten: hoe ze gegroepeerd staan, wat je zocht, en welke
+  // groepen je dichtvouwde (dat blijft zo bij de volgende keer tekenen).
+  sharedGroup: "sender",
+  sharedQuery: "",
+  /* Rijen, kaarten of compact: dezelfde gegevens, drie manieren van kijken. */
+  sharedView: "rows",
+  sharedSort: "newest",
+  sharedFilter: "all",
+  sharedSender: "",
+  sharedCardSize: "comfy",
+  sharedSelected: new Set(),
+  sharedFolded: new Set(),
+  // Standaard bij het delen van muziek: mag de ontvanger aanpassen?
+  shareAllowEdit: false,
+  // Welk contact de hernoem-dialoog open heeft.
+  renameContact: null,
+  // Live luisteren: wat je zelf deelt, wat de ander deelt, en wat er speelt.
+  live: null,
+  liveSignature: "",
+  liveAudio: null,
+  livePlaying: "",
   lastExport: null,
-  mail: { projectId: null, project: null, contactId: "" },
   nativePicker: false,
   onboarded: false,
   setupMode: false,
@@ -127,6 +171,15 @@ const state = {
   lastSampleFolder: "",
   pollTimer: null,
   hideTimer: null,
+  peers: null,
+  peerTimer: null,
+  peerBusy: false,
+  peerSignature: "",
+  peerReceived: null,
+  peerJob: null,
+  peerJobTimer: null,
+  peerReach: null,
+  peerReachAt: 0,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -184,6 +237,21 @@ const els = {
   bulkCount: $("bulkCount"),
   bulkLabels: $("bulkLabels"),
   bulkFav: $("bulkFav"),
+  bulkRelease: $("bulkRelease"),
+  releaseDialog: $("releaseDialog"),
+  releaseCopyAudio: $("releaseCopyAudio"),
+  releaseForm: $("releaseForm"),
+  releaseName: $("releaseName"),
+  releaseDistributor: $("releaseDistributor"),
+  releaseDate: $("releaseDate"),
+  releaseDeadline: $("releaseDeadline"),
+  releaseRules: $("releaseRules"),
+  releaseBumaText: $("releaseBumaText"),
+  releaseBumaLink: $("releaseBumaLink"),
+  releaseError: $("releaseError"),
+  releaseClose: $("releaseClose"),
+  releaseCancel: $("releaseCancel"),
+  releaseExport: $("releaseExport"),
   bulkClear: $("bulkClear"),
   columnsDialog: $("columnsDialog"),
   columnList: $("columnList"),
@@ -193,6 +261,20 @@ const els = {
   empty: $("emptyState"),
   loading: $("loading"),
   tableShell: $("tableShell"),
+  renderBar: $("renderBar"),
+  renderBarText: $("renderBarText"),
+  renderBarFill: $("renderBarFill"),
+  renderStop: $("renderStop"),
+  renderMissingBtn: $("renderMissingBtn"),
+  renderMenu: $("renderMenu"),
+  renderQueue: $("renderQueue"),
+  renderQueueList: $("renderQueueList"),
+  renderQueueTitle: $("renderQueueTitle"),
+  renderQueueToggle: $("renderQueueToggle"),
+  renderQueueClose: $("renderQueueClose"),
+  renderRetryFailed: $("renderRetryFailed"),
+  renderDismiss: $("renderDismiss"),
+  bulkRender: $("bulkRender"),
   mainPager: $("mainPager"),
   duplicatesPage: $("duplicatesPage"),
   dupSummary: $("dupSummary"),
@@ -205,6 +287,42 @@ const els = {
   dupBack: $("dupBack"),
   labelbar: $("labelbar"),
   foldersPage: $("foldersPage"),
+  insightsPage: $("insightsPage"),
+  insightsBody: $("insightsBody"),
+  insightsRefresh: $("insightsRefresh"),
+  insightsBack: $("insightsBack"),
+  releasesPage: $("releasesPage"),
+  releaseList: $("releaseList"),
+  releaseEmpty: $("releaseEmpty"),
+  releasesBack: $("releasesBack"),
+  releaseNew: $("releaseNew"),
+  releaseCalendar: $("releaseCalendar"),
+  releaseMonthLabel: $("releaseMonthLabel"),
+  releasePrevMonth: $("releasePrevMonth"),
+  releaseNextMonth: $("releaseNextMonth"),
+  releaseToday: $("releaseToday"),
+  releaseNext: $("releaseNext"),
+  countReleases: $("countReleases"),
+  releaseSave: $("releaseSave"),
+  peerBrowseBtn: $("peerBrowseBtn"),
+  peerAddAll: $("peerAddAll"),
+  peerAddSelected: $("peerAddSelected"),
+  peerSelectionCount: $("peerSelectionCount"),
+  peerSearch: $("peerSearch"),
+  peerList: $("peerList"),
+  peerEmpty: $("peerEmpty"),
+  peerLibraryHint: $("peerLibraryHint"),
+  syncedPage: $("syncedPage"),
+  syncedList: $("syncedList"),
+  syncedEmpty: $("syncedEmpty"),
+  syncedSearch: $("syncedSearch"),
+  syncedBack: $("syncedBack"),
+  syncedBrowse: $("syncedBrowse"),
+  syncedRemoveAll: $("syncedRemoveAll"),
+  countSynced: $("countSynced"),
+  commandPalette: $("commandPalette"),
+  paletteInput: $("paletteInput"),
+  paletteList: $("paletteList"),
   folderSummary: $("folderSummary"),
   folderSort: $("folderSort"),
   folderSizesBtn: $("folderSizesBtn"),
@@ -226,6 +344,7 @@ const els = {
   themeSavedNote: $("themeSavedNote"),
   compactIndexBtn: $("compactIndexBtn"),
   exportBackupBtn: $("exportBackupBtn"),
+  supportReportBtn: $("supportReportBtn"),
   importBackupBtn: $("importBackupBtn"),
   importBackupFile: $("importBackupFile"),
   folderBack: $("folderBack"),
@@ -380,34 +499,198 @@ const els = {
   drawerKind: $("drawerKind"),
   drawerBody: $("drawerBody"),
   exportDirInput: $("exportDirInput"),
+  shareNameInput: $("shareNameInput"),
+  sendEmailInput: $("sendEmailInput"),
+  languageInput: $("languageInput"),
+  pluginsSummary: $("pluginsSummary"),
+  pluginDirsInput: $("pluginDirsInput"),
+  pluginsList: $("pluginsList"),
+  pluginsRefreshBtn: $("pluginsRefreshBtn"),
+  receiveBtn: $("receiveBtn"),
+  sharedPage: $("sharedPage"),
+  sharedPeer: $("sharedPeer"),
+  musicPeer: $("musicPeer"),
+  sharedReceived: $("sharedReceived"),
+  sharedSent: $("sharedSent"),
+  sharedInboxHint: $("sharedInboxHint"),
+  sharedSentHint: $("sharedSentHint"),
+  sharedExportFolder: $("sharedExportFolder"),
+  sharedSearch: $("sharedSearch"),
+  sharedGroup: $("sharedGroup"),
+  sharedSort: $("sharedSort"),
+  sharedNewCount: $("sharedNewCount"),
+  sharedNewLine: $("sharedNewLine"),
+  sharedCardSize: $("sharedCardSize"),
+  sharedSenderChip: $("sharedSenderChip"),
+  sharedSenderName: $("sharedSenderName"),
+  sharedSenderClear: $("sharedSenderClear"),
+  sharedBulk: $("sharedBulk"),
+  sharedBulkCount: $("sharedBulkCount"),
+  sharedBulkLabel: $("sharedBulkLabel"),
+  sharedBulkApply: $("sharedBulkApply"),
+  sharedBulkReveal: $("sharedBulkReveal"),
+  sharedBulkClear: $("sharedBulkClear"),
+  sharedFold: $("sharedFold"),
+  countShared: $("countShared"),
+  countReceived: $("countReceived"),
+  countSent: $("countSent"),
+  musicPage: $("musicPage"),
+  musicAlbums: $("musicAlbums"),
+  musicEditor: $("musicEditor"),
+  musicAlbumsHint: $("musicAlbumsHint"),
+  countMusic: $("countMusic"),
+  countMusicAlbums: $("countMusicAlbums"),
+  musicNewBtn: $("musicNewBtn"),
+  musicImportBtn: $("musicImportBtn"),
+  musicPlayerBar: $("musicPlayerBar"),
+  musicAudio: $("musicAudio"),
+  musicPrev: $("musicPrev"),
+  musicToggle: $("musicToggle"),
+  musicToggleIcon: $("musicToggleIcon"),
+  musicNext: $("musicNext"),
+  musicNow: $("musicNow"),
+  musicTrackBar: $("musicTrackBar"),
+  musicFill: $("musicFill"),
+  musicKnob: $("musicKnob"),
+  musicTime: $("musicTime"),
+  musicClose: $("musicClose"),
+  albumDialog: $("albumDialog"),
+  albumForm: $("albumForm"),
+  albumDialogTitle: $("albumDialogTitle"),
+  albumName: $("albumName"),
+  albumArtist: $("albumArtist"),
+  albumNote: $("albumNote"),
+  albumError: $("albumError"),
+  albumSave: $("albumSave"),
+  albumCancel: $("albumCancel"),
+  albumClose: $("albumClose"),
+  musicLibraryDialog: $("musicLibraryDialog"),
+  musicLibraryList: $("musicLibraryList"),
+  musicLibraryClose: $("musicLibraryClose"),
+  musicLibraryDone: $("musicLibraryDone"),
+  musicLibrarySearch: $("musicLibrarySearch"),
+  musicLibraryResults: $("musicLibraryResults"),
+  musicLibrarySearchHint: $("musicLibrarySearchHint"),
+  boardDialog: $("boardDialog"),
+  boardTitle: $("boardTitle"),
+  boardCanvas: $("boardCanvas"),
+  boardIdeas: $("boardIdeas"),
+  boardStatus: $("boardStatus"),
+  boardSave: $("boardSave"),
+  boardDone: $("boardDone"),
+  boardClose: $("boardClose"),
+  boardUndo: $("boardUndo"),
+  boardClear: $("boardClear"),
+  boardIdea: $("boardIdea"),
+  boardColors: $("boardColors"),
+  musicTabAlbums: $("musicTabAlbums"),
+  musicTabShared: $("musicTabShared"),
+  musicAlbumsPanel: $("musicAlbumsPanel"),
+  musicPacksPanel: $("musicPacksPanel"),
+  musicPacks: $("musicPacks"),
+  countMusicPacks: $("countMusicPacks"),
+  musicShareBtn: $("musicShareBtn"),
+  musicShareDialog: $("musicShareDialog"),
+  musicShareForm: $("musicShareForm"),
+  musicShareName: $("musicShareName"),
+  musicShareArtist: $("musicShareArtist"),
+  musicShareNote: $("musicShareNote"),
+  musicShareList: $("musicShareList"),
+  musicShareCount: $("musicShareCount"),
+  musicShareAll: $("musicShareAll"),
+  musicShareNone: $("musicShareNone"),
+  musicShareError: $("musicShareError"),
+  musicShareSubmit: $("musicShareSubmit"),
+  musicShareCancel: $("musicShareCancel"),
+  musicShareClose: $("musicShareClose"),
+  packAlbumDialog: $("packAlbumDialog"),
+  packAlbumForm: $("packAlbumForm"),
+  packAlbumInfo: $("packAlbumInfo"),
+  packAlbumSelect: $("packAlbumSelect"),
+  packAlbumNew: $("packAlbumNew"),
+  packAlbumName: $("packAlbumName"),
+  packAlbumArtist: $("packAlbumArtist"),
+  packAlbumError: $("packAlbumError"),
+  packAlbumSubmit: $("packAlbumSubmit"),
+  packAlbumCancel: $("packAlbumCancel"),
+  packAlbumClose: $("packAlbumClose"),
   contactsOpenBtn: $("contactsOpenBtn"),
   contactsDialog: $("contactsDialog"),
   contactsClose: $("contactsClose"),
   contactsCancel: $("contactsCancel"),
   contactsSave: $("contactsSave"),
   contactsVcf: $("contactsVcf"),
+  sendDialog: $("sendDialog"),
+  sendDests: $("sendDests"),
+  wetransferDialog: $("wetransferDialog"),
+  wetransferForm: $("wetransferForm"),
+  wetransferEmail: $("wetransferEmail"),
+  wetransferFile: $("wetransferFile"),
+  wetransferError: $("wetransferError"),
+  wetransferOpen: $("wetransferOpen"),
+  wetransferClose: $("wetransferClose"),
+  wetransferCancel: $("wetransferCancel"),
+  sendDestAlbum: $("sendDestAlbum"),
+  sendDestAlbumPick: $("sendDestAlbumPick"),
+  sendDestAlbumGo: $("sendDestAlbumGo"),
+  sendDestPack: $("sendDestPack"),
+  sendDestPackPick: $("sendDestPackPick"),
+  sendDestPackGo: $("sendDestPackGo"),
+  sendTitle: $("sendTitle"),
+  sendHint: $("sendHint"),
+  sendList: $("sendList"),
+  sendEmpty: $("sendEmpty"),
+  sendError: $("sendError"),
+  sendClose: $("sendClose"),
+  sendCancel: $("sendCancel"),
+  sendSound: $("sendSound"),
+  sendSoundState: $("sendSoundState"),
+  sendSoundPlugins: $("sendSoundPlugins"),
+  sendRenderFirst: $("sendRenderFirst"),
+  sendRenderProgress: $("sendRenderProgress"),
+  relaxSend: $("relaxSend"),
+  musicShareContact: $("musicShareContact"),
+  musicShareEdit: $("musicShareEdit"),
+  shareEditInput: $("shareEditInput"),
+  sendContents: $("sendContents"),
+  sendContentProject: $("sendContentProject"),
+  sendContentRender: $("sendContentRender"),
+  sendContentSamples: $("sendContentSamples"),
+  sendFolderHint: $("sendFolderHint"),
+  sendExport: $("sendExport"),
+  sendAddCode: $("sendAddCode"),
+  sendAddName: $("sendAddName"),
+  sendAddSave: $("sendAddSave"),
+  sendAddError: $("sendAddError"),
+  sendChip: $("sendChip"),
+  sendChipText: $("sendChipText"),
+  sendChipFill: $("sendChipFill"),
+  sendChipStop: $("sendChipStop"),
+  renameDialog: $("renameDialog"),
+  renameInput: $("renameInput"),
+  renameSave: $("renameSave"),
+  renameCancel: $("renameCancel"),
+  renameClose: $("renameClose"),
+  renameError: $("renameError"),
   contactRows: $("contactRows"),
   contactAdd: $("contactAdd"),
   contactError: $("contactError"),
-  mailDialog: $("mailDialog"),
-  mailClose: $("mailClose"),
-  mailCancel: $("mailCancel"),
-  mailContact: $("mailContact"),
-  mailSubject: $("mailSubject"),
-  mailBody: $("mailBody"),
-  mailZip: $("mailZip"),
-  mailStatus: $("mailStatus"),
-  mailCopy: $("mailCopy"),
-  mailGo: $("mailGo"),
   drawerFav: $("drawerFav"),
   drawerClose: $("drawerClose"),
   playerBar: $("playerBar"),
   playerAudio: $("playerAudio"),
   playerTitle: $("playerTitle"),
+  playerToggle: $("playerToggle"),
+  playerToggleIcon: $("playerToggleIcon"),
+  playerTrack: $("playerTrack"),
+  playerFill: $("playerFill"),
+  playerKnob: $("playerKnob"),
+  playerTime: $("playerTime"),
   playerClose: $("playerClose"),
   settingsDialog: $("settingsDialog"),
   settingsForm: $("settingsForm"),
   settingsTitle: $("settingsTitle"),
+  settingsTabs: $("settingsTabs"),
   setupIntro: $("setupIntro"),
   saveSettings: $("saveSettings"),
   rootsInput: $("rootsInput"),
@@ -528,7 +811,7 @@ async function api(path, options = {}) {
     response = await fetch(path, init);
   } catch (cause) {
     // De server is niet bereikbaar (app gestopt, andere poort, verbinding weg).
-    const error = new Error("No connection with Scanur — is the app still running?");
+    const error = new Error("No connection with Scanner — is the app still running?");
     error.network = true;
     error.path = path;
     error.cause = cause;
@@ -541,8 +824,15 @@ async function api(path, options = {}) {
     data = null;
   }
   if (!response.ok) {
-    const error = new Error((data && data.error) || `Server error (${response.status})`);
+    const raw = (data && data.error) || `Server error (${response.status})`;
+    // SQLite zegt "database is locked" als een scan de index even vasthoudt.
+    // Dat is geen kapotte app; zeg wat er aan de hand is en dat het zo weer kan.
+    const message = /database is locked/i.test(raw)
+      ? "The index is busy with a scan. Try again in a moment."
+      : raw;
+    const error = new Error(message);
     error.status = response.status;
+    error.detail = raw;
     throw error;
   }
   return data;
@@ -591,6 +881,8 @@ function queryParams() {
 }
 
 async function loadProjects() {
+  if (state.view === "shared" || state.view === "music") startPeerWatch();
+  else stopPeerWatch();
   if (state.view === "duplicates" &&
       (state.q || state.category || state.plugin || state.bpmMin || state.bpmMax)) {
     state.view = "all";
@@ -598,6 +890,18 @@ async function loadProjects() {
   if (state.view === "duplicates") {
     applyViewVisibility();
     return loadDuplicates();
+  }
+  if (state.view === "synced") {
+    applyViewVisibility();
+    return loadSynced();
+  }
+  if (state.view === "insights") {
+    applyViewVisibility();
+    return loadInsights();
+  }
+  if (state.view === "releases") {
+    applyViewVisibility();
+    return loadReleases();
   }
   if (state.view === "folders") {
     applyViewVisibility();
@@ -622,6 +926,14 @@ async function loadProjects() {
   if (state.view === "relax") {
     applyViewVisibility();
     return;
+  }
+  if (state.view === "shared") {
+    applyViewVisibility();
+    return loadSharedPage();
+  }
+  if (state.view === "music") {
+    applyViewVisibility();
+    return loadMusicPage();
   }
   applyViewVisibility();
   try {
@@ -840,6 +1152,7 @@ function contactCardHtml(row, index) {
         <label><span>Studio</span><input type="text" value="${esc(row.org || "")}" data-contact="org" maxlength="80" placeholder="Studio or label"></label>
       </div>
       <label class="contact-note"><span>Note</span><textarea rows="2" data-contact="note" maxlength="400" placeholder="Agreed price, deadline…">${esc(row.note || "")}</textarea></label>
+      ${row.peer ? `<p class="contact-peer">Direct via Tailscale · <code>${esc(row.peer)}</code></p>` : ""}
     </div>`;
 }
 
@@ -905,7 +1218,6 @@ async function saveContactEdits() {
     state.contactRemoved = [];
     await loadContacts();
     els.contactsDialog.close();
-    fillMailContacts();
     toast(state.contacts.length
       ? `Contact cards saved (${state.contacts.length}).`
       : "All contact cards removed.");
@@ -975,9 +1287,8 @@ els.contactRows.addEventListener("click", (event) => {
   if (vcf) downloadVcf(`/api/contacts/${vcf.dataset.contactVcf}/vcf`);
 });
 
-/* ------------------------------------------------ zip en mail versturen */
+/* ------------------------------------------------ zip versturen */
 
-const WETRANSFER_URL = "https://wetransfer.com/";
 const ZIP_DEFAULT = { project: true, render: true, samples: false };
 
 function zipChoice(project) {
@@ -1007,21 +1318,43 @@ function deliverSectionHtml(project) {
   const render = hasRender(project);
   const last = lastExportFor(project);
   const extension = project.kind === "logic" ? "logicx" : "flp";
+  const connected = Boolean(state.peers && state.peers.peer);
+  // Live delen kan ook zonder render: dan gaan de samples mee die de index
+  // bij dit project kent. Alleen als er niets te horen is blijft de knop uit.
+  const canShareLive = connected && Boolean(render || samples);
+  const liveHint = !connected
+    ? "Connect a Scanner under Direct via Tailscale first."
+    : render
+      ? "No zip: the other side streams this render while Scanner is open."
+      : samples
+        ? "No render next to it: the other side listens to the samples the index found (up to 24)."
+        : "Nothing to listen to: no render next to this project and no samples the index still has.";
   return `
     <div class="section deliver-block">
       <h3>Send this project</h3>
-      <p class="drawer-empty">Tick what goes in the zip, then mail it through WeTransfer.</p>
+      <p class="drawer-empty">Tick what goes in the zip, then send it through WeTransfer. Someone with Scanner opens it with <b>⇣ Open a received zip…</b> on <b>Shared projects</b> and gets the project with its samples linked.</p>
       <div class="zip-choice">
         <label class="check"><input type="checkbox" data-zip-content="project" ${choice.project ? "checked" : ""}><span>The project file <small class="muted">(.${extension})</small></span></label>
         <label class="check"><input type="checkbox" data-zip-content="render" ${choice.render && render ? "checked" : ""} ${render ? "" : "disabled"}><span>The render <small class="muted">${render ? ".mp3/.wav" : "(none next to this project)"}</small></span></label>
         <label class="check"><input type="checkbox" data-zip-content="samples" ${choice.samples && samples ? "checked" : ""} ${samples ? "" : "disabled"}><span>Samples <small class="muted">(${samples} file${samples === 1 ? "" : "s"} the index found)</small></span></label>
       </div>
+      <input type="text" class="zip-message" data-zip-message maxlength="2000" placeholder="A note for the receiver (optional)" value="${esc(state.zipMessage?.[project.id] || "")}">
+      <div class="path-actions deliver-live">
+        <button type="button" class="btn btn-ghost btn-mini" data-action="live-share" ${canShareLive ? "" : "disabled"} title="Let the connected producer listen to this project live, without a zip">Share live</button>
+        <span class="hint">${esc(liveHint)}</span>
+      </div>
       <div class="path-actions">
         <button type="button" class="btn btn-ghost btn-mini" data-action="zip" ${state.exportDir ? "" : "disabled"} title="${state.exportDir ? `Zip to ${esc(state.exportDir)}` : "Set an export folder in Settings first"}">Make ZIP</button>
-        <button type="button" class="btn btn-ghost btn-mini" data-action="mail" title="Copy the mail and open WeTransfer">Mail…</button>
+        <button type="button" class="btn btn-primary btn-mini" data-action="wetransfer" title="Make the zip if needed, open WeTransfer in your browser and show the zip in the Finder">Send with WeTransfer</button>
       </div>
       ${state.exportDir ? "" : '<p class="hint">No export folder yet. Gear → <b>Export folder</b> picks one; the zip lands there.</p>'}
-      ${last ? `<div class="export-note"><span title="${esc(last.path)}">Zipped: ${esc(last.name)} · ${fmtBytes(last.bytes)}${last.skipped.length ? ` · ${last.skipped.length} skipped` : ""}</span><button type="button" class="icon-btn" data-action="copy-export" title="Copy the path">⧉</button></div>` : ""}
+      ${last ? `<div class="export-note" data-export-path="${esc(last.path)}" title="Right-click to show this zip in its folder">
+        <span class="export-file">${esc(last.name)}</span>
+        <span class="export-size">${fmtBytes(last.bytes)}${last.skipped.length ? ` · ${last.skipped.length} skipped` : ""}</span>
+        <span class="export-dir" title="${esc(last.dir)}">${esc(last.dir)}</span>
+        <button type="button" class="icon-btn" data-action="export-menu" title="Show in folder or copy the path" aria-label="More actions for the zip">⋯</button>
+        <button type="button" class="icon-btn" data-action="open-export-folder" title="Open the folder containing the zip" aria-label="Open the folder containing the zip"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false"><path fill="currentColor" d="M1.5 3.5a1 1 0 0 1 1-1h3.6l1.4 1.5h5.5a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-10.5a1 1 0 0 1-1-1z"/></svg></button>
+      </div>` : ""}
     </div>`;
 }
 
@@ -1040,12 +1373,32 @@ function refreshDeliverBlock() {
   if (holder.firstElementChild) current.replaceWith(holder.firstElementChild);
 }
 
+/* Live delen vanaf het project zelf: de andere Scanner hoort de renders
+   meteen, zonder zip en zonder dat er iets wordt opgeslagen. */
+async function shareProjectLive(button) {
+  const project = state.drawerProject;
+  if (!project) return;
+  const label = button.textContent;
+  button.disabled = true;
+  button.textContent = "Sharing…";
+  try {
+    await api("/api/live/share", { method: "POST", body: { path: project.path } });
+    await refreshLive(true);
+    toast("Shared live. The other Scanner can listen now, without a zip.");
+  } catch (error) {
+    toast(error.message, "error");
+  } finally {
+    button.disabled = false;
+    button.textContent = label;
+  }
+}
+
 async function makeZip(button) {
   const project = state.drawerProject;
   if (!project) return;
   if (!state.exportDir) {
     toast("Choose an export folder first (Settings → Export folder).", "error");
-    openSettings();
+    openSettings("sharing", "exportDirInput");
     return;
   }
   const contents = zipContents(project);
@@ -1062,7 +1415,7 @@ async function makeZip(button) {
   try {
     const data = await api(`/api/projects/${project.id}/export`, {
       method: "POST",
-      body: { contents },
+      body: { contents, message: state.zipMessage[project.id] || "" },
     });
     state.lastExport = { projectId: project.id, ...data };
     refreshDeliverBlock();
@@ -1079,121 +1432,154 @@ async function makeZip(button) {
   }
 }
 
-function mailGreeting() {
-  const contact = contactById(state.mail.contactId);
-  if (!contact || !contact.name) return "there";
-  return contact.name.split(" ")[0];
-}
-
-function fillMailContacts() {
-  const options = ['<option value="">No contact — just the mail</option>'];
-  for (const contact of state.contacts) {
-    const detail = [contact.role, contact.email].filter(Boolean).join(" · ");
-    options.push(`<option value="${contact.id}">${esc(contact.name)}${detail ? ` — ${esc(detail)}` : ""}</option>`);
+/* WeTransfer heeft geen bruikbare API meer: Scanner maakt de zip (als die er
+   nog niet is) en vraagt eerst naar het adres van de ontvanger. Dat adres gaat
+   meteen naar WeTransfer's "Email to", en de zip staat in de Finder klaar om
+   in de pagina te slepen. */
+function openWeTransferDialog(path, name) {
+  if (!path) {
+    toast("There is no zip to send yet.", "error");
+    return;
   }
-  els.mailContact.innerHTML = options.join("");
-  state.mail.contactId = contactById(state.mail.contactId) ? String(state.mail.contactId) : "";
-  els.mailContact.value = state.mail.contactId;
+  state.wetransfer = { path, name: name || path.split(/[\\/]/).pop() };
+  els.wetransferFile.textContent = `${state.wetransfer.name} stays in your export folder and is selected in the Finder: drag it onto the WeTransfer page.`;
+  els.wetransferError.hidden = true;
+  els.wetransferError.textContent = "";
+  // Meestal gaat het naar dezelfde persoon als de vorige keer.
+  if (!els.wetransferEmail.value) els.wetransferEmail.value = state.sendEmail || "";
+  els.wetransferOpen.disabled = false;
+  if (!els.wetransferDialog.open) els.wetransferDialog.showModal();
+  els.wetransferEmail.focus();
+  els.wetransferEmail.select();
 }
 
-function fillMailText() {
-  const project = state.mail.project;
-  if (!project) return;
-  const title = baseTitle(project);
-  const kind = project.kind === "logic" ? "Logic Pro" : "FL Studio";
-  const facts = [];
-  if (project.tempo) facts.push(`${fmtBpm(project.tempo)} BPM`);
-  if (project.samples_total) facts.push(`${project.samples_total} samples`);
-  const last = lastExportFor(project);
-  const lines = [
-    `Hi ${mailGreeting()},`,
-    "",
-    `Here is “${title}” — a ${kind} project${facts.length ? ` (${facts.join(", ")})` : ""}.`,
-    "",
-    last
-      ? `I put it in a zip (${last.name}, ${fmtBytes(last.bytes)}) and I am sending it your way through WeTransfer.`
-      : "I am sending it your way through WeTransfer.",
-    "",
-    "You get the download link in a second mail. Let me know what you think!",
-    "",
-    "Thanks!",
-  ];
-  els.mailSubject.value = `New project: ${title}`;
-  els.mailBody.value = lines.join("\n");
-  els.mailZip.textContent = last
-    ? `Zipped and waiting: ${last.path}`
-    : state.exportDir
-      ? `No zip yet — “Make ZIP” writes it to ${state.exportDir}.`
-      : "No export folder set, so there is no zip to drag into WeTransfer.";
+function closeWeTransferDialog() {
+  state.wetransfer = null;
+  if (els.wetransferDialog.open) els.wetransferDialog.close();
 }
 
-function openMailDialog(project) {
-  if (!project) return;
-  state.mail.projectId = project.id;
-  state.mail.project = project;
-  fillMailContacts();
-  fillMailText();
-  els.mailStatus.hidden = true;
-  if (!els.mailDialog.open) els.mailDialog.showModal();
-}
-
-function mailAsText() {
-  const contact = contactById(state.mail.contactId);
-  const lines = [];
-  if (contact && contact.email) lines.push(`To: ${contact.email}`);
-  lines.push(`Subject: ${els.mailSubject.value}`, "", els.mailBody.value);
-  return lines.join("\n");
-}
-
-function mailStatus(message) {
-  els.mailStatus.textContent = message;
-  els.mailStatus.hidden = false;
-}
-
-async function copyMail() {
+async function submitWeTransfer(event) {
+  event.preventDefault();
+  const target = state.wetransfer;
+  if (!target) return;
+  const email = els.wetransferEmail.value.trim();
+  if (!EMAIL_LOOKS_OK.test(email)) {
+    els.wetransferError.textContent = "That does not look like an email address.";
+    els.wetransferError.hidden = false;
+    els.wetransferEmail.focus();
+    return;
+  }
+  els.wetransferOpen.disabled = true;
+  els.wetransferError.hidden = true;
   try {
-    await navigator.clipboard.writeText(mailAsText());
-    return true;
-  } catch {
-    // Zonder klembordtoegang blijft selecteren het vangnet.
-    els.mailBody.focus();
-    els.mailBody.select();
-    return false;
+    const data = await api("/api/wetransfer", {
+      method: "POST",
+      body: { path: target.path, email },
+    });
+    closeWeTransferDialog();
+    toast(data.filled
+      ? "WeTransfer is open with the address in “Email to”; the zip is selected in the Finder."
+      : "WeTransfer is open; the address is on your clipboard. The zip is selected in the Finder.");
+  } catch (error) {
+    els.wetransferError.textContent = error.message;
+    els.wetransferError.hidden = false;
+  } finally {
+    els.wetransferOpen.disabled = false;
   }
 }
 
-async function copyMailOnly() {
-  const copied = await copyMail();
-  mailStatus(copied
-    ? "Mail copied — paste it wherever you like."
-    : "Copying by itself failed. The mail is selected: press ⌘/Ctrl+C.");
+function initWeTransferDialog() {
+  els.wetransferForm.addEventListener("submit", submitWeTransfer);
+  els.wetransferClose.addEventListener("click", closeWeTransferDialog);
+  els.wetransferCancel.addEventListener("click", closeWeTransferDialog);
+  els.wetransferDialog.addEventListener("close", () => { state.wetransfer = null; });
 }
 
-async function copyMailAndOpen() {
-  // Eerst het tabblad openen en pas daarna wachten op het klembord: na een
-  // await blokkeert de browser een nieuw venster.
-  const opened = window.open(WETRANSFER_URL, "_blank", "noopener,noreferrer");
-  const copied = await copyMail();
-  const zip = lastExportFor(state.mail.project);
-  const where = state.exportDir ? ` You will find the zip in ${state.exportDir}.` : "";
-  if (copied && opened) {
-    mailStatus(`Mail copied. WeTransfer is open in a new tab — drag the zip onto it and paste the mail.${where}`);
-  } else if (copied) {
-    mailStatus(`Mail copied, but the browser blocked the new tab. Open wetransfer.com yourself.${where}`);
-  } else {
-    mailStatus(`The mail is selected: press ⌘/Ctrl+C, then paste it into WeTransfer. Open wetransfer.com yourself if no tab appeared.${where}`);
+async function sendWithWeTransfer(button) {
+  const project = state.drawerProject;
+  if (!project) return;
+  let last = lastExportFor(project);
+  if (!last) {
+    await makeZip(button);
+    last = lastExportFor(project);
+    if (!last) return;
   }
-  if (!zip && state.exportDir) toast("No zip yet — use “Make ZIP” in the project panel.");
+  openWeTransferDialog(last.path, last.name);
 }
 
-els.mailContact.addEventListener("change", () => {
-  state.mail.contactId = els.mailContact.value;
-  fillMailText();
+/* Rechtermuisknop op de zip: meteen naar de map of het pad kopiëren. Voor
+   wie geen rechtermuisknop gebruikt staat er ook een klein ⋯-knopje bij. */
+const exportMenu = { el: null, path: "" };
+
+async function revealExport(path) {
+  if (!path) return;
+  try {
+    await api("/api/export/reveal", { method: "POST", body: { path } });
+  } catch (error) {
+    toast(error.message, "error");
+  }
+}
+
+function ensureExportMenu() {
+  if (exportMenu.el) return exportMenu.el;
+  const el = document.createElement("div");
+  el.className = "export-menu";
+  el.hidden = true;
+  el.setAttribute("role", "menu");
+  el.innerHTML = '<button type="button" role="menuitem" data-export-menu="reveal">Show in folder</button>'
+    + '<button type="button" role="menuitem" data-export-menu="copy">Copy path</button>';
+  el.addEventListener("click", async (event) => {
+    const action = event.target.closest("[data-export-menu]")?.dataset.exportMenu;
+    if (!action) return;
+    const path = exportMenu.path;
+    closeExportMenu();
+    if (action === "copy") {
+      try {
+        await navigator.clipboard.writeText(path);
+        toast("Path of the zip copied.");
+      } catch {
+        toast("Copying failed.", "error");
+      }
+      return;
+    }
+    if (action === "reveal") {
+      await revealExport(path);
+    }
+  });
+  document.body.appendChild(el);
+  exportMenu.el = el;
+  return el;
+}
+
+function closeExportMenu() {
+  if (!exportMenu.el) return;
+  exportMenu.el.hidden = true;
+  exportMenu.path = "";
+}
+
+function openExportMenu(x, y, path) {
+  if (!path) return;
+  const el = ensureExportMenu();
+  exportMenu.path = path;
+  el.hidden = false;
+  el.style.left = "0px";
+  el.style.top = "0px";
+  const rect = el.getBoundingClientRect();
+  const left = Math.max(8, Math.min(x, window.innerWidth - rect.width - 8));
+  const top = Math.max(8, Math.min(y, window.innerHeight - rect.height - 8));
+  el.style.left = `${left}px`;
+  el.style.top = `${top}px`;
+  el.querySelector("button")?.focus();
+}
+
+document.addEventListener("pointerdown", (event) => {
+  if (exportMenu.el && !exportMenu.el.hidden && !exportMenu.el.contains(event.target)) closeExportMenu();
+}, true);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeExportMenu();
 });
-els.mailCopy.addEventListener("click", copyMailOnly);
-els.mailGo.addEventListener("click", copyMailAndOpen);
-els.mailClose.addEventListener("click", () => els.mailDialog.close());
-els.mailCancel.addEventListener("click", () => els.mailDialog.close());
+window.addEventListener("scroll", closeExportMenu, true);
+window.addEventListener("resize", closeExportMenu);
 
 /* ------------------------------------------------------- duplicate page */
 
@@ -1229,8 +1615,20 @@ function applyViewVisibility() {
   const showSounds = state.view === "sounds";
   const showCleanup = state.view === "cleanup";
   const showRelax = state.view === "relax";
+  const showShared = state.view === "shared";
+  const showMusic = state.view === "music";
+  const showInsights = state.view === "insights";
+  const showSynced = state.view === "synced";
+  const showReleases = state.view === "releases";
   const showPage = showDuplicates || showFolders || showAlbums || showAudio
-    || showSounds || showCleanup || showRelax;
+    || showSounds || showCleanup || showRelax || showShared || showMusic
+    || showInsights || showSynced || showReleases;
+  els.insightsPage.hidden = !showInsights;
+  els.releasesPage.hidden = !showReleases;
+  els.syncedPage.hidden = !showSynced;
+  els.sharedPage.hidden = !showShared;
+  els.musicPage.hidden = !showMusic;
+  if (!showMusic) stopMusicPlayback();
   els.duplicatesPage.hidden = !showDuplicates;
   els.foldersPage.hidden = !showFolders;
   els.albumsPage.hidden = !showAlbums;
@@ -1243,13 +1641,91 @@ function applyViewVisibility() {
   els.labelbar.hidden = showPage || !state.labels.length;
   els.reviewBtn.hidden = showPage;
   els.samplesBtn.hidden = state.view !== "missing";
-  els.resultbar.hidden = showRelax || showCleanup;
+  // Elke aparte pagina heeft een eigen kop met samenvatting en terugknop; de
+  // lijstbalk erboven zou die herhalen en de kop per pagina laten verspringen.
+  els.resultbar.hidden = showPage;
   if (showPage) els.bulkBar.hidden = true;
   if (lastVisibleView === null) {
     lastVisibleView = state.view;
   } else if (lastVisibleView !== state.view) {
     playViewSwipe(lastVisibleView, state.view);
     lastVisibleView = state.view;
+  }
+}
+
+/* ----------------------------------------------------------- insights */
+
+function insightBars(rows, labelOf, valueOf, hintOf = null) {
+  const max = rows.reduce((top, row) => Math.max(top, valueOf(row)), 0);
+  return rows.map((row) => {
+    const value = valueOf(row);
+    const width = max ? Math.max(2, Math.round((value / max) * 100)) : 0;
+    const hint = hintOf ? hintOf(row) : labelOf(row);
+    return `<li class="insight-bar" title="${esc(hint)}">
+      <span class="insight-label">${esc(labelOf(row))}</span>
+      <span class="insight-track"><i style="width:${width}%"></i></span>
+      <span class="insight-value">${value.toLocaleString()}</span>
+    </li>`;
+  }).join("");
+}
+
+function insightCard(title, body, extra = "") {
+  return `<section class="insight-card${extra ? ` ${extra}` : ""}"><h2>${esc(title)}</h2>${body}</section>`;
+}
+
+function insightsHtml(data) {
+  const share = data.projects ? Math.round((data.with_render / data.projects) * 100) : 0;
+  const judged = data.projects ? Math.round((data.judged / data.projects) * 100) : 0;
+  const numbers = `
+    <div class="insight-numbers">
+      <div><strong>${data.projects.toLocaleString()}</strong><span>projects</span></div>
+      <div><strong>${data.unique.toLocaleString()}</strong><span>unique files</span></div>
+      <div><strong>${share}%</strong><span>has audio</span></div>
+      <div><strong>${judged}%</strong><span>judged</span></div>
+      <div><strong>${data.favorites.toLocaleString()}</strong><span>favorites</span></div>
+      <div><strong>${data.plays.toLocaleString()}</strong><span>plays</span></div>
+      <div><strong>${fmtBytes(data.audio_size)}</strong><span>${data.audio_files.toLocaleString()} audio files</span></div>
+      <div><strong>${data.with_missing.toLocaleString()}</strong><span>with missing samples</span></div>
+    </div>`;
+  const kinds = Object.entries(data.kinds || {}).map(([kind, count]) =>
+    `<span class="badge plain">${esc(kind === "logic" ? "Logic Pro" : "FL Studio")}: ${count}</span>`).join(" ");
+  const bpm = data.bpm.length
+    ? `<ul class="insight-bars">${insightBars(data.bpm, (row) => `${row.bpm} BPM`, (row) => row.count)}</ul>`
+    : '<p class="drawer-empty">No tempo read yet.</p>';
+  const months = data.months.length
+    ? `<ul class="insight-bars">${insightBars(data.months, (row) => row.month, (row) => row.count)}</ul>`
+    : '<p class="drawer-empty">No dates yet.</p>';
+  const labels = data.labels.length
+    ? `<ul class="insight-bars">${insightBars(data.labels, (row) => row.name, (row) => row.count)}</ul>`
+    : '<p class="drawer-empty">No labels yet.</p>';
+  const tags = data.tags.length
+    ? `<div class="tag-list">${data.tags.map((row) => `<span class="badge plain">${esc(row.tag)} <b>${row.count}</b></span>`).join(" ")}</div>`
+    : '<p class="drawer-empty">No tags yet. Add them in a project\'s panel.</p>';
+  const missing = data.missing_samples.length
+    ? `<ul class="insight-list">${data.missing_samples.map((row) => `<li title="${esc(row.name)}"><span class="insight-label">${esc(row.name.split(/[\\/]/).pop())}</span><span class="insight-value">${row.count}</span></li>`).join("")}</ul>`
+    : '<p class="drawer-empty">Every sample was found.</p>';
+  const folders = data.folders.length
+    ? `<ul class="insight-list">${data.folders.map((row) => `<li title="${esc(row.path)}"><span class="insight-label">${esc(row.path.split("/").pop() || row.path)}</span><span class="insight-value">${fmtBytes(row.size)}</span></li>`).join("")}</ul>`
+    : '<p class="drawer-empty">No folders measured yet.</p>';
+  return `
+    ${insightCard("The library in numbers", numbers, "wide")}
+    <p class="insight-kinds">${kinds}</p>
+    ${insightCard("Tempo", bpm)}
+    ${insightCard("Per month", months)}
+    ${insightCard("Labels", labels)}
+    ${insightCard("Tags", tags)}
+    ${insightCard("Missing samples", missing)}
+    ${insightCard("Biggest folders", folders)}`;
+}
+
+async function loadInsights() {
+  els.insightsBody.innerHTML = '<p class="muted">Reading the index…</p>';
+  try {
+    const data = await api("/api/insights");
+    if (state.view !== "insights") return;
+    els.insightsBody.innerHTML = insightsHtml(data);
+  } catch (error) {
+    els.insightsBody.innerHTML = `<p class="drawer-empty">${esc(error.message)}</p>`;
   }
 }
 
@@ -1445,6 +1921,17 @@ function exportBackup() {
   toast("Back-up downloaded.");
 }
 
+/* Versie, systeem en de laatste logregels: wat je meestuurt bij een fout. */
+function saveSupportReport() {
+  const link = document.createElement("a");
+  link.href = "/api/diagnostics/report";
+  link.download = "";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  toast("Support report downloaded.");
+}
+
 async function importBackup(file) {
   try {
     const payload = JSON.parse(await file.text());
@@ -1568,7 +2055,7 @@ async function startAudioScan() {
 
 /* -------------------------------------------------------------- sounds */
 
-const SOUNDS_HINT = "Make a folder in your library whose name starts with a ? — for example ?kick or ?808 bass. The text after the question mark is the search term; Scanur looks for it in every indexed mp3 and wav file. Then click Find new folders.";
+const SOUNDS_HINT = "Make a folder in your library whose name starts with a ? — for example ?kick or ?808 bass. The text after the question mark is the search term; Scanner looks for it in every indexed mp3 and wav file. Then click Find new folders.";
 
 async function loadSounds() {
   try {
@@ -1622,7 +2109,7 @@ function renderSounds() {
       <header class="sound-head">
         <div>
           <strong class="sound-term">?${esc(entry.term)}</strong>
-          <span class="muted small">${entry.total} treffer${entry.total === 1 ? "" : "s"}</span>
+          <span class="muted small">${entry.total} match${entry.total === 1 ? "" : "es"}</span>
           <span class="sound-dir" title="${esc(entry.dir)}">${esc(entry.dir)}</span>
         </div>
         ${more}
@@ -2445,7 +2932,7 @@ function skipRelaxTrack(token, message, delay = 1200) {
   setRelaxHint(message);
   relax.silent += 1;
   if (relax.silent >= 8) {
-    stopRelax("I found no playable projects in your index. FLPs need samples; Logic projects need a render next to them.");
+    stopRelax("I found no playable projects in your index. FLPs need samples; Logic projects need their audio files.");
     return;
   }
   setTimeout(() => {
@@ -2467,24 +2954,23 @@ async function startRelaxProject(project, token) {
       playRelaxAudio(project.preview_url, token, "Render", project.render_name || project.name);
       return;
     }
-    setRelaxHint("No render; looking for audio in the Logic bundle…");
+    // Een bounce is de echte mix; die gaat voor de tijdlijn zonder volumes.
     const files = await bundleAudioFiles(project.id);
     if (!relax.active || token !== relax.token) return;
-    if (!files.length) {
-      skipRelaxTrack(token, "No render and no audio in the Logic bundle; next…");
+    const bounce = files.find((file) => file.kind === "bounce");
+    if (bounce) {
+      setRelaxHint(`No render; playing the bounce “${bounce.name}”.`);
+      playRelaxAudio(bounce.url, token, "Bounce", bounce.name);
       return;
     }
-    setRelaxHint(`No render; playing “${files[0].name}” from the bundle.`);
-    playRelaxAudio(files[0].url, token, "Bundle audio", files[0].name);
-    return;
   }
 
-  setRelaxHint("Loading the FLP player…");
+  setRelaxHint(project.kind === "logic" ? "Loading the Logic timeline…" : "Loading the FL timeline…");
   await loadProjectPlayer(
     project.id,
     els.relaxPlayer,
     () => relax.active && relax.project?.id === project.id && token === relax.token,
-    { lazy: false },
+    { lazy: false, renderNow: true },
   );
   if (!relax.active || token !== relax.token) return;
   if (!songPlayer.data) {
@@ -2496,6 +2982,17 @@ async function startRelaxProject(project, token) {
     await playFrom(0);
     if (token !== relax.token) return;
     if (songPlayer.playing || songPlayer.pendingStart !== null) relax.silent = 0;
+    return;
+  }
+  if (project.kind === "logic") {
+    const files = await bundleAudioFiles(project.id);
+    if (!relax.active || token !== relax.token) return;
+    if (files.length) {
+      setRelaxHint(`Nothing on the timeline could be played; playing “${files[0].name}” from the bundle.`);
+      playRelaxAudio(files[0].url, token, "Bundle audio", files[0].name);
+      return;
+    }
+    skipRelaxTrack(token, "No playable audio in this Logic project; next…");
     return;
   }
   if (project.preview_url) {
@@ -2522,7 +3019,7 @@ async function nextRelaxProject() {
     }
     if (!relax.active || token !== relax.token) return;
     if (!project) {
-      stopRelax("No playable projects found. FLPs need samples; Logic projects need a render next to them.");
+      stopRelax("No playable projects found. FLPs need samples; Logic projects need their audio files.");
       return;
     }
     relax.project = project;
@@ -2546,6 +3043,7 @@ function startRelax() {
   relax.eqSaved = false;
   els.relaxIdle.hidden = true;
   els.relaxStage.hidden = false;
+  document.body.classList.add("relax-playing");
   els.relaxEq.hidden = true;
   setRelaxHint("");
   nextRelaxProject();
@@ -2567,6 +3065,7 @@ function stopRelax(hint = "") {
   els.relaxEq.hidden = true;
   els.relaxEqBands.innerHTML = "";
   els.relaxStage.hidden = true;
+  document.body.classList.remove("relax-playing");
   els.relaxIdle.hidden = false;
   els.relaxIdleHint.textContent = hint;
   setRelaxHint("");
@@ -2671,12 +3170,13 @@ function renderDuplicates() {
     return;
   }
   els.dupEmpty.hidden = true;
-  els.dupGroups.innerHTML = groups.map((group) => {
+  els.dupGroups.innerHTML = groups.map((group, index) => {
     const rows = [group.keep, ...group.copies].filter(Boolean);
     return `<article class="dup-group">
       <header class="dup-group-head">
         <span class="badge dup">${group.count}× the same file</span>
-        <span class="muted">${fmtBytes(group.size)} per kopie · ${fmtBytes(group.wasted)} dubbel</span>
+        <span class="muted">${fmtBytes(group.size)} per copy · ${fmtBytes(group.wasted)} wasted</span>
+        ${group.copies.length ? `<button type="button" class="btn btn-ghost btn-mini" data-dup-trash="${index}" title="Move the other copies to the trash, with a manifest so you can put them back">Move copies to trash</button>` : ""}
       </header>
       <ul class="dup-copies">
         ${rows.map((item, index) => duplicateCopyRow(item, index === 0)).join("")}
@@ -2724,7 +3224,13 @@ function applyState(data) {
   state.stats = data.stats;
   state.roots = data.roots;
   state.exportDir = data.export_dir || "";
+  state.shareName = data.share_name || "";
+  state.sendEmail = data.send_email || "";
+  state.shareAllowEdit = Boolean(data.share_allow_edit);
+  state.tourDone = Boolean(data.tour_done);
+  state.language = data.language || "";
   state.sampleRoots = data.sample_roots;
+  state.pluginDirs = data.plugin_dirs || [];
   state.mappings = data.mappings;
   state.indexSamples = data.index_samples;
   if (!scanSpeedSaving && !scanSpeedSaveTimer
@@ -2738,6 +3244,7 @@ function applyState(data) {
   state.onboarded = Boolean(data.onboarded);
   state.index = data.index || null;
   state.audio = data.audio || null;
+  state.musicCounts = data.music || { albums: 0, tracks: 0 };
   const wasRunning = state.wasScanning;
   // Tijdens een scan groeit de index; de lijst ververst zichzelf zodra er
   // nieuwe treffers zijn, zodat je niet hoeft te wachten tot de scan klaar is.
@@ -2849,6 +3356,10 @@ function updateCounts() {
   const soundTerms = state.sounds && state.sounds.terms ? state.sounds.terms.length : 0;
   els.countSounds.textContent = soundTerms ? String(soundTerms) : "";
   els.countAlbums.textContent = state.facets && state.facets.albums ? state.facets.albums : "";
+  if (els.countMusic) {
+    els.countMusic.textContent = state.musicCounts && state.musicCounts.albums
+      ? state.musicCounts.albums : "";
+  }
   document.querySelectorAll(".side-item[data-view], .tab-item[data-view]").forEach((button) => {
     button.classList.toggle("active", button.dataset.view === state.view);
   });
@@ -2987,10 +3498,11 @@ function renderFacets() {
 
 function pluginChips(plugins) {
   if (!plugins || !plugins.length) return '<span class="muted small">—</span>';
-  const shown = plugins.slice(0, 4);
+  // Eén regel per rij: twee namen en een teller, zodat alle rijen even hoog zijn.
+  const shown = plugins.slice(0, 2);
   const rest = plugins.length - shown.length;
   return shown.map((name) => `<span class="plugin-chip" title="${esc(name)}">${esc(name)}</span>`).join("")
-    + (rest > 0 ? `<span class="plugin-chip more" title="${esc(plugins.slice(4).join(", "))}">+${rest}</span>` : "");
+    + (rest > 0 ? `<span class="plugin-chip more" title="${esc(plugins.slice(2).join(", "))}">+${rest}</span>` : "");
 }
 
 function sampleCell(item) {
@@ -3019,6 +3531,7 @@ function setColumnWidth(key, width) {
   if (width) column.width = Math.round(width);
   else delete column.width;
   saveColumns();
+  fitColumns();
 }
 
 function loadColumns() {
@@ -3053,10 +3566,12 @@ function loadColumns() {
 }
 
 function loadAutosavePref() {
+  // Standaard aan: autosaves en "(overwritten at …)"-kopieën verdringen anders
+  // de echte projecten bovenaan de lijst. Wie ze wil zien zet de knop uit.
   try {
-    return localStorage.getItem(AUTOSAVE_KEY) === "1";
+    return localStorage.getItem(AUTOSAVE_KEY) !== "0";
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -3069,11 +3584,12 @@ function loadGroupPref() {
 }
 
 function renderAutosaveBtn() {
-  els.autosaveBtn.setAttribute("aria-pressed", state.hideAutosaves ? "true" : "false");
-  els.autosaveBtn.textContent = state.hideAutosaves ? "Autosaves hidden" : "Hide autosaves";
+  // Een schakelaar: de tekst blijft gelijk, het bolletje laat de stand zien.
+  els.autosaveBtn.setAttribute("aria-pressed", state.hideAutosaves ? "false" : "true");
+  els.autosaveBtn.innerHTML = '<span class="switch" aria-hidden="true"></span>Show autosaves';
   els.autosaveBtn.title = state.hideAutosaves
-    ? "Autosaves are hidden; click to show them again"
-    : "Keep projects from Backup folders and files with “(autosaved …)” out of the list";
+    ? "Autosaves (Backup folders and “(autosaved …)” files) are left out of the list; switch on to see them"
+    : "Autosaves are shown; switch off to keep them out of the list";
 }
 
 function saveColumns() {
@@ -3162,6 +3678,376 @@ function renderColumnMenu() {
 function refreshTable() {
   renderTableHead();
   renderRows();
+  fitColumns();
+}
+
+// Verberg kolommen die niet meer passen, zodat de projectnaam nooit tot niets
+// krimpt en er geen knoppen rechts buiten beeld vallen.
+function fitColumns() {
+  const shell = els.tableShell;
+  if (!shell || shell.hidden) return;
+  const available = shell.clientWidth;
+  if (!available) return;
+  const visible = new Set(visibleColumns());
+  const widthOf = (key) => columnWidth(key) || COLUMN_DEFAULT_WIDTHS[key] || 0;
+  let needed = COLUMN_FIXED_WIDTH + NAME_FIT_WIDTH;
+  for (const key of visible) if (key !== "name") needed += widthOf(key);
+  const hide = [];
+  for (const key of COLUMN_FIT_ORDER) {
+    if (needed <= available) break;
+    if (!visible.has(key)) continue;
+    hide.push(key);
+    needed -= widthOf(key);
+  }
+  const value = hide.join(" ");
+  if ((shell.dataset.hide || "") !== value) {
+    if (value) shell.dataset.hide = value;
+    else delete shell.dataset.hide;
+  }
+}
+
+/* ------------------------------------------------- renderen met de engine */
+
+// De engine (uit flp_player) speelt een FLP offline af met mixer, effecten en
+// VST3 en bewaart het resultaat als render. De server rendert één project
+// tegelijk in een eigen proces; hier volgen we alleen de wachtrij.
+const engine = { status: null, timer: null, seen: new Map(), open: false, dismissed: new Set() };
+
+async function startEngineRender(ids, force = false, options = {}) {
+  try {
+    if (ids.length === 1) {
+      await api(`/api/projects/${ids[0]}/render-audio`, { method: "POST", body: { force, ...options } });
+      toast("Rendering started — you can keep working.");
+    } else {
+      const params = Object.fromEntries(new URLSearchParams(queryParams()));
+      delete params.page;
+      delete params.page_size;
+      // Zonder ids rendert de server de hele lijst achter de filter, met ids
+      // precies de aangevinkte projecten.
+      const result = await api("/api/renders/batch", { method: "POST", body: { params, ids, force } });
+      toast(result.added
+        ? `${result.added} project${result.added === 1 ? "" : "s"} in the render queue.`
+        : force
+          ? "Nothing new to queue — those projects are already waiting."
+          : "Every FL project in this list already has audio.");
+    }
+  } catch (error) {
+    toast(error.message, "error");
+    return;
+  }
+  pollEngine();
+}
+
+async function stopEngineRenders() {
+  try {
+    engine.status = await api("/api/renders/stop", { method: "POST", body: {} });
+  } catch (error) {
+    toast(error.message, "error");
+  }
+  renderEngineStatus();
+}
+
+async function pollEngine() {
+  clearTimeout(engine.timer);
+  let status;
+  try {
+    status = await api("/api/renders");
+  } catch {
+    engine.timer = setTimeout(pollEngine, 4000);
+    return;
+  }
+  engine.status = status;
+  // Wat net klaar is: de nieuwe render meteen in de lijst en het paneel tonen.
+  for (const [id, job] of Object.entries(status.jobs || {})) {
+    const before = engine.seen.get(id);
+    engine.seen.set(id, job.state);
+    if (before && before !== job.state && (job.state === "done" || job.state === "failed")) {
+      if (job.state === "done") {
+        try {
+          applyRenderLink(await api(`/api/projects/${id}`));
+        } catch { /* project weg; niets te tonen */ }
+      } else if (state.drawerId === Number(id)) {
+        toast(`Render failed: ${job.error || "unknown error"}`, "error");
+      }
+    }
+  }
+  renderEngineStatus();
+  if (status.running || status.queued) engine.timer = setTimeout(pollEngine, 1000);
+}
+
+function engineFailedIds(status) {
+  const jobs = (status && status.jobs) || {};
+  return Object.keys(jobs)
+    .filter((key) => jobs[key].state === "failed" && !engine.dismissed.has(key))
+    .map(Number);
+}
+
+function renderQueueRow(status, key) {
+  const job = (status.jobs || {})[key] || {};
+  const title = (status.titles || {})[key] || `#${key}`;
+  const state = job.state === "running" ? `${job.progress || 0}% · ${job.message || "rendering"}`
+    : job.state === "queued" ? "Waiting in the queue"
+    : job.state === "done" ? `Done${job.seconds ? ` in ${Math.round(job.seconds)} s` : ""}`
+    : `Failed: ${job.error || "unknown error"}`;
+  return `<li class="renderqueue-row ${esc(job.state || "")}" data-id="${esc(key)}">
+    <span class="renderqueue-name" title="${esc(title)}">${esc(title)}</span>
+    <span class="renderqueue-state" title="${esc(state)}">${esc(state)}</span>
+    ${job.state === "failed" ? '<button type="button" class="btn btn-ghost btn-mini" data-retry="1">Retry</button>' : ""}
+  </li>`;
+}
+
+function renderQueuePanel(status) {
+  const jobs = (status && status.jobs) || {};
+  const rank = { running: 0, queued: 1, failed: 2, done: 3 };
+  const keys = Object.keys(jobs).sort((a, b) => (
+    (rank[jobs[a].state] ?? 9) - (rank[jobs[b].state] ?? 9) || Number(a) - Number(b)
+  ));
+  els.renderQueueList.innerHTML = keys.length
+    ? keys.slice(0, 60).map((key) => renderQueueRow(status, key)).join("")
+    : '<li class="renderqueue-row empty"><span class="muted">Nothing in the queue.</span></li>';
+  const failed = keys.filter((key) => jobs[key].state === "failed").length;
+  els.renderRetryFailed.hidden = failed === 0;
+  els.renderRetryFailed.textContent = failed === 1 ? "Retry 1 failed" : `Retry ${failed} failed`;
+  els.renderQueueTitle.textContent = keys.length ? `Render queue · ${keys.length}` : "Render queue";
+}
+
+function formatEta(seconds) {
+  const total = Math.max(0, Math.round(seconds));
+  if (total < 60) return `${total} s`;
+  const minutes = Math.round(total / 60);
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+function notifyRendersDone(status) {
+  // Alleen als je ergens anders keek: een melding over iets wat je zag is ruis.
+  if (!status || !document.hidden || typeof Notification === "undefined") return;
+  if (Notification.permission !== "granted") return;
+  const done = Number(status.done || 0);
+  const failed = Number(status.failed || 0);
+  if (!done && !failed) return;
+  const body = failed
+    ? `${done} rendered · ${failed} failed`
+    : `${done} ${done === 1 ? "render is" : "renders are"} ready`;
+  try {
+    new Notification("Scanner", { body, tag: "scanner-renders" });
+  } catch {
+    // Meldingen kunnen geweigerd worden; de balk in de app blijft de bron.
+  }
+}
+
+function initMediaSession() {
+  // De mediasleutels en de systeemtegel horen bij wat er klinkt, niet bij een
+  // leeg tabblad. Alleen echte <audio>-elementen doen mee; de FLP-speler mixt
+  // zelf met Web Audio en heeft geen mediabron om aan te wijzen.
+  if (!("mediaSession" in navigator) || typeof MediaMetadata === "undefined") return;
+  let current = null;
+  const title = () => {
+    if (state.drawerProject) return baseTitle(state.drawerProject);
+    const relax = document.getElementById("relaxTitle");
+    const text = relax && relax.textContent.trim();
+    return text || "Scanner";
+  };
+  const publish = () => {
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: title(), artist: "Scanner", album: "Scanner",
+      });
+      navigator.mediaSession.playbackState = current && !current.paused ? "playing" : "paused";
+    } catch {
+      // Oudere browsers zonder MediaMetadata: dan blijft de titel van de tab.
+    }
+  };
+  const handle = (action, handler) => {
+    try {
+      navigator.mediaSession.setActionHandler(action, handler);
+    } catch {
+      // Niet elke browser kent elke actie.
+    }
+  };
+  document.addEventListener("play", (event) => {
+    if (!(event.target instanceof HTMLAudioElement)) return;
+    current = event.target;
+    publish();
+  }, true);
+  document.addEventListener("pause", (event) => {
+    if (event.target === current) publish();
+  }, true);
+  handle("play", () => { if (current) current.play().catch(() => {}); });
+  handle("pause", () => { if (current) current.pause(); });
+  handle("stop", () => { if (current) { current.pause(); current.currentTime = 0; } });
+}
+initMediaSession();
+
+function renderEngineStatus() {
+  const status = engine.status;
+  const bar = els.renderBar;
+  const busy = Boolean(status && (status.running || status.queued));
+  const failed = engineFailedIds(status);
+  const justFinished = Boolean(engine.wasBusy) && !busy;
+  engine.wasBusy = busy;
+  if (justFinished) notifyRendersDone(status);
+  if (bar) {
+    bar.hidden = !busy && failed.length === 0;
+    if (bar.hidden) engine.open = false;
+    if (busy) {
+      const job = status.current_job || {};
+      const waiting = status.queued || 0;
+      const left = Number(status.remaining || status.eta || 0);
+      els.renderBarText.textContent = `Rendering · ${job.message || "starting"}`
+        + (waiting ? ` · ${waiting} waiting` : "")
+        + (left > 5 ? ` · ± ${formatEta(left)} left` : "");
+      els.renderBarFill.style.width = `${Math.max(3, Math.min(100, job.progress || 0))}%`;
+      delete bar.dataset.failed;
+    } else if (!bar.hidden) {
+      els.renderBarText.textContent = failed.length === 1
+        ? "1 render failed" : `${failed.length} renders failed`;
+      els.renderBarFill.style.width = "0%";
+      bar.dataset.failed = "1";
+    }
+    if (els.renderStop) els.renderStop.hidden = !busy;
+    if (els.renderDismiss) els.renderDismiss.hidden = busy;
+  }
+  if (els.renderQueue) {
+    els.renderQueue.hidden = !(engine.open && bar && !bar.hidden);
+    if (els.renderQueueToggle) {
+      els.renderQueueToggle.textContent = engine.open ? "Hide" : "Details";
+      els.renderQueueToggle.setAttribute("aria-expanded", engine.open ? "true" : "false");
+    }
+    if (engine.open && status) renderQueuePanel(status);
+  }
+  const slot = document.querySelector("[data-engine-status]");
+  const box = slot && slot.closest("[data-engine-for]");
+  if (!slot || !box || !status) return;
+  const job = (status.jobs || {})[box.dataset.engineFor];
+  const buttons = [...box.querySelectorAll("[data-action='engine-render']")];
+  const setDisabled = (value) => buttons.forEach((button) => { button.disabled = value; });
+  if (!status.available) {
+    slot.textContent = status.problem || "The render engine is not available.";
+    setDisabled(true);
+    return;
+  }
+  if (!job) {
+    slot.textContent = "";
+    setDisabled(false);
+    return;
+  }
+  setDisabled(job.state === "queued" || job.state === "running");
+  slot.textContent = job.state === "running" ? `${job.progress || 0}% · ${job.message || ""}`
+    : job.state === "queued" ? "Waiting in the render queue…"
+    : job.state === "done" ? `Rendered${job.seconds ? ` in ${Math.round(job.seconds)} s` : ""}`
+    : `Failed: ${job.error || "unknown error"}`;
+}
+
+function closeRenderMenu() {
+  if (!els.renderMenu || els.renderMenu.hidden) return;
+  els.renderMenu.hidden = true;
+  els.renderMissingBtn.setAttribute("aria-expanded", "false");
+}
+
+function selectedProjectIds() {
+  return [...state.selected].map(Number);
+}
+
+async function renderProjects(mode) {
+  const ids = mode === "selection" ? selectedProjectIds() : [];
+  if (mode === "selection" && !ids.length) {
+    toast("Select a project or two first.", "error");
+    return;
+  }
+  const what = mode === "selection"
+    ? (ids.length === 1 ? "this selected project" : `these ${ids.length} selected projects`)
+    : mode === "all"
+      ? "every FL Studio and Logic project in this list, including the ones that already have audio"
+      : "every FL Studio and Logic project in this list that has no audio yet";
+  if (!confirm(`Render ${what}? This runs in the background, one project at a time, `
+    + "and you can stop it at any moment.")) return;
+  // Een batch kan lang duren; vraag vast of je een melding mag sturen als hij
+  // klaar is terwijl je in een ander tabblad zit.
+  if (typeof Notification !== "undefined" && Notification.permission === "default") {
+    Notification.requestPermission().catch(() => {});
+  }
+  await startEngineRender(ids, mode !== "missing");
+}
+
+async function retryRenders(ids) {
+  const wanted = ids.filter((id) => Number.isFinite(id));
+  wanted.forEach((id) => engine.dismissed.delete(String(id)));
+  if (wanted.length) await startEngineRender(wanted, true);
+}
+
+function retryFailedRenders() {
+  const jobs = (engine.status && engine.status.jobs) || {};
+  const ids = Object.keys(jobs).filter((key) => jobs[key].state === "failed").map(Number);
+  retryRenders(ids);
+}
+
+function initEngine() {
+  if (els.renderMissingBtn && els.renderMenu) {
+    els.renderMissingBtn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const open = els.renderMenu.hidden;
+      els.renderMenu.hidden = !open;
+      els.renderMissingBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    els.renderMenu.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-render-mode]");
+      if (!button) return;
+      closeRenderMenu();
+      renderProjects(button.dataset.renderMode);
+    });
+    document.addEventListener("click", (event) => {
+      if (!event.target.closest(".render-menu")) closeRenderMenu();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeRenderMenu();
+    });
+  }
+  if (els.renderStop) els.renderStop.addEventListener("click", stopEngineRenders);
+  if (els.bulkRender) els.bulkRender.addEventListener("click", () => renderProjects("selection"));
+  if (els.renderQueueToggle) {
+    els.renderQueueToggle.addEventListener("click", () => {
+      engine.open = !engine.open;
+      renderEngineStatus();
+    });
+  }
+  if (els.renderQueueClose) {
+    els.renderQueueClose.addEventListener("click", () => {
+      engine.open = false;
+      renderEngineStatus();
+    });
+  }
+  if (els.renderRetryFailed) els.renderRetryFailed.addEventListener("click", retryFailedRenders);
+  if (els.renderDismiss) {
+    els.renderDismiss.addEventListener("click", () => {
+      engineFailedIds(engine.status).forEach((id) => engine.dismissed.add(String(id)));
+      renderEngineStatus();
+    });
+  }
+  if (els.renderQueueList) {
+    els.renderQueueList.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-retry]");
+      const row = button && button.closest("[data-id]");
+      if (row) retryRenders([Number(row.dataset.id)]);
+    });
+  }
+  pollEngine();
+}
+
+function initFiltersToggle() {
+  const button = document.getElementById("filtersToggle");
+  if (!button) return;
+  button.addEventListener("click", () => {
+    const open = document.body.classList.toggle("filters-open");
+    button.setAttribute("aria-expanded", open ? "true" : "false");
+    button.classList.toggle("active", open);
+  });
+}
+
+function initColumnFit() {
+  if (typeof ResizeObserver === "function" && els.tableShell) {
+    new ResizeObserver(() => fitColumns()).observe(els.tableShell);
+  }
+  window.addEventListener("resize", fitColumns);
 }
 
 function moveColumn(key, delta) {
@@ -3331,7 +4217,7 @@ function dropGroupingForSort() {
 function renderGroupButton() {
   const grouped = state.groupCategories;
   els.groupCatsBtn.setAttribute("aria-pressed", grouped ? "true" : "false");
-  els.groupCatsBtn.textContent = grouped ? "Grouped by category" : "Group by category";
+  els.groupCatsBtn.innerHTML = '<span class="switch" aria-hidden="true"></span>Group by category';
   els.groupCatsBtn.title = grouped
     ? "The list is grouped per category; click to show one flat list again"
     : "Group the list per category, with a header you can fold open or shut";
@@ -3393,6 +4279,12 @@ function refreshGroupCounts() {
   }
 }
 
+// De bestandsnaam naast de titel herhaalt meestal alleen de titel plus .flp.
+function sameName(title, fileName) {
+  const stem = String(fileName || "").replace(/\.[^.]+$/, "");
+  return stem.trim().toLowerCase() === String(title || "").trim().toLowerCase();
+}
+
 function projectRowHtml(item, columns) {
   const title = baseTitle(item);
   const isLogic = item.kind === "logic";
@@ -3404,7 +4296,7 @@ function projectRowHtml(item, columns) {
   if (item.error) sub.push('<span class="badge error">read error</span>');
   const cells = {
     name: `<td class="namecell">
-      <div class="pname">${isLogic ? "" : '<button class="play-btn flp" data-action="flp" aria-expanded="false" title="Open the FLP player in the list" aria-label="Open the FLP player in the list">FLP</button>'}${renderLabelDots(item)}<span class="title" title="${esc(title)}">${esc(title)}</span><span class="file">${esc(item.name)}</span></div>
+      <div class="pname"><button class="play-btn flp" data-action="flp" aria-expanded="false" title="Play the project itself: its arrangement, track by track (${isLogic ? "Logic" : "FL Studio"} not needed)" aria-label="Play the project's timeline">${isLogic ? "Logic ▸" : "FL ▸"}</button>${renderLabelDots(item)}<span class="title" title="${esc(title)}">${esc(title)}</span>${sameName(title, item.name) ? "" : `<span class="file">${esc(item.name)}</span>`}</div>
       <div class="row-sub">${sub.join("")}</div>
     </td>`,
     bpm: `<td class="col-bpm">${fmtBpm(item.tempo)}</td>`,
@@ -3423,7 +4315,8 @@ function projectRowHtml(item, columns) {
     <td class="col-play">
       <div class="play-cell">
         <button class="play-btn" data-action="launch" title="Open this project in ${isLogic ? "Logic Pro" : "FL Studio"}" aria-label="Open this project in ${isLogic ? "Logic Pro" : "FL Studio"}">↗</button>
-        <button class="play-btn${item.preview_url ? "" : " disabled"}" data-action="play"${item.preview_url ? "" : " disabled"} title="${item.preview_url ? "Play the preview" : item.kind === "logic" ? "No render; open the details to play the audio in the bundle" : "No render (.wav/.mp3) next to the project"}" aria-label="${item.preview_url ? "Play the preview" : "No preview available"}">▶</button>
+        <button class="play-btn${item.preview_url ? "" : " disabled"}" data-action="play"${item.preview_url ? "" : " disabled"} title="${item.preview_url ? "Play the render (the audio file next to the project)" : `No render yet — ${isLogic ? "Logic ▸" : "FL ▸"} plays the project itself`}" aria-label="${item.preview_url ? "Play the render" : "No render available"}">▶</button>
+        <button class="play-btn" data-action="share" title="Send this project to one of your contacts over Tailscale" aria-label="Send this project to a contact">✈</button>
       </div>
     </td>
   </tr>`;
@@ -3454,8 +4347,12 @@ function renderEmpty() {
   let html;
   if (!state.roots.length) {
     html = `<strong>No project folders yet</strong>
-      <p>Add your FL Studio folder or a mounted network share to get started.</p>
-      <button class="btn btn-primary" data-action="open-settings">Set up a folder</button>`;
+      <p>Tell Scanner where your FL Studio and Logic projects are — a folder on this computer, an external disk or a network share.</p>
+      <button class="btn btn-primary" data-action="open-settings">Choose folders</button>`;
+  } else if (state.view === "favorites" && !state.q && !state.category && !state.plugin) {
+    html = `<strong>No favorites yet</strong><p>Click the ★ in front of a project to keep it here.</p>`;
+  } else if (state.view === "missing" && !state.q && !state.category && !state.plugin) {
+    html = `<strong>Nothing missing</strong><p>Every project finds all of its samples.</p>`;
   } else if (state.q || state.category || state.plugin || state.view !== "all" || state.bpmMin || state.bpmMax) {
     html = `<strong>No results</strong><p>Adjust your search or filters.</p>
       <button class="btn btn-ghost" data-action="clear-filters">Clear filters</button>`;
@@ -3463,7 +4360,7 @@ function renderEmpty() {
     html = `<strong>Indexing…</strong><p>New hits show up here right away — you do not have to wait for the scan to finish.</p>`;
   } else {
     html = `<strong>No projects found</strong>
-      <p>The indexed folders hold no .flp files.</p>
+      <p>The folders you chose hold no FL Studio (.flp) or Logic (.logicx) projects.</p>
       <button class="btn btn-ghost" data-action="open-settings">Check folders</button>`;
   }
   els.empty.innerHTML = html;
@@ -3487,7 +4384,7 @@ function activeFilterChips() {
   if (state.view === "duplicates") chips.push(["view", "Duplicates"]);
   if (state.view === "folders") chips.push(["view", "Folders by size"]);
   const collection = (state.facets.collections || []).find((item) => item.id === state.collection);
-  if (collection) chips.push(["collection", `Collectie: ${collection.name}`]);
+  if (collection) chips.push(["collection", `Collection: ${collection.name}`]);
   const list = (state.lists || []).find((item) => String(item.id) === String(state.list));
   if (list) chips.push(["list", `List: ${list.name}`]);
   if (state.labelFilter) {
@@ -3516,7 +4413,6 @@ function renderResultMeta() {
   if (state.category) parts.push(state.category);
   if (state.plugin) parts.push(state.plugin);
   if (state.bpmMin || state.bpmMax) parts.push(`${state.bpmMin || 0}–${state.bpmMax || "∞"} BPM`);
-  if (state.hideAutosaves) parts.push("autosaves hidden");
   els.filterSummary.textContent = parts.length ? `· ${parts.join(" · ")}` : "";
   activeFilterChips();
   renderDupChip();
@@ -3528,7 +4424,7 @@ function renderDupChip() {
   if (state.view !== "duplicates" && saved) {
     els.activeFilters.insertAdjacentHTML(
       "beforeend",
-      `<button class="chip dup-chip" data-action="show-duplicates" title="View every duplicate file">${saved} duplicates hidden</button>`
+      `<button class="chip dup-chip" data-action="show-duplicates" title="The list shows each file once; open Duplicate files to see the copies">each file once · ${saved} copies left out</button>`
     );
   }
 }
@@ -3556,7 +4452,7 @@ function scanSpeedName(value) {
   const speed = normalizeScanSpeed(value) || 1;
   if (speed < 1) return "Slow";
   if (speed > 1) return "Fast";
-  return "Normaal";
+  return "Normal";
 }
 
 function scanSpeedHint(value) {
@@ -3665,7 +4561,7 @@ function renderScanbar() {
     if (scan.root_errors) errors.push(...scan.root_errors);
     const details = errors.join(" · ");
     const shown = errors.slice(0, 3).join(" · ");
-    els.scanCounts.textContent = errors.length > 3 ? `${shown} · +${errors.length - 3} meer` : shown;
+    els.scanCounts.textContent = errors.length > 3 ? `${shown} · +${errors.length - 3} more` : shown;
     els.scanCounts.title = details;
     els.scanFill.style.width = "100%";
     els.scanReconnect.hidden = !(scan.missing_roots && scan.missing_roots.length);
@@ -3897,7 +4793,7 @@ function toggleInlineFlp(item) {
   panel.innerHTML = `<td colspan="${span}">
     <div class="flp-inline">
       <div class="flp-inline-head">
-        <span class="eyebrow">FLP player</span>
+        <span class="eyebrow">Timeline</span>
         <span class="flp-inline-title">${esc(reviewTitle(item))}</span>
         <span class="review-player-meta" data-pp-meta>loading…</span>
         <button type="button" class="btn btn-ghost btn-mini" data-flp-action="close">Close</button>
@@ -3920,24 +4816,182 @@ function toggleInlineFlp(item) {
   panel.scrollIntoView({ block: "nearest" });
 }
 
+/* ------------------------------------------------------- compacte speler */
+
+/* De preview-speler onderaan heeft eigen knoppen in plaats van de bediening
+   van de browser: één afspeelknop en een balk die je kunt slepen om ergens
+   in de track te springen. Het <audio>-element blijft de motor en staat
+   onzichtbaar in de balk. */
+const miniPlayer = { dragging: false, playing: false, raf: 0 };
+
+function miniPlayerDuration() {
+  const value = els.playerAudio.duration;
+  return Number.isFinite(value) && value > 0 ? value : 0;
+}
+
+function updateMiniPlayer() {
+  const audio = els.playerAudio;
+  const duration = miniPlayerDuration();
+  const current = Math.min(duration, Math.max(0, Number(audio.currentTime) || 0));
+  const percent = duration ? (current / duration) * 100 : 0;
+  els.playerFill.style.width = `${percent}%`;
+  els.playerKnob.style.left = `${percent}%`;
+  els.playerTime.textContent = `${fmtTime(current)} / ${fmtTime(duration)}`;
+  els.playerTrack.setAttribute("aria-valuemax", String(Math.round(duration)));
+  els.playerTrack.setAttribute("aria-valuenow", String(Math.round(current)));
+  els.playerTrack.setAttribute("aria-valuetext", `${fmtTime(current)} / ${fmtTime(duration)}`);
+  const playing = !audio.paused;
+  if (miniPlayer.playing !== playing) {
+    miniPlayer.playing = playing;
+    els.playerToggleIcon.textContent = playing ? "❚❚" : "▶";
+    els.playerToggle.setAttribute("aria-label", playing ? "Pause" : "Play");
+    els.playerToggle.title = playing ? "Pause" : "Play";
+  }
+}
+
+function stopMiniPlayerTicker() {
+  if (miniPlayer.raf) cancelAnimationFrame(miniPlayer.raf);
+  miniPlayer.raf = 0;
+}
+
+function startMiniPlayerTicker() {
+  stopMiniPlayerTicker();
+  const tick = () => {
+    if (els.playerBar.hidden) {
+      miniPlayer.raf = 0;
+      return;
+    }
+    updateMiniPlayer();
+    miniPlayer.raf = requestAnimationFrame(tick);
+  };
+  miniPlayer.raf = requestAnimationFrame(tick);
+}
+
+function toggleMiniPlayer() {
+  const audio = els.playerAudio;
+  if (!audio.src) return;
+  if (audio.paused) {
+    audio.play().catch(() => toast("The audio could not be played.", "error"));
+  } else {
+    audio.pause();
+  }
+}
+
+function miniPlayerFraction(event) {
+  const rect = els.playerTrack.getBoundingClientRect();
+  if (!rect.width) return 0;
+  return Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+}
+
+function miniPlayerSeek(fraction) {
+  const duration = miniPlayerDuration();
+  if (!duration) return;
+  els.playerAudio.currentTime = Math.max(0, Math.min(duration - 0.01, fraction * duration));
+  updateMiniPlayer();
+}
+
+function moveMiniPlayerSeek(event) {
+  if (!miniPlayer.dragging) return;
+  miniPlayerSeek(miniPlayerFraction(event));
+}
+
+function endMiniPlayerSeek() {
+  if (!miniPlayer.dragging) return;
+  miniPlayer.dragging = false;
+  els.playerBar.classList.remove("seeking");
+  window.removeEventListener("pointermove", moveMiniPlayerSeek);
+  window.removeEventListener("pointerup", endMiniPlayerSeek);
+  window.removeEventListener("pointercancel", endMiniPlayerSeek);
+  updateMiniPlayer();
+}
+
+function startMiniPlayerSeek(event) {
+  if (miniPlayer.dragging) return;
+  if (event.button !== undefined && event.button !== 0) return;
+  if (!miniPlayerDuration()) return;
+  event.preventDefault();
+  miniPlayer.dragging = true;
+  els.playerBar.classList.add("seeking");
+  els.playerTrack.focus({ preventScroll: true });
+  try {
+    els.playerTrack.setPointerCapture?.(event.pointerId);
+  } catch {
+    /* Een synthetische aanwijzer heeft geen capture; het slepen werkt ook zonder. */
+  }
+  window.addEventListener("pointermove", moveMiniPlayerSeek);
+  window.addEventListener("pointerup", endMiniPlayerSeek);
+  window.addEventListener("pointercancel", endMiniPlayerSeek);
+  miniPlayerSeek(miniPlayerFraction(event));
+}
+
+function onMiniPlayerKey(event) {
+  const duration = miniPlayerDuration();
+  if (!duration) return;
+  const audio = els.playerAudio;
+  const step = event.shiftKey ? 15 : 5;
+  let target = null;
+  if (event.key === "ArrowRight" || event.key === "ArrowUp") target = audio.currentTime + step;
+  else if (event.key === "ArrowLeft" || event.key === "ArrowDown") target = Math.max(0, audio.currentTime - step);
+  else if (event.key === "Home") target = 0;
+  else if (event.key === "End") target = duration;
+  else if (event.key === " " || event.key === "Spacebar") {
+    event.preventDefault();
+    event.stopPropagation();
+    toggleMiniPlayer();
+    return;
+  }
+  if (target === null) return;
+  event.preventDefault();
+  event.stopPropagation();
+  audio.currentTime = Math.max(0, Math.min(duration, target));
+  updateMiniPlayer();
+}
+
 function playSrc(url, title) {
-  if (els.playerAudio.src.endsWith(url) && !els.playerAudio.paused) {
-    els.playerAudio.pause();
+  stopMusicPlayback();
+  const audio = els.playerAudio;
+  if (audio.src.endsWith(url) && !audio.paused) {
+    audio.pause();
     return;
   }
   els.playerTitle.textContent = title;
-  els.playerAudio.src = url;
+  if (!audio.src.endsWith(url)) audio.src = url;
   els.playerBar.hidden = false;
   document.body.classList.add("player-open");
-  els.playerAudio.play().catch(() => toast("The audio could not be played.", "error"));
+  updateMiniPlayer();
+  audio.play().catch(() => toast("The audio could not be played.", "error"));
 }
 
-function playPreview(item) {
-  if (!item.preview_url) {
-    toast("No render found next to this project (.wav/.mp3).");
+const listFx = { id: null, timer: null };
+
+async function playPreview(item) {
+  /* Net als overal: met de mixer, effecten en plugins. Bestaat die render nog
+     niet, dan wordt hij gemaakt en speelt hij zodra hij klaar is. */
+  clearTimeout(listFx.timer);
+  listFx.id = item.id;
+  let status = null;
+  try {
+    status = await api(`/api/projects/${item.id}/effects`, { method: "POST", body: { start: true } });
+  } catch {
+    status = null;
+  }
+  if (listFx.id !== item.id) return;
+  if (status && status.state === "ready") {
+    playSrc(status.url, item.title || item.name);
     return;
   }
-  playSrc(item.preview_url, item.title || item.name);
+  if (status && (status.state === "queued" || status.state === "running")) {
+    if (status.progress === 0 || !listFx.told) toast("Rendering with effects — it starts playing when it is ready.");
+    listFx.told = true;
+    listFx.timer = setTimeout(() => { if (listFx.id === item.id) playPreview(item); }, 2000);
+    return;
+  }
+  listFx.told = false;
+  if (item.preview_url) {
+    playSrc(item.preview_url, item.title || item.name);
+    return;
+  }
+  toast(status && status.error ? status.error : "No render found next to this project (.wav/.mp3).", "error");
 }
 
 /* Audio uit een Logic-bundel: als er geen render naast het project staat,
@@ -3959,13 +5013,23 @@ async function fillBundleAudio(container, project) {
   const files = await bundleAudioFiles(project.id);
   if (!container.isConnected) return;
   if (!files.length) {
-    container.innerHTML = '<p class="drawer-empty">No audio files found in the bundle.</p>';
+    container.innerHTML = '<p class="drawer-empty">No bounces or recordings found: not in the project, '
+      + "not in a Bounces or Audio Files folder next to it. Bounce the song in Logic, or link a render.</p>";
     return;
   }
-  container.innerHTML = `<ul class="bundle-audio">${files.map((file) => `
+  // Geen render, wel een bounce: die is de mixdown, dus meteen als speler bovenaan.
+  const bounce = !project.preview_url && files[0].kind === "bounce" ? files[0] : null;
+  container.innerHTML = (bounce
+    ? `<div class="review-render bundle-bounce">
+        <span class="eyebrow">Bounce from Logic</span>
+        <audio class="review-audio" controls preload="none" src="${esc(bounce.url)}"></audio>
+        <span class="review-render-file" title="${esc(bounce.name)}">${esc(bounce.name)}</span>
+      </div>`
+    : "") + `<ul class="bundle-audio">${files.map((file) => `
     <li><button type="button" class="bundle-audio-item" data-play-src="${esc(file.url)}" data-play-title="${esc(file.name)}" title="${esc(file.name)}">
       <span class="bundle-audio-glyph" aria-hidden="true">▶</span>
       <span class="bundle-audio-name">${esc(file.name)}</span>
+      ${file.kind === "bounce" ? '<span class="badge accent">bounce</span>' : ""}
     </button></li>`).join("")}</ul>`;
   container.addEventListener("click", (event) => {
     const button = event.target.closest("[data-play-src]");
@@ -3975,19 +5039,39 @@ async function fillBundleAudio(container, project) {
 }
 
 function closePlayer() {
-  els.playerAudio.pause();
-  els.playerAudio.removeAttribute("src");
-  els.playerAudio.load();
+  const audio = els.playerAudio;
+  audio.pause();
+  audio.removeAttribute("src");
+  audio.load();
+  stopMiniPlayerTicker();
+  miniPlayer.dragging = false;
+  els.playerBar.classList.remove("seeking");
   els.playerBar.hidden = true;
   document.body.classList.remove("player-open");
+  els.playerFill.style.width = "0%";
+  els.playerKnob.style.left = "0%";
+  els.playerTime.textContent = "0:00 / 0:00";
+  miniPlayer.playing = false;
+  els.playerToggleIcon.textContent = "▶";
+  els.playerToggle.setAttribute("aria-label", "Play");
+  els.playerToggle.title = "Play";
+  els.playerTrack.setAttribute("aria-valuenow", "0");
+  els.playerTrack.setAttribute("aria-valuemax", "0");
+  els.playerTrack.setAttribute("aria-valuetext", "0:00");
 }
 
 function fillSettingsForm() {
   els.rootsInput.value = state.roots.join("\n");
   els.sampleRootsInput.value = state.sampleRoots.join("\n");
+  els.pluginDirsInput.value = (state.pluginDirs || []).join("\n");
   els.mappingsInput.value = state.mappings.map((m) => `${m.from} = ${m.to}`).join("\n");
   els.indexSamplesInput.checked = Boolean(state.indexSamples);
   els.exportDirInput.value = state.exportDir || "";
+  els.shareEditInput.value = state.shareAllowEdit ? "1" : "0";
+  els.shareNameInput.value = state.shareName || "";
+  els.sendEmailInput.value = state.sendEmail || "";
+  els.languageInput.value = state.language || (window.scannerI18n ? window.scannerI18n.lang : "en");
+  loadInstalledPlugins(false);
   renderIndexInfo();
   els.settingsError.hidden = true;
 }
@@ -4004,7 +5088,7 @@ function compactMessage(scan) {
 const themeDraft = { hue: 32, mode: "dark" };
 
 function themeVars(theme) {
-  return window.ScanurThemes.varsFor(theme);
+  return window.ScannerThemes.varsFor(theme);
 }
 
 function renderThemePreview() {
@@ -4020,13 +5104,13 @@ function renderThemePreview() {
 }
 
 function renderThemes() {
-  const themes = window.ScanurThemes.list();
-  const active = window.ScanurThemes.current();
-  const customCount = themes.length - window.ScanurThemes.BUILTIN.length;
+  const themes = window.ScannerThemes.list();
+  const active = window.ScannerThemes.current();
+  const customCount = themes.length - window.ScannerThemes.BUILTIN.length;
   els.themeGrid.innerHTML = themes.map((theme, index) => {
     const vars = themeVars(theme);
     const isActive = active.id === theme.id;
-    const isCustom = index >= window.ScanurThemes.BUILTIN.length;
+    const isCustom = index >= window.ScannerThemes.BUILTIN.length;
     return `<article class="theme-card${isActive ? " active" : ""}" data-theme-id="${esc(theme.id)}">
       <div class="theme-swatch" style="background:${vars["--bg"]};border-color:${vars["--line"]}">
         <span style="background:${vars["--panel-2"]}"></span>
@@ -4054,18 +5138,18 @@ function updateThemeCount(customCount) {
 }
 
 function themeCustomCount() {
-  if (!window.ScanurThemes) return 0;
-  return window.ScanurThemes.list().length - window.ScanurThemes.BUILTIN.length;
+  if (!window.ScannerThemes) return 0;
+  return window.ScannerThemes.list().length - window.ScannerThemes.BUILTIN.length;
 }
 
 function saveThemeDraft() {
-  if (!window.ScanurThemes) return;
-  const theme = window.ScanurThemes.saveCustom({
+  if (!window.ScannerThemes) return;
+  const theme = window.ScannerThemes.saveCustom({
     name: els.themeName.value || `Own theme ${themeDraft.hue}°`,
     hue: themeDraft.hue,
     mode: themeDraft.mode,
   });
-  window.ScanurThemes.apply(theme);
+  window.ScannerThemes.apply(theme);
   els.themeName.value = "";
   renderThemes();
   els.themeSavedNote.hidden = false;
@@ -4073,8 +5157,8 @@ function saveThemeDraft() {
 }
 
 function renderSurfaces() {
-  const list = window.ScanurThemes.SURFACES;
-  const active = window.ScanurThemes.surface();
+  const list = window.ScannerThemes.SURFACES;
+  const active = window.ScannerThemes.surface();
   els.surfaceModes.innerHTML = list.map((item) => `
     <button type="button" class="surface-chip${item.id === active ? " active" : ""}" data-surface-id="${esc(item.id)}" aria-pressed="${item.id === active}" title="${esc(item.hint)}">
       <span class="surface-demo" data-demo="${esc(item.id)}" aria-hidden="true"></span>
@@ -4085,8 +5169,8 @@ function renderSurfaces() {
 }
 
 function openThemes() {
-  if (!window.ScanurThemes) return;
-  const active = window.ScanurThemes.current();
+  if (!window.ScannerThemes) return;
+  const active = window.ScannerThemes.current();
   themeDraft.hue = Number(active.hue);
   themeDraft.mode = active.mode;
   els.themeName.value = "";
@@ -4096,9 +5180,9 @@ function openThemes() {
 }
 
 function useTheme(id) {
-  const theme = window.ScanurThemes.list().find((item) => item.id === id);
+  const theme = window.ScannerThemes.list().find((item) => item.id === id);
   if (!theme) return;
-  window.ScanurThemes.apply(theme);
+  window.ScannerThemes.apply(theme);
   renderThemes();
 }
 
@@ -4113,25 +5197,51 @@ function updateSettingsAction() {
   els.saveSettings.disabled = state.setupMode && !hasRoot;
 }
 
+const SETTINGS_TABS = ["folders", "scanning", "sharing", "plugins", "appearance", "backups"];
+
+function selectSettingsTab(name) {
+  const tab = SETTINGS_TABS.includes(name) ? name : "folders";
+  state.settingsTab = tab;
+  for (const button of els.settingsDialog.querySelectorAll("[data-settings-tab]")) {
+    const active = button.dataset.settingsTab === tab;
+    button.setAttribute("aria-selected", String(active));
+    button.tabIndex = active ? 0 : -1;
+  }
+  for (const pane of els.settingsDialog.querySelectorAll("[data-settings-pane]")) {
+    pane.hidden = pane.dataset.settingsPane !== tab;
+  }
+}
+
+function focusSettingsField(id) {
+  const target = document.getElementById(id);
+  if (!target || target.closest("[hidden]")) return;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: "center" });
+}
+
 function setSetupMode(enabled) {
   state.setupMode = Boolean(enabled);
   els.settingsDialog.classList.toggle("setup", state.setupMode);
-  els.settingsTitle.textContent = state.setupMode ? "Welcome to FLP Scanner" : "Settings";
+  els.settingsTitle.textContent = state.setupMode ? "Welcome to Scanner" : "Settings";
   els.setupIntro.hidden = !state.setupMode;
+  if (state.setupMode) selectSettingsTab("folders");
   updateSettingsAction();
 }
 
-function openSettings() {
+function openSettings(tab = "", focusId = "") {
   fillSettingsForm();
   setSetupMode(false);
+  selectSettingsTab(tab || state.settingsTab || "folders");
   if (!els.settingsDialog.open) els.settingsDialog.showModal();
   loadBackups();
   loadAccess();
+  if (focusId) setTimeout(() => focusSettingsField(focusId), 30);
 }
 
 function openSetup() {
   fillSettingsForm();
   setSetupMode(true);
+  selectSettingsTab("folders");
   if (!els.settingsDialog.open) els.settingsDialog.showModal();
   loadAccess();
   setTimeout(() => els.rootsInput.focus(), 0);
@@ -4224,7 +5334,7 @@ function renderAccess(data) {
   // groen vinkje.
   const systemActions = (system && system.actions) || [];
   // De lijst met mappen vult zichzelf alleen met apps die macOS al iets
-  // gevraagd heeft; deze knop laat die vraag stellen, zodat FLP Scanner er ook
+  // gevraagd heeft; deze knop laat die vraag stellen, zodat Scanner er ook
   // echt in komt te staan in plaats van alleen in Volledige schijftoegang.
   const askButton = systemActions.length
     ? `<button type="button" class="btn btn-ghost btn-mini" data-access-ask-macos title="Asks macOS about Desktop, Documents and Downloads">Ask macOS…</button>`
@@ -4267,7 +5377,7 @@ function scheduleAccessCheck() {
 
 async function askAccessFromMac() {
   try {
-    const data = await api("/api/access/ask-macos", { method: "POST" });
+    const data = await api("/api/access/ask-macos", { method: "POST", body: {} });
     if (!data.prompted) {
       toast(data.detail || "This only works on macOS.");
       return;
@@ -4276,7 +5386,7 @@ async function askAccessFromMac() {
     toast(
       refused
         ? "macOS asked. Some folders were refused — check System Settings."
-        : "macOS asked. FLP Scanner now appears under Files and Folders."
+        : "macOS asked. Scanner now appears under Files and Folders."
     );
     loadAccess();
   } catch (error) {
@@ -4292,7 +5402,7 @@ async function openAccessSystem(item) {
     // zelf toe. Eén zin voor beide zou precies het misverstand terugbrengen.
     toast(
       item === "macos-allfiles"
-        ? "Full Disk Access is open — add FLP Scanner with + if it is not in the list."
+        ? "Full Disk Access is open — add Scanner with + if it is not in the list."
         : "Files and Folders is open."
     );
   } catch (error) {
@@ -4570,7 +5680,7 @@ function renderBackups(data) {
     els.backupsInfo.textContent = `${backupCadenceText(data)} in ${data.folder || "a backups folder next to the index"}; after a successful copy ${backupRetentionText(data)}. Your labels, favorites and reviews live only in that file.`;
   }
   els.backupList.innerHTML = list.length
-    ? list.map((item) => `<li><span>${esc(item.name.replace(/^scanur-index-|\.sqlite3$/g, ""))}</span><span class="muted small">${fmtBytes(item.size)}</span></li>`).join("")
+    ? list.map((item) => `<li><span>${esc(item.name.replace(/^(scanner|scanur)-index-|\.sqlite3$/g, ""))}</span><span class="muted small">${fmtBytes(item.size)}</span></li>`).join("")
     : '<li class="muted small">No copies yet. The first one is made the next time the app starts.</li>';
 }
 
@@ -4578,7 +5688,7 @@ async function backupNow() {
   els.backupNowBtn.disabled = true;
   els.backupNowBtn.textContent = "Copying…";
   try {
-    const data = await api("/api/backups", { method: "POST" });
+    const data = await api("/api/backups", { method: "POST", body: {} });
     renderBackups(data);
     toast("Index backed up");
   } catch (error) {
@@ -4639,15 +5749,26 @@ function parseMappings(text) {
   return mappings;
 }
 
+function showSettingsError(message, tab = "", focusId = "") {
+  els.settingsError.textContent = message;
+  els.settingsError.hidden = false;
+  if (tab) selectSettingsTab(tab);
+  if (focusId) setTimeout(() => focusSettingsField(focusId), 0);
+}
+
 async function saveSettings(event) {
   event.preventDefault();
   const wasSetup = state.setupMode;
   const roots = els.rootsInput.value.split("\n").map((line) => line.trim()).filter(Boolean);
   const sampleRoots = els.sampleRootsInput.value.split("\n").map((line) => line.trim()).filter(Boolean);
   const mappings = parseMappings(els.mappingsInput.value);
+  const sendEmail = els.sendEmailInput.value.trim();
   if (!roots.length && state.setupMode) {
-    els.settingsError.textContent = "Choose your project folder via File manager… or type the path.";
-    els.settingsError.hidden = false;
+    showSettingsError("Choose your project folder via File manager… or type the path.", "folders", "rootsInput");
+    return;
+  }
+  if (sendEmail && !EMAIL_LOOKS_OK.test(sendEmail)) {
+    showSettingsError("That does not look like an email address.", "sharing", "sendEmailInput");
     return;
   }
   if (state.setupMode && roots.length) {
@@ -4658,19 +5779,16 @@ async function saveSettings(event) {
           .filter((item) => !item.readable)
           .map((item) => `${item.path}: ${String(item.error || "").replace(/\.$/, "")}`)
           .join(" · ");
-        els.settingsError.textContent = `No access to the disk: ${denied}. Choose the folder again via File manager…`;
-        els.settingsError.hidden = false;
+        showSettingsError(`No access to the disk: ${denied}. Choose the folder again via File manager…`, "folders", "rootsInput");
         return;
       }
     } catch (error) {
-      els.settingsError.textContent = error.message;
-      els.settingsError.hidden = false;
+      showSettingsError(error.message, "folders", "rootsInput");
       return;
     }
   }
   if (mappings === null) {
-    els.settingsError.textContent = "Path mappings have to look like “D:\\Samples = /mnt/share/Samples”.";
-    els.settingsError.hidden = false;
+    showSettingsError("Path mappings have to look like “D:\\Samples = /mnt/share/Samples”.", "folders", "mappingsInput");
     return;
   }
   try {
@@ -4683,8 +5801,16 @@ async function saveSettings(event) {
         index_samples: els.indexSamplesInput.checked,
         scan_speed: state.scanSpeed,
         export_dir: lastPathValue(els.exportDirInput.value),
+        share_name: els.shareNameInput.value.trim(),
+        send_email: sendEmail,
+        share_allow_edit: els.shareEditInput.value === "1",
+        plugin_dirs: els.pluginDirsInput.value.split("\n").map((line) => line.trim()).filter(Boolean),
       },
     });
+    state.pluginDirs = saved.plugin_dirs || [];
+    state.shareName = saved.share_name || "";
+    state.sendEmail = saved.send_email || "";
+    state.shareAllowEdit = Boolean(saved.share_allow_edit);
     state.roots = saved.roots;
     state.sampleRoots = saved.sample_roots;
     state.mappings = saved.mappings;
@@ -4695,9 +5821,3214 @@ async function saveSettings(event) {
     els.settingsDialog.close();
     toast(wasSetup ? "Access confirmed — settings saved." : "Settings saved.");
     startScan();
+    // De eerste keer: na het kiezen van de mappen de rondleiding.
+    if (wasSetup && !state.tourDone) setTimeout(() => window.scannerGuide.start(), 900);
   } catch (error) {
-    els.settingsError.textContent = error.message;
-    els.settingsError.hidden = false;
+    showSettingsError(error.message);
+  }
+}
+
+/* ------------------------------------------------------- muziekalbums */
+/* Een album is een geordende lijst nummers, geen map op schijf. De server
+   bewaart de volgorde en de paden; de browser speelt via
+   /api/music/tracks/<id>/audio. De speler onderaan heeft dezelfde sleepbare
+   balk als de preview-speler, maar een eigen <audio>, zodat een album kan
+   doorlopen en de preview ernaast niet in de weg zit. */
+
+const music = {
+  data: null, albumId: null, packId: null, tab: "albums",
+  index: -1, dragging: false, raf: 0, dialogId: null, packDialog: null,
+};
+
+function currentMusicPack() {
+  return (music.data && music.data.pack) || null;
+}
+
+function musicTracks() {
+  if (music.tab === "shared") return (currentMusicPack() && currentMusicPack().tracks) || [];
+  return (music.data && music.data.album && music.data.album.tracks) || [];
+}
+
+function musicFactLine(album) {
+  const count = album.track_count || 0;
+  const parts = [`${count} ${count === 1 ? "song" : "songs"}`];
+  if (album.duration) parts.push(fmtTime(album.duration));
+  if (album.artist) parts.push(album.artist);
+  if (album.from_name) parts.push(`from ${album.from_name}`);
+  if (album.missing) parts.push(`${album.missing} missing`);
+  return parts.join(" · ");
+}
+
+function musicAlbumsHtml(albums, activeId) {
+  if (!albums.length) {
+    return '<li class="empty-note">No albums yet. Make one and add your bounces, or open an album someone sent you.</li>';
+  }
+  return albums.map((album) => `
+    <li><button type="button" class="music-album${album.id === activeId ? " active" : ""}" data-music-album="${album.id}" aria-pressed="${album.id === activeId}">
+      <span class="music-album-name" title="${esc(album.name)}">${esc(album.name)}</span>
+      <span class="music-album-meta">${esc(musicFactLine(album))}</span>
+    </button></li>`).join("");
+}
+
+function musicPackMeta(pack) {
+  const count = pack.track_count || 0;
+  const parts = [];
+  if (pack.from_name) parts.push(`from ${pack.from_name}`);
+  parts.push(`${count} ${count === 1 ? "song" : "songs"}`);
+  if (pack.created_at) parts.push(fmtDate(pack.created_at));
+  return parts.join(" · ");
+}
+
+/* Wat er met de audio gebeurde toen je een album weghaalde: mee verwijderd, of
+   blijven staan omdat je eigen album hem nog gebruikt. */
+function audioGoneMessage(what, data) {
+  const count = Number(data && data.removed) || 0;
+  if (!count) return `${what}. Your own audio stayed where it was.`;
+  return `${what}, with ${count} audio file${count === 1 ? "" : "s"} from your computer.`;
+}
+
+function musicPacksHtml(packs, activeId) {
+  if (!packs.length) {
+    return '<li class="empty-note">Nothing shared with you yet. Open a zip a producer sent you and it lands here, ready to go into an album.</li>';
+  }
+  return packs.map((pack) => `
+    <li><button type="button" class="music-album${pack.id === activeId ? " active" : ""}" data-music-pack="${pack.id}" aria-pressed="${pack.id === activeId}">
+      <span class="music-album-name" title="${esc(pack.name)}">${esc(pack.name)}</span>
+      <span class="music-album-meta">${esc(musicPackMeta(pack))}</span>
+    </button></li>`).join("");
+}
+
+function musicPackHtml(pack) {
+  if (!pack) {
+    return '<div class="music-empty"><p>No shared music selected.</p>'
+      + '<p class="hint">Open a zip someone sent you with <b>⇣ Open received…</b>. Stay in this tab to listen and build an album from it.</p></div>';
+  }
+  /* Eerst bepalen of de afzender aanpassen toestaat: de trackrijen hieronder
+     gebruiken het al. */
+  const editable = Boolean(pack.allow_edit);
+  const tracks = pack.tracks || [];
+  const rows = tracks.length ? tracks.map((track, index) => {
+    const meta = [
+      track.artist,
+      track.duration ? fmtTime(track.duration) : "",
+      (track.format || "").toUpperCase(),
+      track.exists ? "" : "missing",
+    ].filter(Boolean).join(" · ");
+    return `<li class="music-track${track.exists ? "" : " missing"}">
+      <span class="music-track-index">${index + 1}</span>
+      <button type="button" class="music-track-play" data-music-track-play="${index}" aria-label="Play ${esc(track.title || track.name)}" title="Play">▶</button>
+      <span class="music-track-main">
+        <span class="music-track-name" title="${esc(track.name)}">${esc(track.title || track.name)}</span>
+        <span class="music-track-meta">${esc(meta)}</span>
+      </span>
+      <span class="music-track-actions">
+        <button type="button" class="icon-btn" data-pack-add-track="${track.id}" title="Add to album" aria-label="Add to album"${track.exists ? "" : " disabled"}>＋</button>
+        ${editable ? `<button type="button" class="icon-btn" data-pack-move="up" data-track-id="${track.id}" title="Move up" aria-label="Move up"${index === 0 ? " disabled" : ""}>↑</button>
+        <button type="button" class="icon-btn" data-pack-move="down" data-track-id="${track.id}" title="Move down" aria-label="Move down"${index === tracks.length - 1 ? " disabled" : ""}>↓</button>
+        <button type="button" class="icon-btn" data-pack-remove-track="${track.id}" title="Remove from this shared album" aria-label="Remove from this shared album">✕</button>` : ""}
+      </span>
+    </li>`;
+  }).join("") : '<li class="music-empty">This pack has no music in it.</li>';
+  const note = pack.note ? `<p class="music-album-note">“${esc(pack.note)}”</p>` : "";
+  const facts = [
+    `${tracks.length} ${tracks.length === 1 ? "song" : "songs"}`,
+    pack.duration ? fmtTime(pack.duration) : "",
+    pack.from_name ? `from ${pack.from_name}` : "",
+    pack.created_at ? fmtDate(pack.created_at) : "",
+  ].filter(Boolean).join(" · ");
+  return `<div class="music-editor-head">
+    <div class="music-editor-title">
+      <div class="eyebrow">Shared with you</div>
+      <h2 class="music-album-name">${esc(pack.name)}</h2>
+      <p class="music-album-meta">${esc(facts)}</p>
+      ${note}
+      <p class="share-badge ${editable ? "can-edit" : "read-only"}">${editable
+        ? "The sender lets you change this tracklist"
+        : "Listen-only: the sender did not allow changes"}</p>
+    </div>
+    <div class="music-editor-actions">
+      <button type="button" class="btn btn-primary btn-mini" data-pack-play-all${tracks.length ? "" : " disabled"}>▶ Play</button>
+      <button type="button" class="btn btn-ghost btn-mini" data-pack-album${tracks.length ? "" : " disabled"} title="Start a new album with every song in this pack">+ New album</button>
+      ${editable ? `<button type="button" class="btn btn-ghost btn-mini" data-pack-rename title="Rename this shared album">Rename</button>` : ""}
+      <button type="button" class="btn btn-ghost btn-mini" data-pack-add-all${tracks.length ? "" : " disabled"}>Add to album…</button>
+      <button type="button" class="icon-btn" data-pack-folder title="Show the unpacked folder" aria-label="Show the unpacked folder"${pack.folder_exists ? "" : " disabled"}>${FOLDER_ICON}</button>
+      <button type="button" class="icon-btn" data-pack-forget title="Delete this shared album and its audio from your computer" aria-label="Delete this shared album">✕</button>
+    </div>
+  </div>
+  <ol class="music-tracks">${rows}</ol>
+  <p class="hint music-pack-hint">${editable
+    ? "The sender lets you change this tracklist here: reorder with ↑ ↓ and take songs out with ✕. The audio stays on disk, and your own new album is never touched."
+    : "This is not an album yet. Add a song to an album with ＋, or make a new album from the whole pack. The sender sent it listen-only, so its tracklist stays exactly as it arrived."}</p>`;
+}
+
+function musicEditorHtml(album) {
+  if (!album) {
+    return '<div class="music-empty"><p>No album selected.</p>'
+      + '<p class="hint">Make a new album, or open one you received.</p></div>';
+  }
+  const tracks = album.tracks || [];
+  const rows = tracks.length ? tracks.map((track, index) => {
+    const meta = [
+      track.artist,
+      track.duration ? fmtTime(track.duration) : "",
+      (track.format || "").toUpperCase(),
+      track.exists ? "" : "missing",
+    ].filter(Boolean).join(" · ");
+    return `<li class="music-track${track.exists ? "" : " missing"}">
+      <span class="music-track-index">${index + 1}</span>
+      <button type="button" class="music-track-play" data-music-track-play="${index}" aria-label="Play ${esc(track.title || track.name)}" title="Play">▶</button>
+      <span class="music-track-main">
+        <span class="music-track-name" title="${esc(track.name)}">${esc(track.title || track.name)}</span>
+        <span class="music-track-meta">${esc(meta)}</span>
+      </span>
+      <span class="music-track-actions">
+        <button type="button" class="icon-btn" data-music-track-move="up" data-track-id="${track.id}" title="Move up" aria-label="Move up"${index === 0 ? " disabled" : ""}>↑</button>
+        <button type="button" class="icon-btn" data-music-track-move="down" data-track-id="${track.id}" title="Move down" aria-label="Move down"${index === tracks.length - 1 ? " disabled" : ""}>↓</button>
+        <button type="button" class="icon-btn" data-music-track-remove="${track.id}" title="Remove from this album" aria-label="Remove from this album">✕</button>
+      </span>
+    </li>`;
+  }).join("") : '<li class="music-empty">This album is empty. Add your own bounces, or a track someone sent you.</li>';
+  const note = album.note ? `<p class="music-album-note">“${esc(album.note)}”</p>` : "";
+  return `<div class="music-editor-head">
+    <div class="music-editor-title">
+      <div class="eyebrow">Album</div>
+      <h2 class="music-album-name">${esc(album.name)}</h2>
+      <p class="music-album-meta">${esc(musicFactLine(album))}</p>
+      ${note}
+    </div>
+    <div class="music-editor-actions">
+      <button type="button" class="btn btn-primary btn-mini" data-music-play-all${tracks.length ? "" : " disabled"}>▶ Play</button>
+      <label class="music-allow-edit" title="Whether the other producer may change the tracklist of this zip">
+        <input type="checkbox" data-music-allow-edit${state.shareAllowEdit ? " checked" : ""}> Let them edit
+      </label>
+      <button type="button" class="btn btn-ghost btn-mini" data-music-share${tracks.length ? "" : " disabled"} title="Make a zip in your export folder">Make zip</button>
+      <button type="button" class="btn btn-ghost btn-mini" data-send-album="${album.id}" data-send-title="${esc(album.name)}"${tracks.length ? "" : " disabled"} title="Share this album with one of your contacts over Tailscale">Tailscale share</button>
+      <button type="button" class="btn btn-ghost btn-mini" data-music-edit>Edit</button>
+      <button type="button" class="btn btn-ghost btn-mini" data-music-delete>Delete</button>
+    </div>
+  </div>
+  ${musicMaterialsHtml(album)}
+  <ol class="music-tracks">${rows}</ol>
+  <div class="music-add">
+    <button type="button" class="btn btn-ghost btn-mini" data-music-add>+ Add music…</button>
+    <button type="button" class="btn btn-ghost btn-mini" data-music-library>From library</button>
+    <span class="hint">mp3, wav, aiff, flac, m4a…</span>
+  </div>`;
+}
+
+/* Materiaal bij een album: één hoes, video's, notities en een whiteboard.
+   De hoes en de video's blijven op schijf staan; alleen het album onthoudt
+   waar ze zijn. Notities en het bord horen bij het album zelf. */
+
+function musicCoverHtml(album) {
+  const cover = album.cover;
+  if (cover) {
+    return `<figure class="music-cover has-cover">
+      <img src="${cover.url}" alt="Cover of ${esc(album.name)}" loading="lazy">
+      <figcaption>
+        <button type="button" class="btn btn-ghost btn-mini" data-music-cover-add>Replace cover…</button>
+        <button type="button" class="icon-btn" data-music-asset-remove="${cover.id}" title="Remove the cover; the image stays on disk" aria-label="Remove the cover">✕</button>
+      </figcaption>
+      ${cover.exists ? "" : '<p class="hint">That image is no longer on this disk.</p>'}
+    </figure>`;
+  }
+  return `<figure class="music-cover">
+    <div class="music-cover-empty">
+      <span class="music-cover-icon" aria-hidden="true">▣</span>
+      <span>No cover yet</span>
+    </div>
+    <figcaption><button type="button" class="btn btn-ghost btn-mini" data-music-cover-add>+ Cover…</button></figcaption>
+  </figure>`;
+}
+
+function musicNotesHtml(album) {
+  const notes = album.notes || [];
+  const rows = notes.map((note) => `<li class="music-note" data-note-id="${note.id}">
+      <div class="music-note-head">
+        <span class="music-note-date">${esc(fmtDate(note.created_at))}</span>
+        <span class="music-note-actions">
+          <button type="button" class="icon-btn" data-music-note-edit="${note.id}" title="Edit this note" aria-label="Edit this note">✎</button>
+          <button type="button" class="icon-btn" data-music-note-remove="${note.id}" title="Delete this note" aria-label="Delete this note">✕</button>
+        </span>
+      </div>
+      <p class="music-note-body">${esc(note.body)}</p>
+    </li>`).join("");
+  return `<ul class="music-notes">${rows || '<li class="empty-note">No notes yet. Write down what needs to change and it stays with this album.</li>'}</ul>`;
+}
+
+function musicVideosHtml(album) {
+  const videos = album.videos || [];
+  const rows = videos.map((video) => `<li class="music-video${video.exists ? "" : " missing"}">
+      ${video.exists
+        ? `<video controls preload="metadata" src="${video.url}"></video>`
+        : '<div class="music-video-missing">That video is no longer on this disk.</div>'}
+      <div class="music-video-meta">
+        <span class="music-video-name" title="${esc(video.name)}">${esc(video.name)}</span>
+        <button type="button" class="icon-btn" data-music-asset-remove="${video.id}" title="Remove from this album; the file stays" aria-label="Remove this video">✕</button>
+      </div>
+    </li>`).join("");
+  return `<ul class="music-videos">${rows || '<li class="empty-note">No footage yet. Add a clip you want to use for this album.</li>'}</ul>`;
+}
+
+function musicMaterialsHtml(album) {
+  const noteCount = (album.notes || []).length;
+  const videoCount = (album.videos || []).length;
+  const boardData = (album.board && album.board.data) || null;
+  const boardCount = boardData
+    ? (boardData.strokes || []).length + (boardData.ideas || []).length : 0;
+  return `<div class="music-materials">
+    ${musicCoverHtml(album)}
+    <div class="music-materials-main">
+      <section class="music-material">
+        <div class="music-material-head">
+          <h3>Notes <span class="count">${noteCount || ""}</span></h3>
+          <span class="hint">Only for you: these stay in Scanner and do not travel with the zip.</span>
+        </div>
+        <div class="music-note-compose">
+          <textarea id="musicNoteInput" rows="2" maxlength="2000" placeholder="What needs to change, which take wins, the deadline…"></textarea>
+          <button type="button" class="btn btn-ghost btn-mini" data-music-note-add>Add note</button>
+        </div>
+        ${musicNotesHtml(album)}
+      </section>
+      <section class="music-material">
+        <div class="music-material-head">
+          <h3>Video footage <span class="count">${videoCount || ""}</span></h3>
+          <button type="button" class="btn btn-ghost btn-mini" data-music-video-add>+ Video…</button>
+        </div>
+        ${musicVideosHtml(album)}
+      </section>
+      <section class="music-material">
+        <div class="music-material-head">
+          <h3>Whiteboard <span class="count">${boardCount || ""}</span></h3>
+          <button type="button" class="btn btn-ghost btn-mini" data-music-board>Open whiteboard</button>
+        </div>
+        <p class="hint">Sketch the arrangement, drop ideas on the board and drag them where they belong. It is saved with the album.</p>
+      </section>
+    </div>
+  </div>`;
+}
+
+/* -------------------------------------------------------- whiteboard */
+/* Het bord is een canvas met vaste maten (1600×960), zodat een tekening op
+   elke schermbreedte op dezelfde plek staat: de browser schaalt het canvas
+   en de ideekaartjes mee. Streken en tekst gaan als JSON naar de index. */
+
+const board = {
+  albumId: null, strokes: [], ideas: [], tool: "pen", color: "#111827", width: 3,
+  drawing: null, dragging: null, dirty: false,
+};
+
+const BOARD_W = 1600;
+const BOARD_H = 960;
+
+function boardCtx() {
+  return els.boardCanvas.getContext("2d");
+}
+
+function boardStroke(stroke) {
+  if (!stroke || !stroke.p || stroke.p.length < 2) return;
+  const ctx = boardCtx();
+  const erase = stroke.c === "erase";
+  ctx.save();
+  ctx.globalCompositeOperation = erase ? "destination-out" : "source-over";
+  ctx.strokeStyle = erase ? "#000" : stroke.c;
+  ctx.lineWidth = stroke.w;
+  ctx.beginPath();
+  ctx.moveTo(stroke.p[0][0], stroke.p[0][1]);
+  for (let index = 1; index < stroke.p.length; index += 1) {
+    ctx.lineTo(stroke.p[index][0], stroke.p[index][1]);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function boardRender() {
+  const canvas = els.boardCanvas;
+  const ctx = boardCtx();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (const stroke of board.strokes) boardStroke(stroke);
+  if (board.drawing) boardStroke(board.drawing);
+}
+
+function boardIdeasRender() {
+  els.boardIdeas.innerHTML = board.ideas.map((idea, index) => `
+    <div class="board-idea" data-board-idea="${index}" style="left:${(idea.x / BOARD_W) * 100}%;top:${(idea.y / BOARD_H) * 100}%;--idea:${esc(idea.c || "#ffe066")}">
+      <span class="board-idea-grip" title="Drag this idea" aria-hidden="true">⠿</span>
+      <textarea class="board-idea-text" rows="2" maxlength="400" data-board-idea-text="${index}" aria-label="Idea" placeholder="An idea…">${esc(idea.text || "")}</textarea>
+      <button type="button" class="icon-btn board-idea-remove" data-board-idea-remove="${index}" aria-label="Remove this idea">✕</button>
+    </div>`).join("");
+}
+
+function boardMarkDirty() {
+  board.dirty = true;
+  els.boardStatus.textContent = "Unsaved changes";
+}
+
+function boardToolUi() {
+  for (const swatch of els.boardColors.querySelectorAll("[data-board-color]")) {
+    swatch.setAttribute("aria-pressed", String(swatch.dataset.boardColor === board.color));
+  }
+  for (const button of els.boardDialog.querySelectorAll("[data-board-size]")) {
+    button.setAttribute("aria-pressed", String(Number(button.dataset.boardSize) === board.width));
+  }
+  for (const button of els.boardDialog.querySelectorAll("[data-board-mode]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.boardMode === board.tool));
+  }
+}
+
+function boardPoint(event) {
+  const canvas = els.boardCanvas;
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return [0, 0];
+  return [
+    Math.round(((event.clientX - rect.left) / rect.width) * canvas.width * 10) / 10,
+    Math.round(((event.clientY - rect.top) / rect.height) * canvas.height * 10) / 10,
+  ];
+}
+
+function boardDown(event) {
+  if (event.button !== undefined && event.button !== 0) return;
+  event.preventDefault();
+  try {
+    els.boardCanvas.setPointerCapture?.(event.pointerId);
+  } catch {
+    /* Een synthetische aanwijzer heeft geen capture; tekenen werkt ook zonder. */
+  }
+  const erase = board.tool === "erase";
+  board.drawing = {
+    c: erase ? "erase" : board.color,
+    w: erase ? board.width * 4 : board.width,
+    p: [boardPoint(event)],
+  };
+  board.dirty = true;
+}
+
+function boardMove(event) {
+  if (!board.drawing) return;
+  const point = boardPoint(event);
+  const last = board.drawing.p[board.drawing.p.length - 1];
+  if (Math.abs(point[0] - last[0]) < 1 && Math.abs(point[1] - last[1]) < 1) return;
+  board.drawing.p.push(point);
+  boardRender();
+}
+
+function boardUp() {
+  if (!board.drawing) return;
+  if (board.drawing.p.length < 2) {
+    board.drawing.p.push([...board.drawing.p[0]]);
+  }
+  board.strokes.push(board.drawing);
+  board.drawing = null;
+  boardRender();
+  boardMarkDirty();
+}
+
+function boardIdeaDown(event) {
+  const grip = event.target.closest(".board-idea-grip");
+  if (!grip) return;
+  const card = grip.closest(".board-idea");
+  if (!card) return;
+  const index = Number(card.dataset.boardIdea);
+  const rect = els.boardCanvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const idea = board.ideas[index];
+  if (!idea) return;
+  event.preventDefault();
+  board.dragging = {
+    index, card, idea,
+    scaleX: BOARD_W / rect.width,
+    scaleY: BOARD_H / rect.height,
+    startX: event.clientX, startY: event.clientY,
+    x: idea.x, y: idea.y,
+  };
+  window.addEventListener("pointermove", boardIdeaMove);
+  window.addEventListener("pointerup", boardIdeaUp);
+}
+
+function boardIdeaMove(event) {
+  const drag = board.dragging;
+  if (!drag) return;
+  const idea = drag.idea;
+  idea.x = Math.max(0, Math.min(BOARD_W - 190, drag.x + (event.clientX - drag.startX) * drag.scaleX));
+  idea.y = Math.max(0, Math.min(BOARD_H - 80, drag.y + (event.clientY - drag.startY) * drag.scaleY));
+  drag.card.style.left = `${(idea.x / BOARD_W) * 100}%`;
+  drag.card.style.top = `${(idea.y / BOARD_H) * 100}%`;
+  board.dirty = true;
+}
+
+function boardIdeaUp() {
+  board.dragging = null;
+  window.removeEventListener("pointermove", boardIdeaMove);
+  window.removeEventListener("pointerup", boardIdeaUp);
+  boardMarkDirty();
+}
+
+function boardAddIdea() {
+  board.ideas.push({
+    x: 60 + (board.ideas.length % 5) * 40,
+    y: 60 + (board.ideas.length % 4) * 40,
+    text: "", c: "#ffe066",
+  });
+  boardIdeasRender();
+  boardMarkDirty();
+  const field = els.boardIdeas.querySelector(`[data-board-idea-text="${board.ideas.length - 1}"]`);
+  if (field) field.focus();
+}
+
+function openBoard(album) {
+  if (!album) return;
+  const data = (album.board && album.board.data) || {};
+  board.albumId = album.id;
+  board.strokes = (Array.isArray(data.strokes) ? data.strokes : []).map((stroke) => ({
+    c: stroke.c || "#111827",
+    w: Number(stroke.w) || 3,
+    p: (stroke.p || []).map((point) => [Number(point[0]) || 0, Number(point[1]) || 0]),
+  }));
+  board.ideas = (Array.isArray(data.ideas) ? data.ideas : []).map((idea) => ({
+    x: Number(idea.x) || 0, y: Number(idea.y) || 0,
+    text: String(idea.text || ""), c: idea.c || "#ffe066",
+  }));
+  board.tool = "pen";
+  board.width = 3;
+  board.color = "#111827";
+  board.drawing = null;
+  board.dragging = null;
+  board.dirty = false;
+  els.boardTitle.textContent = `Whiteboard — ${album.name}`;
+  els.boardStatus.textContent = album.board && album.board.updated_at
+    ? `Saved ${fmtDate(album.board.updated_at)}` : "Not saved yet";
+  boardRender();
+  boardIdeasRender();
+  boardToolUi();
+  if (!els.boardDialog.open) els.boardDialog.showModal();
+}
+
+async function saveBoard() {
+  if (!board.albumId) return;
+  els.boardSave.disabled = true;
+  try {
+    const ideas = board.ideas.filter((idea) => idea.text.trim());
+    const data = await api(`/api/music/albums/${board.albumId}/board`, {
+      method: "POST",
+      body: { board: { strokes: board.strokes, ideas } },
+    });
+    board.dirty = false;
+    els.boardStatus.textContent = `Saved ${fmtDate(data.updated_at)}`;
+    if (music.data && music.data.album && music.data.album.id === board.albumId) {
+      music.data.album.board = { data: data.board, updated_at: data.updated_at };
+    }
+    toast("Whiteboard saved.");
+  } catch (error) {
+    toast(error.message, "error");
+  } finally {
+    els.boardSave.disabled = false;
+  }
+}
+
+/* -------------------------------------------------- zoeken op audionaam */
+/* Naast je muziekkraam doorzoekt dit de audio-index: elk bestand dat de
+   audioscan vond. Zo vind je een oude bounce of sample op naam terug, ook als
+   hij nog in geen album zit. */
+
+let musicSearchTimer = 0;
+
+function musicSearchResultsHtml(data) {
+  const items = (data && data.items) || [];
+  if (!items.length) {
+    return `<li class="empty-note">Nothing found for “${esc((data && data.term) || "")}”. Try a shorter word, or add the file with <b>+ Add music…</b>.</li>`;
+  }
+  return items.map((item) => {
+    const meta = [
+      item.artist,
+      item.duration ? fmtTime(item.duration) : "",
+      (item.format || "").toUpperCase(),
+      item.kind === "file" ? (item.dir || "on this disk") : "in your music",
+    ].filter(Boolean).join(" · ");
+    const key = item.kind === "track" ? `track:${item.id}` : `file:${item.audio_id}`;
+    return `<li class="music-library-item${item.kind === "file" ? " on-disk" : ""}">
+      <span class="music-library-main">
+        <span class="music-library-name" title="${esc(item.name)}">${esc(item.title || item.name)}</span>
+        <span class="music-library-meta">${esc(meta)}</span>
+      </span>
+      <button type="button" class="btn btn-ghost btn-mini" data-music-search-add="${key}">Add</button>
+    </li>`;
+  }).join("");
+}
+
+async function runMusicSearch(term) {
+  const text = String(term || "").trim();
+  if (text.length < 2) {
+    els.musicLibraryResults.hidden = true;
+    els.musicLibraryResults.innerHTML = "";
+    els.musicLibrarySearchHint.hidden = true;
+    els.musicLibraryList.hidden = false;
+    return;
+  }
+  try {
+    const data = await api(`/api/music/search?q=${encodeURIComponent(text)}`);
+    els.musicLibraryResults.innerHTML = musicSearchResultsHtml(data);
+    els.musicLibraryResults.hidden = false;
+    els.musicLibraryList.hidden = true;
+    els.musicLibrarySearchHint.hidden = false;
+    els.musicLibrarySearchHint.textContent = `${data.total} result${data.total === 1 ? "" : "s"} by name, in your music and in the audio index.`;
+  } catch (error) {
+    toast(error.message, "error");
+  }
+}
+
+async function addMusicSearchResult(button) {
+  if (!music.albumId) {
+    toast("Choose an album first.", "error");
+    return;
+  }
+  const [kind, rawId] = String(button.dataset.musicSearchAdd || "").split(":");
+  const id = Number(rawId);
+  if (!Number.isFinite(id) || id <= 0) return;
+  button.disabled = true;
+  try {
+    const album = kind === "file"
+      ? await api(`/api/music/albums/${music.albumId}/add`, { method: "POST", body: { audio_id: id } })
+      : await api(`/api/music/albums/${music.albumId}/tracks`, { method: "POST", body: { track_ids: [id] } });
+    if (album) {
+      music.data.album = album;
+      const listAlbum = music.data.albums.find((item) => item.id === album.id);
+      if (listAlbum) {
+        listAlbum.track_count = album.track_count;
+        listAlbum.duration = album.duration;
+      }
+      renderMusic();
+      renderMusicLibrary();
+      await runMusicSearch(els.musicLibrarySearch.value);
+      toast(`Added to “${album.name}”.`);
+    }
+  } catch (error) {
+    toast(error.message, "error");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+/* ------------------------------------------------- albummateriaal-acties */
+
+async function pickMusicAsset(kind, button) {
+  if (!music.albumId) return;
+  button.disabled = true;
+  try {
+    const result = await api(`/api/music/albums/${music.albumId}/assets`, {
+      method: "POST", body: { kind },
+    });
+    if (result.cancelled) return;
+    if (result.errors && result.errors.length) toast(result.errors[0], "error");
+    if (result.album) {
+      music.data.album = result.album;
+      renderMusic();
+      toast(kind === "cover" ? "Cover added." : `${result.added} video${result.added === 1 ? "" : "s"} added.`);
+    }
+  } catch (error) {
+    toast(error.message, "error");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function removeMusicAsset(button) {
+  if (!music.albumId) return;
+  if (!window.confirm("Remove this from the album? The file stays on disk.")) return;
+  button.disabled = true;
+  try {
+    const album = await api(
+      `/api/music/albums/${music.albumId}/assets/${button.dataset.musicAssetRemove}`,
+      { method: "DELETE" },
+    );
+    if (album) {
+      music.data.album = album;
+      renderMusic();
+      toast("Removed from the album; the file was left alone.");
+    }
+  } catch (error) {
+    toast(error.message, "error");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function addMusicNote(button) {
+  if (!music.albumId) return;
+  const field = $("musicNoteInput");
+  const body = field ? field.value.trim() : "";
+  if (!body) {
+    if (field) field.focus();
+    return;
+  }
+  button.disabled = true;
+  try {
+    const album = await api(`/api/music/albums/${music.albumId}/notes`, {
+      method: "POST", body: { body },
+    });
+    if (album) {
+      music.data.album = album;
+      renderMusic();
+      toast("Note added.");
+    }
+  } catch (error) {
+    toast(error.message, "error");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function startNoteEdit(noteId) {
+  const item = els.musicEditor.querySelector(`[data-note-id="${noteId}"]`);
+  if (!item) return;
+  const body = item.querySelector(".music-note-body");
+  if (!body) return;
+  const text = body.textContent;
+  body.outerHTML = `<div class="music-note-edit">
+      <textarea rows="3" maxlength="2000" data-note-edit-field="${noteId}">${esc(text)}</textarea>
+      <span class="music-note-edit-actions">
+        <button type="button" class="btn btn-primary btn-mini" data-music-note-save="${noteId}">Save</button>
+        <button type="button" class="btn btn-ghost btn-mini" data-music-note-cancel="${noteId}">Cancel</button>
+      </span>
+    </div>`;
+  const field = item.querySelector(`[data-note-edit-field="${noteId}"]`);
+  if (field) field.focus();
+}
+
+async function saveNoteEdit(noteId) {
+  const field = els.musicEditor.querySelector(`[data-note-edit-field="${noteId}"]`);
+  const body = field ? field.value.trim() : "";
+  if (!body) {
+    if (field) field.focus();
+    return;
+  }
+  try {
+    const album = await api(`/api/music/notes/${noteId}`, { method: "PATCH", body: { body } });
+    if (album) {
+      music.data.album = album;
+      renderMusic();
+      toast("Note saved.");
+    }
+  } catch (error) {
+    toast(error.message, "error");
+  }
+}
+
+async function removeMusicNote(noteId) {
+  if (!window.confirm("Delete this note?")) return;
+  try {
+    const album = await api(`/api/music/notes/${noteId}`, { method: "DELETE" });
+    if (album) {
+      music.data.album = album;
+      renderMusic();
+      toast("Note deleted.");
+    }
+  } catch (error) {
+    toast(error.message, "error");
+  }
+}
+
+function renderMusic(data) {
+  if (data) music.data = data;
+  const albums = (music.data && music.data.albums) || [];
+  const packs = (music.data && music.data.packs) || [];
+  const album = music.data && music.data.album;
+  const pack = currentMusicPack();
+  music.albumId = album ? album.id : null;
+  music.packId = pack ? pack.id : null;
+  els.musicAlbums.innerHTML = musicAlbumsHtml(albums, music.albumId);
+  els.musicPacks.innerHTML = musicPacksHtml(packs, music.packId);
+  const sharedTab = music.tab === "shared";
+  els.musicAlbumsPanel.hidden = sharedTab;
+  els.musicPacksPanel.hidden = !sharedTab;
+  els.musicTabAlbums.classList.toggle("active", !sharedTab);
+  els.musicTabShared.classList.toggle("active", sharedTab);
+  els.musicTabAlbums.setAttribute("aria-selected", String(!sharedTab));
+  els.musicTabShared.setAttribute("aria-selected", String(sharedTab));
+  els.musicEditor.innerHTML = sharedTab ? musicPackHtml(pack) : musicEditorHtml(album);
+  els.countMusicAlbums.textContent = albums.length || "";
+  els.countMusicPacks.textContent = packs.length || "";
+  els.countMusic.textContent = albums.length || "";
+  if (data && data.counts) state.musicCounts = data.counts;
+  if (sharedTab) {
+    if (!packs.length) {
+      els.musicAlbumsHint.textContent = "Music another producer sends you lands here. It is not an album yet: listen, then add what you want.";
+    } else {
+      const inbox = music.data.inbox ? ` Received zips are unpacked in ${music.data.inbox}.` : "";
+      els.musicAlbumsHint.textContent = `Shared music is unpacked into a folder of its own.${inbox}`;
+    }
+  } else if (!albums.length) {
+    els.musicAlbumsHint.textContent = "Albums are kept in your index; the audio stays where it is on disk.";
+  } else if (!state.exportDir) {
+    els.musicAlbumsHint.textContent = "Choose an export folder in Settings → Sharing to share an album as a zip.";
+  } else {
+    els.musicAlbumsHint.textContent = "Make zip puts the album in your export folder, ready for WeTransfer.";
+  }
+}
+
+async function loadMusicPage(albumId, packId, tab) {
+  if (!state.peers) refreshPeers();
+  if (tab) music.tab = tab;
+  const wantedAlbum = albumId !== undefined && albumId !== null ? albumId : music.albumId;
+  const wantedPack = packId !== undefined && packId !== null ? packId : music.packId;
+  const params = new URLSearchParams();
+  if (wantedAlbum) params.set("album", wantedAlbum);
+  if (wantedPack) params.set("pack", wantedPack);
+  const query = params.toString();
+  try {
+    renderMusic(await api(`/api/music${query ? `?${query}` : ""}`));
+  } catch (error) {
+    els.musicAlbums.innerHTML = "";
+    els.musicPacks.innerHTML = "";
+    els.musicEditor.innerHTML = `<p class="drawer-empty">${esc(error.message)}</p>`;
+    toast(error.message, "error");
+  }
+}
+
+async function selectMusicTab(tab) {
+  if (music.tab === tab) return;
+  stopMusicPlayback();
+  music.tab = tab;
+  await loadMusicPage(undefined, undefined, tab);
+}
+
+function musicDuration() {
+  const audio = els.musicAudio;
+  if (Number.isFinite(audio.duration) && audio.duration > 0) return audio.duration;
+  const track = musicTracks()[music.index];
+  return track && track.duration ? track.duration : 0;
+}
+
+function updateMusicPlayer() {
+  const audio = els.musicAudio;
+  const duration = musicDuration();
+  const current = Math.min(duration, Math.max(0, Number(audio.currentTime) || 0));
+  const percent = duration ? (current / duration) * 100 : 0;
+  els.musicFill.style.width = `${percent}%`;
+  els.musicKnob.style.left = `${percent}%`;
+  els.musicTime.textContent = `${fmtTime(current)} / ${fmtTime(duration)}`;
+  els.musicTrackBar.setAttribute("aria-valuemax", String(Math.round(duration)));
+  els.musicTrackBar.setAttribute("aria-valuenow", String(Math.round(current)));
+  els.musicTrackBar.setAttribute("aria-valuetext", `${fmtTime(current)} / ${fmtTime(duration)}`);
+  const playing = !audio.paused && !audio.ended;
+  els.musicToggleIcon.textContent = playing ? "❚❚" : "▶";
+  els.musicToggle.setAttribute("aria-label", playing ? "Pause" : "Play");
+  els.musicToggle.title = playing ? "Pause" : "Play";
+  const track = musicTracks()[music.index];
+  els.musicNow.textContent = track ? (track.title || track.name) : "–";
+}
+
+function stopMusicTicker() {
+  if (music.raf) cancelAnimationFrame(music.raf);
+  music.raf = 0;
+}
+
+function startMusicTicker() {
+  stopMusicTicker();
+  const tick = () => {
+    if (els.musicPlayerBar.hidden) {
+      music.raf = 0;
+      return;
+    }
+    updateMusicPlayer();
+    music.raf = requestAnimationFrame(tick);
+  };
+  music.raf = requestAnimationFrame(tick);
+}
+
+function stopMusicPlayback() {
+  const audio = els.musicAudio;
+  if (!audio) return;
+  audio.pause();
+  audio.removeAttribute("src");
+  audio.load();
+  stopMusicTicker();
+  music.index = -1;
+  music.dragging = false;
+  els.musicPlayerBar.hidden = true;
+  els.musicPlayerBar.classList.remove("seeking");
+  document.body.classList.remove("music-open");
+  els.musicFill.style.width = "0%";
+  els.musicKnob.style.left = "0%";
+  els.musicTime.textContent = "0:00 / 0:00";
+  els.musicToggleIcon.textContent = "▶";
+  els.musicNow.textContent = "–";
+  els.musicTrackBar.setAttribute("aria-valuenow", "0");
+  els.musicTrackBar.setAttribute("aria-valuemax", "0");
+}
+
+function playMusicTrack(index, restart = false) {
+  const track = musicTracks()[index];
+  if (!track) return;
+  if (!track.exists) {
+    toast("That file is no longer on this disk.", "error");
+    return;
+  }
+  const audio = els.musicAudio;
+  closePlayer();
+  if (!restart && music.index === index && audio.src.endsWith(track.url)) {
+    if (audio.paused) audio.play().catch(() => toast("The audio could not be played.", "error"));
+    else audio.pause();
+    return;
+  }
+  music.index = index;
+  audio.src = track.url;
+  els.musicPlayerBar.hidden = false;
+  document.body.classList.add("music-open");
+  updateMusicPlayer();
+  startMusicTicker();
+  audio.play().catch(() => toast("The audio could not be played.", "error"));
+}
+
+function musicStep(delta) {
+  const tracks = musicTracks();
+  if (!tracks.length) return;
+  const base = music.index >= 0 ? music.index : 0;
+  playMusicTrack((base + delta + tracks.length) % tracks.length, true);
+}
+
+function musicFraction(event) {
+  const rect = els.musicTrackBar.getBoundingClientRect();
+  if (!rect.width) return 0;
+  return Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+}
+
+function musicSeek(fraction) {
+  const duration = musicDuration();
+  if (!duration) return;
+  els.musicAudio.currentTime = Math.max(0, Math.min(duration - 0.01, fraction * duration));
+  updateMusicPlayer();
+}
+
+function moveMusicSeek(event) {
+  if (music.dragging) musicSeek(musicFraction(event));
+}
+
+function endMusicSeek() {
+  if (!music.dragging) return;
+  music.dragging = false;
+  els.musicPlayerBar.classList.remove("seeking");
+  window.removeEventListener("pointermove", moveMusicSeek);
+  window.removeEventListener("pointerup", endMusicSeek);
+  window.removeEventListener("pointercancel", endMusicSeek);
+  updateMusicPlayer();
+}
+
+function startMusicSeek(event) {
+  if (music.dragging) return;
+  if (event.button !== undefined && event.button !== 0) return;
+  if (!musicDuration()) return;
+  event.preventDefault();
+  music.dragging = true;
+  els.musicPlayerBar.classList.add("seeking");
+  els.musicTrackBar.focus({ preventScroll: true });
+  try {
+    els.musicTrackBar.setPointerCapture?.(event.pointerId);
+  } catch {
+    /* Een synthetische aanwijzer heeft geen capture; slepen werkt ook zonder. */
+  }
+  window.addEventListener("pointermove", moveMusicSeek);
+  window.addEventListener("pointerup", endMusicSeek);
+  window.addEventListener("pointercancel", endMusicSeek);
+  musicSeek(musicFraction(event));
+}
+
+function onMusicSeekKey(event) {
+  const duration = musicDuration();
+  if (!duration) return;
+  const audio = els.musicAudio;
+  const step = event.shiftKey ? 15 : 5;
+  let target = null;
+  if (event.key === "ArrowRight" || event.key === "ArrowUp") target = audio.currentTime + step;
+  else if (event.key === "ArrowLeft" || event.key === "ArrowDown") target = Math.max(0, audio.currentTime - step);
+  else if (event.key === "Home") target = 0;
+  else if (event.key === "End") target = duration;
+  else if (event.key === " " || event.key === "Spacebar") {
+    event.preventDefault();
+    event.stopPropagation();
+    if (audio.paused) audio.play().catch(() => {});
+    else audio.pause();
+    return;
+  }
+  if (target === null) return;
+  event.preventDefault();
+  event.stopPropagation();
+  audio.currentTime = Math.max(0, Math.min(duration, target));
+  updateMusicPlayer();
+}
+
+function renderMusicLibrary() {
+  const library = (music.data && music.data.library) || [];
+  const inAlbum = new Set(musicTracks().map((track) => track.id));
+  els.musicLibraryList.innerHTML = library.length ? library.map((track) => {
+    const added = inAlbum.has(track.id);
+    const shared = track.shared ? (track.shared_from ? `shared from ${track.shared_from}` : "shared with you") : "";
+    const meta = [
+      track.artist,
+      track.duration ? fmtTime(track.duration) : "",
+      (track.format || "").toUpperCase(),
+      shared,
+      track.exists ? "" : "missing",
+    ].filter(Boolean).join(" · ");
+    return `<li class="music-library-item${track.exists ? "" : " missing"}">
+      <span class="music-library-main">
+        <span class="music-library-name" title="${esc(track.name)}">${esc(track.title || track.name)}</span>
+        <span class="music-library-meta">${esc(meta)}</span>
+      </span>
+      <button type="button" class="btn btn-ghost btn-mini" data-music-lib-add="${track.id}"${added || !track.exists ? " disabled" : ""}>${added ? "Added" : "Add"}</button>
+    </li>`;
+  }).join("") : '<li class="empty-note">Your music is empty. Add a file to an album first.</li>';
+}
+
+function openMusicLibrary() {
+  renderMusicLibrary();
+  if (!els.musicLibraryDialog.open) els.musicLibraryDialog.showModal();
+}
+
+function openAlbumDialog(album) {
+  music.dialogId = album ? album.id : null;
+  els.albumDialogTitle.textContent = album ? "Edit album" : "New album";
+  els.albumName.value = album ? album.name : "";
+  els.albumArtist.value = album ? (album.artist || "") : (state.shareName || "");
+  els.albumNote.value = album ? (album.note || "") : "";
+  els.albumError.hidden = true;
+  els.albumError.textContent = "";
+  els.albumSave.textContent = album ? "Save" : "Create album";
+  if (!els.albumDialog.open) els.albumDialog.showModal();
+  els.albumName.focus();
+}
+
+async function saveAlbum(event) {
+  event.preventDefault();
+  const name = els.albumName.value.trim();
+  if (!name) {
+    els.albumError.textContent = "Give the album a name.";
+    els.albumError.hidden = false;
+    els.albumName.focus();
+    return;
+  }
+  const body = { name, artist: els.albumArtist.value.trim(), note: els.albumNote.value.trim() };
+  els.albumSave.disabled = true;
+  try {
+    const album = music.dialogId
+      ? await api(`/api/music/albums/${music.dialogId}`, { method: "PATCH", body })
+      : await api("/api/music/albums", { method: "POST", body });
+    els.albumDialog.close();
+    stopMusicPlayback();
+    await loadMusicPage(album.id, undefined, "albums");
+  } catch (error) {
+    els.albumError.textContent = error.message;
+    els.albumError.hidden = false;
+  } finally {
+    els.albumSave.disabled = false;
+  }
+}
+
+/* Een nummer uit een gedeeld pakket in een album zetten: bestaand album
+   kiezen, of meteen een nieuw album maken. Zo bouw je een collab-album uit
+   wat je van iemand kreeg zonder eerst iets te kopiëren. */
+
+function syncPackAlbumNew(focus = false) {
+  const isNew = els.packAlbumSelect.value === "new";
+  els.packAlbumNew.hidden = !isNew;
+  if (isNew && focus) els.packAlbumName.focus();
+}
+
+function openPackAlbumDialog(trackIds, info, defaultName = "") {
+  const ids = (trackIds || []).map(Number).filter((id) => Number.isFinite(id) && id > 0);
+  if (!ids.length) return;
+  music.packDialog = { trackIds: ids };
+  const albums = (music.data && music.data.albums) || [];
+  els.packAlbumInfo.textContent = info
+    || `Adding ${ids.length} ${ids.length === 1 ? "song" : "songs"}.`;
+  els.packAlbumSelect.innerHTML = albums.map((album) =>
+    `<option value="${album.id}">${esc(album.name)}${album.track_count ? ` · ${album.track_count}` : ""}</option>`
+  ).join("") + '<option value="new">+ New album…</option>';
+  els.packAlbumSelect.value = albums.length ? String(albums[0].id) : "new";
+  els.packAlbumName.value = defaultName;
+  els.packAlbumArtist.value = state.shareName || "";
+  els.packAlbumError.hidden = true;
+  els.packAlbumError.textContent = "";
+  els.packAlbumSubmit.textContent = `Add ${ids.length === 1 ? "song" : `${ids.length} songs`}`;
+  syncPackAlbumNew();
+  if (!els.packAlbumDialog.open) els.packAlbumDialog.showModal();
+}
+
+async function savePackAlbum(event) {
+  event.preventDefault();
+  const pending = music.packDialog;
+  if (!pending) return;
+  const choice = els.packAlbumSelect.value;
+  const name = els.packAlbumName.value.trim();
+  if (choice === "new" && !name) {
+    els.packAlbumError.textContent = "Give the new album a name.";
+    els.packAlbumError.hidden = false;
+    els.packAlbumName.focus();
+    return;
+  }
+  els.packAlbumSubmit.disabled = true;
+  try {
+    let albumId = Number(choice);
+    if (choice === "new") {
+      const created = await api("/api/music/albums", {
+        method: "POST",
+        body: { name, artist: els.packAlbumArtist.value.trim() },
+      });
+      albumId = created.id;
+    }
+    const album = await api(`/api/music/albums/${albumId}/tracks`, {
+      method: "POST",
+      body: { track_ids: pending.trackIds },
+    });
+    els.packAlbumDialog.close();
+    music.packDialog = null;
+    stopMusicPlayback();
+    toast(`Added ${pending.trackIds.length === 1 ? "the song" : `${pending.trackIds.length} songs`} to “${album.name}”.`);
+    await loadMusicPage(album.id, undefined, "albums");
+  } catch (error) {
+    els.packAlbumError.textContent = error.message;
+    els.packAlbumError.hidden = false;
+  } finally {
+    els.packAlbumSubmit.disabled = false;
+  }
+}
+
+/* Een selectie delen zonder eerst een album te maken. Dezelfde zip als een
+   album, met dezelfde veilige controle aan de andere kant. */
+
+function musicShareRowsHtml() {
+  const library = (music.data && music.data.library) || [];
+  if (!library.length) {
+    return '<li class="empty-note">No music yet. Add a bounce or a demo to an album first, then share it here.</li>';
+  }
+  return library.map((track) => {
+    const shared = track.shared ? (track.shared_from ? `shared from ${track.shared_from}` : "shared with you") : "";
+    const meta = [
+      track.artist,
+      track.duration ? fmtTime(track.duration) : "",
+      (track.format || "").toUpperCase(),
+      shared,
+      track.exists ? "" : "missing",
+    ].filter(Boolean).join(" · ");
+    return `<li class="music-library-item${track.exists ? "" : " missing"}">
+      <label class="music-pick">
+        <input type="checkbox" data-music-share-track="${track.id}"${track.exists ? "" : " disabled"}>
+        <span class="music-library-main">
+          <span class="music-library-name" title="${esc(track.name)}">${esc(track.title || track.name)}</span>
+          <span class="music-library-meta">${esc(meta)}</span>
+        </span>
+      </label>
+    </li>`;
+  }).join("");
+}
+
+function musicShareChecked() {
+  return [...els.musicShareList.querySelectorAll("[data-music-share-track]:checked")]
+    .map((box) => Number(box.dataset.musicShareTrack));
+}
+
+function refreshMusicShareCount() {
+  const count = musicShareChecked().length;
+  els.musicShareCount.textContent = count ? `${count}` : "";
+  els.musicShareSubmit.disabled = !count;
+}
+
+async function openMusicShareDialog() {
+  els.musicShareList.innerHTML = musicShareRowsHtml();
+  els.musicShareName.value = "";
+  els.musicShareArtist.value = state.shareName || "";
+  els.musicShareNote.value = "";
+  els.musicShareError.hidden = true;
+  els.musicShareError.textContent = "";
+  if (!state.peers) await refreshPeers();
+  fillMusicShareContacts();
+  refreshMusicShareCount();
+  els.musicShareEdit.checked = Boolean(state.shareAllowEdit);
+  if (!els.musicShareDialog.open) els.musicShareDialog.showModal();
+  els.musicShareName.focus();
+}
+
+async function saveMusicShare(event) {
+  event.preventDefault();
+  const ids = musicShareChecked();
+  const name = els.musicShareName.value.trim();
+  if (!name) {
+    els.musicShareError.textContent = "Give the selection a name.";
+    els.musicShareError.hidden = false;
+    els.musicShareName.focus();
+    return;
+  }
+  if (!ids.length) {
+    els.musicShareError.textContent = "Choose at least one song.";
+    els.musicShareError.hidden = false;
+    return;
+  }
+  els.musicShareSubmit.disabled = true;
+  try {
+    const result = await api("/api/music/share", {
+      method: "POST",
+      body: { name, artist: els.musicShareArtist.value.trim(), note: els.musicShareNote.value.trim(),
+              track_ids: ids, allow_edit: els.musicShareEdit.checked },
+    });
+    els.musicShareDialog.close();
+    const contactId = Number(els.musicShareContact.value || 0);
+    if (contactId) {
+      toast(`Selection zip ready: ${result.name}.`);
+      await sendOverTailscale(null, { path: result.path, contact_id: contactId });
+    } else {
+      toast(`Selection zip ready: ${result.name}. Find it under Shared projects → Sent.`);
+    }
+    if (result.skipped && result.skipped.length) {
+      toast(`${result.skipped.length} track${result.skipped.length === 1 ? " was" : "s were"} not on this disk and left out.`, "error");
+    }
+  } catch (error) {
+    els.musicShareError.textContent = error.message;
+    els.musicShareError.hidden = false;
+  } finally {
+    refreshMusicShareCount();
+  }
+}
+
+function initMusic() {
+  els.musicPage.addEventListener("click", async (event) => {
+    const tab = event.target.closest("[data-music-tab]");
+    if (tab) {
+      await selectMusicTab(tab.dataset.musicTab);
+      return;
+    }
+    const albumButton = event.target.closest("[data-music-album]");
+    if (albumButton) {
+      const id = Number(albumButton.dataset.musicAlbum);
+      if (id !== music.albumId) {
+        stopMusicPlayback();
+        await loadMusicPage(id, undefined, "albums");
+      }
+      return;
+    }
+    const packButton = event.target.closest("[data-music-pack]");
+    if (packButton) {
+      const id = Number(packButton.dataset.musicPack);
+      if (id !== music.packId) {
+        stopMusicPlayback();
+        await loadMusicPage(undefined, id, "shared");
+      }
+      return;
+    }
+    const coverAdd = event.target.closest("[data-music-cover-add]");
+    if (coverAdd) {
+      await pickMusicAsset("cover", coverAdd);
+      return;
+    }
+    const videoAdd = event.target.closest("[data-music-video-add]");
+    if (videoAdd) {
+      await pickMusicAsset("video", videoAdd);
+      return;
+    }
+    const assetRemove = event.target.closest("[data-music-asset-remove]");
+    if (assetRemove) {
+      await removeMusicAsset(assetRemove);
+      return;
+    }
+    const noteAdd = event.target.closest("[data-music-note-add]");
+    if (noteAdd) {
+      await addMusicNote(noteAdd);
+      return;
+    }
+    const noteEdit = event.target.closest("[data-music-note-edit]");
+    if (noteEdit) {
+      startNoteEdit(noteEdit.dataset.musicNoteEdit);
+      return;
+    }
+    const noteSave = event.target.closest("[data-music-note-save]");
+    if (noteSave) {
+      await saveNoteEdit(noteSave.dataset.musicNoteSave);
+      return;
+    }
+    const noteCancel = event.target.closest("[data-music-note-cancel]");
+    if (noteCancel) {
+      renderMusic();
+      return;
+    }
+    const noteRemove = event.target.closest("[data-music-note-remove]");
+    if (noteRemove) {
+      await removeMusicNote(noteRemove.dataset.musicNoteRemove);
+      return;
+    }
+    const boardOpen = event.target.closest("[data-music-board]");
+    if (boardOpen) {
+      openBoard(music.data && music.data.album);
+      return;
+    }
+    const playAll = event.target.closest("[data-music-play-all], [data-pack-play-all]");
+    if (playAll) {
+      playMusicTrack(0, true);
+      return;
+    }
+    const trackPlay = event.target.closest("[data-music-track-play]");
+    if (trackPlay) {
+      playMusicTrack(Number(trackPlay.dataset.musicTrackPlay), true);
+      return;
+    }
+    const pack = currentMusicPack();
+    const packAddTrack = event.target.closest("[data-pack-add-track]");
+    if (packAddTrack && pack) {
+      openPackAlbumDialog([Number(packAddTrack.dataset.packAddTrack)],
+        `Adding one song from ${pack.from_name || "the shared pack"} to an album.`);
+      return;
+    }
+    const packAddAll = event.target.closest("[data-pack-add-all]");
+    if (packAddAll && pack) {
+      const ids = (pack.tracks || []).map((track) => track.id);
+      openPackAlbumDialog(ids,
+        `Adding ${ids.length} ${ids.length === 1 ? "song" : "songs"} from ${pack.from_name || "the shared pack"} to an album.`,
+        pack.name);
+      return;
+    }
+    const packAlbum = event.target.closest("[data-pack-album]");
+    if (packAlbum && pack) {
+      packAlbum.disabled = true;
+      try {
+        const result = await api(`/api/music/packs/${pack.id}/album`, { method: "POST", body: {} });
+        stopMusicPlayback();
+        toast(`Made “${result.album.name}” from the shared pack.`);
+        await loadMusicPage(result.album.id, undefined, "albums");
+      } catch (error) {
+        toast(error.message, "error");
+      } finally {
+        packAlbum.disabled = false;
+      }
+      return;
+    }
+    const packFolder = event.target.closest("[data-pack-folder]");
+    if (packFolder && pack) {
+      packFolder.disabled = true;
+      try {
+        await api(`/api/music/packs/${pack.id}/reveal`, { method: "POST", body: {} });
+      } catch (error) {
+        toast(error.message, "error");
+      } finally {
+        packFolder.disabled = false;
+      }
+      return;
+    }
+    const packForget = event.target.closest("[data-pack-forget]");
+    if (packForget && pack) {
+      const warning = `Delete “${pack.name}” and its audio from this computer?`
+        + " Songs you already put in one of your own albums stay where they are.";
+      if (!window.confirm(warning)) return;
+      packForget.disabled = true;
+      try {
+        const data = await api(`/api/music/packs/${pack.id}`, { method: "DELETE" });
+        stopMusicPlayback();
+        music.packId = null;
+        toast(audioGoneMessage("Shared album deleted", data));
+        await loadMusicPage(undefined, "", "shared");
+      } catch (error) {
+        toast(error.message, "error");
+      } finally {
+        packForget.disabled = false;
+      }
+      return;
+    }
+    const packRename = event.target.closest("[data-pack-rename]");
+    if (packRename && pack) {
+      const name = window.prompt("Rename this shared album", pack.name);
+      if (name === null) return;
+      try {
+        await api(`/api/music/packs/${pack.id}`, { method: "PATCH", body: { name } });
+        await loadMusicPage(undefined, pack.id, "shared");
+        toast("Renamed.");
+      } catch (error) {
+        toast(error.message, "error");
+      }
+      return;
+    }
+    const packMove = event.target.closest("[data-pack-move]");
+    if (packMove && pack) {
+      packMove.disabled = true;
+      try {
+        await api(`/api/music/packs/${pack.id}/move`, {
+          method: "POST",
+          body: { track_id: Number(packMove.dataset.trackId),
+                  delta: packMove.dataset.packMove === "up" ? -1 : 1 },
+        });
+        stopMusicPlayback();
+        await loadMusicPage(undefined, pack.id, "shared");
+      } catch (error) {
+        toast(error.message, "error");
+      } finally {
+        packMove.disabled = false;
+      }
+      return;
+    }
+    const packRemove = event.target.closest("[data-pack-remove-track]");
+    if (packRemove && pack) {
+      packRemove.disabled = true;
+      try {
+        await api(`/api/music/packs/${pack.id}/tracks/${packRemove.dataset.packRemoveTrack}`, { method: "DELETE" });
+        stopMusicPlayback();
+        await loadMusicPage(undefined, pack.id, "shared");
+      } catch (error) {
+        toast(error.message, "error");
+      } finally {
+        packRemove.disabled = false;
+      }
+      return;
+    }
+    const move = event.target.closest("[data-music-track-move]");
+    if (move) {
+      move.disabled = true;
+      try {
+        await api(`/api/music/albums/${music.albumId}/move`, {
+          method: "POST",
+          body: { track_id: Number(move.dataset.trackId), delta: move.dataset.musicTrackMove === "up" ? -1 : 1 },
+        });
+        stopMusicPlayback();
+        await loadMusicPage(music.albumId, undefined, "albums");
+      } catch (error) {
+        toast(error.message, "error");
+      } finally {
+        move.disabled = false;
+      }
+      return;
+    }
+    const remove = event.target.closest("[data-music-track-remove]");
+    if (remove) {
+      remove.disabled = true;
+      try {
+        await api(`/api/music/albums/${music.albumId}/tracks/${remove.dataset.musicTrackRemove}`, { method: "DELETE" });
+        stopMusicPlayback();
+        await loadMusicPage(music.albumId, undefined, "albums");
+      } catch (error) {
+        toast(error.message, "error");
+      } finally {
+        remove.disabled = false;
+      }
+      return;
+    }
+    const add = event.target.closest("[data-music-add]");
+    if (add) {
+      add.disabled = true;
+      const label = add.textContent;
+      add.textContent = "Opening…";
+      try {
+        const result = await api(`/api/music/albums/${music.albumId}/pick`, { method: "POST", body: {} });
+        if (!result.cancelled) {
+          if (result.errors && result.errors.length) toast(result.errors[0], "error");
+          if (result.added) {
+            toast(`Added ${result.added} track${result.added === 1 ? "" : "s"} to the album.`);
+          }
+          await loadMusicPage(music.albumId, undefined, "albums");
+        }
+      } catch (error) {
+        toast(error.message, "error");
+      } finally {
+        add.disabled = false;
+        add.textContent = label;
+      }
+      return;
+    }
+    const library = event.target.closest("[data-music-library]");
+    if (library) {
+      openMusicLibrary();
+      return;
+    }
+    const edit = event.target.closest("[data-music-edit]");
+    if (edit) {
+      if (music.data && music.data.album) openAlbumDialog(music.data.album);
+      return;
+    }
+    const share = event.target.closest("[data-music-share]");
+    if (share) {
+      share.disabled = true;
+      const label = share.textContent;
+      share.textContent = "Making…";
+      try {
+        const result = await api(`/api/music/albums/${music.albumId}/export`, {
+          method: "POST",
+          body: { allow_edit: state.shareAllowEdit },
+        });
+        toast(`Album zip ready: ${result.name}. Find it under Shared projects → Sent.`);
+        if (result.skipped && result.skipped.length) {
+          toast(`${result.skipped.length} track${result.skipped.length === 1 ? " was" : "s were"} not on this disk and left out.`, "error");
+        }
+      } catch (error) {
+        toast(error.message, "error");
+      } finally {
+        share.disabled = false;
+        share.textContent = label;
+      }
+      return;
+    }
+    const removeAlbum = event.target.closest("[data-music-delete]");
+    if (removeAlbum) {
+      const album = music.data && music.data.album;
+      if (!album) return;
+      if (!window.confirm(`Delete “${album.name}”? The audio files stay on disk.`)) return;
+      removeAlbum.disabled = true;
+      try {
+        const data = await api(`/api/music/albums/${album.id}`, { method: "DELETE" });
+        stopMusicPlayback();
+        toast(audioGoneMessage("Album deleted", data));
+        await loadMusicPage("", undefined, "albums");
+      } catch (error) {
+        toast(error.message, "error");
+      } finally {
+        removeAlbum.disabled = false;
+      }
+      return;
+    }
+  });
+
+  // De standaard voor "mag de ontvanger aanpassen" staat in de instellingen,
+  // en is hier per album om te zetten voordat je een zip maakt.
+  els.musicPage.addEventListener("change", async (event) => {
+    const toggle = event.target.closest("[data-music-allow-edit]");
+    if (!toggle) return;
+    const wanted = toggle.checked;
+    try {
+      const saved = await api("/api/settings", { method: "PUT", body: { share_allow_edit: wanted } });
+      state.shareAllowEdit = Boolean(saved.share_allow_edit);
+      toast(state.shareAllowEdit
+        ? "They can change the tracklist of the music you send."
+        : "The music you send is listen-only for them.");
+    } catch (error) {
+      toggle.checked = !wanted;
+      toast(error.message, "error");
+    }
+  });
+
+  // De bibliotheek staat in een <dialog> buiten de pagina, dus die klikken
+  // komen niet langs de gedelegeerde handler hierboven.
+  els.musicLibraryList.addEventListener("click", async (event) => {
+    const libAdd = event.target.closest("[data-music-lib-add]");
+    if (!libAdd) return;
+    libAdd.disabled = true;
+    try {
+      const album = await api(`/api/music/albums/${music.albumId}/tracks`, {
+        method: "POST",
+        body: { track_ids: [Number(libAdd.dataset.musicLibAdd)] },
+      });
+      if (album) {
+        music.data.album = album;
+        const listAlbum = music.data.albums.find((item) => item.id === album.id);
+        if (listAlbum) {
+          listAlbum.track_count = album.track_count;
+          listAlbum.duration = album.duration;
+        }
+        renderMusic();
+        renderMusicLibrary();
+      }
+    } catch (error) {
+      toast(error.message, "error");
+    }
+  });
+
+  els.musicNewBtn.addEventListener("click", () => openAlbumDialog(null));
+  els.musicShareBtn.addEventListener("click", openMusicShareDialog);
+  els.musicImportBtn.addEventListener("click", async () => {
+    els.musicImportBtn.disabled = true;
+    const label = els.musicImportBtn.textContent;
+    els.musicImportBtn.textContent = "Opening…";
+    try {
+      const result = await api("/api/music/import", { method: "POST", body: {} });
+      if (result.cancelled) return;
+      const count = (result.tracks || []).length;
+      const who = result.from ? ` from ${result.from}` : "";
+      toast(`Received “${result.name}”${who} — ${count} track${count === 1 ? "" : "s"}. It is under Shared with you.`);
+      if (result.message) toast(`${result.from || "Note"}: ${result.message}`);
+      stopMusicPlayback();
+      await loadMusicPage(undefined, result.pack ? result.pack.id : "", "shared");
+    } catch (error) {
+      toast(error.message, "error");
+    } finally {
+      els.musicImportBtn.disabled = false;
+      els.musicImportBtn.textContent = label;
+    }
+  });
+
+  els.albumForm.addEventListener("submit", saveAlbum);
+  for (const button of [els.albumCancel, els.albumClose]) {
+    button.addEventListener("click", () => els.albumDialog.close());
+  }
+  for (const button of [els.musicLibraryDone, els.musicLibraryClose]) {
+    button.addEventListener("click", () => els.musicLibraryDialog.close());
+  }
+
+  els.musicShareList.addEventListener("change", refreshMusicShareCount);
+  els.musicShareAll.addEventListener("click", () => {
+    for (const box of els.musicShareList.querySelectorAll("[data-music-share-track]:not(:disabled)")) box.checked = true;
+    refreshMusicShareCount();
+  });
+  els.musicShareNone.addEventListener("click", () => {
+    for (const box of els.musicShareList.querySelectorAll("[data-music-share-track]")) box.checked = false;
+    refreshMusicShareCount();
+  });
+  els.musicShareForm.addEventListener("submit", saveMusicShare);
+  for (const button of [els.musicShareCancel, els.musicShareClose]) {
+    button.addEventListener("click", () => els.musicShareDialog.close());
+  }
+
+  els.packAlbumSelect.addEventListener("change", () => syncPackAlbumNew(true));
+  els.packAlbumForm.addEventListener("submit", savePackAlbum);
+  for (const button of [els.packAlbumCancel, els.packAlbumClose]) {
+    button.addEventListener("click", () => els.packAlbumDialog.close());
+  }
+
+  els.musicToggle.addEventListener("click", () => {
+    const audio = els.musicAudio;
+    if (!audio.src) {
+      playMusicTrack(0, true);
+      return;
+    }
+    if (audio.ended) audio.currentTime = 0;
+    if (audio.paused) audio.play().catch(() => toast("The audio could not be played.", "error"));
+    else audio.pause();
+  });
+  els.musicPrev.addEventListener("click", () => musicStep(-1));
+  els.musicNext.addEventListener("click", () => musicStep(1));
+  els.musicClose.addEventListener("click", stopMusicPlayback);
+  els.musicTrackBar.addEventListener("pointerdown", startMusicSeek);
+  els.musicTrackBar.addEventListener("keydown", onMusicSeekKey);
+  els.musicAudio.addEventListener("ended", () => musicStep(1));
+  els.musicAudio.addEventListener("play", () => { startMusicTicker(); updateMusicPlayer(); });
+  els.musicAudio.addEventListener("pause", updateMusicPlayer);
+  els.musicAudio.addEventListener("loadedmetadata", updateMusicPlayer);
+
+  // Zoeken op audionaam in de bibliotheek: je eigen muziek plus de audio-index.
+  els.musicLibrarySearch.addEventListener("input", () => {
+    clearTimeout(musicSearchTimer);
+    musicSearchTimer = setTimeout(() => runMusicSearch(els.musicLibrarySearch.value), 220);
+  });
+  els.musicLibraryResults.addEventListener("click", (event) => {
+    const add = event.target.closest("[data-music-search-add]");
+    if (add) addMusicSearchResult(add);
+  });
+  els.musicLibraryDialog.addEventListener("close", () => {
+    els.musicLibrarySearch.value = "";
+    runMusicSearch("");
+  });
+
+  // Het whiteboard staat in een eigen venster; tekenen, ideekaartjes slepen en
+  // opslaan hoort daar, niet bij de klikken op de muziekpagina.
+  els.boardCanvas.addEventListener("pointerdown", boardDown);
+  els.boardCanvas.addEventListener("pointermove", boardMove);
+  els.boardCanvas.addEventListener("pointerup", boardUp);
+  els.boardCanvas.addEventListener("pointercancel", boardUp);
+  els.boardIdeas.addEventListener("pointerdown", boardIdeaDown);
+  els.boardIdeas.addEventListener("input", (event) => {
+    const field = event.target.closest("[data-board-idea-text]");
+    if (!field) return;
+    const idea = board.ideas[Number(field.dataset.boardIdeaText)];
+    if (idea) {
+      idea.text = field.value;
+      board.dirty = true;
+    }
+  });
+  els.boardIdeas.addEventListener("click", (event) => {
+    const remove = event.target.closest("[data-board-idea-remove]");
+    if (!remove) return;
+    board.ideas.splice(Number(remove.dataset.boardIdeaRemove), 1);
+    boardIdeasRender();
+    boardMarkDirty();
+  });
+  els.boardColors.addEventListener("click", (event) => {
+    const swatch = event.target.closest("[data-board-color]");
+    if (!swatch) return;
+    board.color = swatch.dataset.boardColor;
+    board.tool = "pen";
+    boardToolUi();
+  });
+  els.boardDialog.addEventListener("click", (event) => {
+    const size = event.target.closest("[data-board-size]");
+    if (size) {
+      board.width = Number(size.dataset.boardSize) || 3;
+      boardToolUi();
+      return;
+    }
+    const mode = event.target.closest("[data-board-mode]");
+    if (mode) {
+      board.tool = mode.dataset.boardMode === "erase" ? "erase" : "pen";
+      boardToolUi();
+    }
+  });
+  els.boardUndo.addEventListener("click", () => {
+    if (!board.strokes.length) return;
+    board.strokes.pop();
+    boardRender();
+    boardMarkDirty();
+  });
+  els.boardClear.addEventListener("click", () => {
+    if (!board.strokes.length && !board.ideas.length) return;
+    if (!window.confirm("Clear the whole whiteboard?")) return;
+    board.strokes = [];
+    board.ideas = [];
+    boardRender();
+    boardIdeasRender();
+    boardMarkDirty();
+  });
+  els.boardIdea.addEventListener("click", boardAddIdea);
+  els.boardSave.addEventListener("click", saveBoard);
+  for (const button of [els.boardDone, els.boardClose]) {
+    button.addEventListener("click", () => {
+      if (board.dirty && !window.confirm("Close without saving the whiteboard?")) return;
+      els.boardDialog.close();
+    });
+  }
+}
+
+/* ------------------------------------------------------- shared projects */
+/* Eén pagina voor beide richtingen: wat je van anderen ontving (uit de
+   ontvangstmap, met de gegevens uit het manifest) en de zips die je zelf
+   klaarmaakte in de exportmap. De server leest die twee mappen; de browser
+   toont ze alleen. */
+
+const shared = { data: null, seenAt: 0, marked: false };
+
+const FOLDER_ICON = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false"><path fill="currentColor" d="M1.5 3.5a1 1 0 0 1 1-1h3.6l1.4 1.5h5.5a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-10.5a1 1 0 0 1-1-1z"/></svg>';
+
+/* Waar een ontvangen project bij hoort. "sender" is de nuttigste stand: je
+   ziet meteen wat één producer je allemaal stuurde. */
+function sharedGroupLabel(item, mode) {
+  if (mode === "sender") return item.from ? `From ${item.from}` : "Who sent it is unknown";
+  if (mode === "kind") return item.kind === "logic" ? "Logic projects" : "FL Studio projects";
+  if (mode === "folder") {
+    const parts = String(item.folder || "").split(/[\\/]/).filter(Boolean);
+    return parts.length ? parts[parts.length - 1] : "No folder";
+  }
+  if (mode === "month") {
+    const stamp = Number(item.mtime) || 0;
+    if (!stamp) return "No date";
+    return new Date(stamp * 1000).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  }
+  return "";
+}
+
+/* Wanneer een project binnenkwam: de datum uit het manifest, anders de
+   wijzigingstijd van het bestand. Alles in milliseconden. */
+function sharedStamp(item) {
+  const fromManifest = Date.parse(item.shared_at || "");
+  if (Number.isFinite(fromManifest)) return fromManifest;
+  return (Number(item.mtime) || 0) * 1000;
+}
+
+function isSharedNew(item) {
+  // Eerste bezoek: dan is niets "nieuw", anders staat alles te schreeuwen.
+  if (!shared.seenAt) return false;
+  return sharedStamp(item) > shared.seenAt;
+}
+
+function sortSharedItems(items) {
+  const list = [...items];
+  if (state.sharedSort === "name") {
+    list.sort((a, b) => String(a.title || "").localeCompare(String(b.title || "")));
+  } else if (state.sharedSort === "sender") {
+    list.sort((a, b) => String(a.from || "").localeCompare(String(b.from || ""))
+      || String(a.title || "").localeCompare(String(b.title || "")));
+  } else {
+    list.sort((a, b) => sharedStamp(b) - sharedStamp(a));
+  }
+  return list;
+}
+
+/* De badge in de zijbalk: hoeveel er nieuw is sinds je laatste bezoek. */
+function updateSharedBadge(received) {
+  const fresh = received.filter(isSharedNew).length;
+  els.countShared.textContent = fresh ? String(fresh) : String(received.length || "");
+  els.countShared.classList.toggle("is-new", Boolean(fresh));
+  els.countShared.title = fresh ? `${fresh} new since your last visit` : "";
+}
+
+async function refreshSharedBadge() {
+  try {
+    updateSharedBadge((await api("/api/shared")).received || []);
+  } catch { /* een badge mag het starten nooit tegenhouden */ }
+}
+
+/* Per project een label kiezen: dezelfde categorieën als in de hoofdlijst. */
+function sharedLabelPicker(item) {
+  const current = item.label ? String(item.label.id) : "";
+  const options = ['<option value="">—</option>'].concat(
+    state.labels.map((label) => `<option value="${label.id}"${String(label.id) === current ? " selected" : ""}>${esc(label.name)}</option>`),
+  ).join("");
+  return `<select class="shared-label-pick" data-shared-label="${item.id}"`
+    + ` aria-label="Label for ${esc(item.title)}" title="Choose a label">${options}</select>`;
+}
+
+async function setSharedItemLabel(projectId, labelId) {
+  try {
+    const result = await api(`/api/projects/${projectId}/label`, {
+      method: "POST",
+      body: { label_id: labelId },
+    });
+    const item = ((shared.data && shared.data.received) || []).find((row) => row.id === projectId);
+    if (item) item.label = (result && result.label) || null;
+    if (shared.data) renderShared(shared.data);
+  } catch (error) {
+    toast(error.message, "error");
+  }
+}
+
+function sharedPickHtml(item) {
+  return `<input type="checkbox" class="shared-pick" data-shared-pick="${item.id}"`
+    + `${state.sharedSelected.has(item.id) ? " checked" : ""} aria-label="Select ${esc(item.title)}">`;
+}
+
+function sharedLabelHtml(item) {
+  if (!item.label) return "";
+  return `<span class="shared-label" style="--label-color:${esc(item.label.color || "")}">`
+    + `<span class="label-dot"></span>${esc(item.label.name)}</span>`;
+}
+
+/* De afzender is een knop: één klik en je ziet alles van die producer. */
+function sharedFromHtml(item) {
+  if (!item.from) return "";
+  return `<button type="button" class="shared-from" data-shared-sender="${esc(item.from)}"`
+    + ` title="Only from ${esc(item.from)}">${esc(item.from)}</button>`;
+}
+
+function sharedReceivedItems(data) {
+  const query = state.sharedQuery.trim().toLowerCase();
+  let items = data.received || [];
+  if (state.sharedSender) items = items.filter((item) => (item.from || "") === state.sharedSender);
+  if (query) {
+    items = items.filter((item) => [item.title, item.from, item.message, item.folder]
+      .filter(Boolean).join(" ").toLowerCase().includes(query));
+  }
+  const filter = state.sharedFilter;
+  if (filter === "flp") items = items.filter((item) => item.kind !== "logic");
+  else if (filter === "logic") items = items.filter((item) => item.kind === "logic");
+  else if (filter === "new") items = items.filter(isSharedNew);
+  else if (filter === "note") items = items.filter((item) => Boolean(item.message));
+  else if (filter === "unopened") items = items.filter((item) => !Number(item.opens));
+  return sortSharedItems(items);
+}
+
+function sharedReceivedRow(item) {
+  const facts = [item.kind === "logic" ? "Logic" : "FL",
+    item.from ? `from ${sharedFromHtml(item)}` : "",
+    fmtDate(item.mtime)].filter(Boolean).join(" · ");
+  const note = item.message ? `<span class="shared-note">“${esc(item.message)}”</span>` : "";
+  const fresh = isSharedNew(item) ? '<span class="shared-new">new</span>' : "";
+  return `<li class="shared-item" data-shared-id="${item.id}">
+    ${sharedPickHtml(item)}
+    <span class="shared-dot ${item.kind === "logic" ? "logic" : ""}" aria-hidden="true"></span>
+    <span class="shared-main">
+      <span class="shared-title">${esc(item.title)}</span>
+      <span class="shared-meta">${fresh}${facts}${sharedLabelHtml(item)}</span>
+      ${note}
+    </span>
+    <span class="shared-actions">
+      ${sharedLabelPicker(item)}
+      <button type="button" class="btn btn-ghost btn-mini" data-shared-open="${item.id}">Open</button>
+      <button type="button" class="icon-btn" data-shared-folder="${item.id}" title="Show in folder" aria-label="Show in folder">${FOLDER_ICON}</button>
+    </span>
+  </li>`;
+}
+
+/* Compact is een echte tabel: vaste kolommen, zodat namen, afzenders en
+   datums onder elkaar uitlijnen en je ze in één oogopslag vergelijkt. */
+function sharedCompactHead() {
+  return `<li class="shared-row shared-row-head" aria-hidden="true">
+    <span></span><span>Project</span><span>From</span><span>Date</span><span>Type</span><span></span>
+  </li>`;
+}
+
+function sharedCompactRow(item) {
+  const fresh = isSharedNew(item) ? '<span class="shared-new">new</span>' : "";
+  return `<li class="shared-item shared-row" data-shared-id="${item.id}">
+    ${sharedPickHtml(item)}
+    <span class="shared-row-name">${fresh}${esc(item.title)}${sharedLabelHtml(item)}</span>
+    <span class="shared-row-from">${sharedFromHtml(item) || '<span class="muted">—</span>'}</span>
+    <span class="shared-row-date">${fmtDate(item.mtime)}</span>
+    <span class="shared-row-kind">${item.kind === "logic" ? "Logic" : "FL"}</span>
+    <span class="shared-actions">
+      ${sharedLabelPicker(item)}
+      <button type="button" class="btn btn-ghost btn-mini" data-shared-open="${item.id}">Open</button>
+      <button type="button" class="icon-btn" data-shared-folder="${item.id}" title="Show in folder" aria-label="Show in folder">${FOLDER_ICON}</button>
+    </span>
+  </li>`;
+}
+
+function sharedReceivedItem(item) {
+  return state.sharedView === "compact" ? sharedCompactRow(item) : sharedReceivedRow(item);
+}
+
+function sharedReceivedHtml(data) {
+  if (!data.received.length) {
+    return '<li class="empty-note">Nothing received yet. Get a zip from someone and open it with <b>⇣ Open a received zip…</b>.</li>';
+  }
+  const items = sharedReceivedItems(data);
+  if (!items.length) {
+    return '<li class="empty-note">Nothing matches that search.</li>';
+  }
+  const head = state.sharedView === "compact" ? sharedCompactHead() : "";
+  if (state.sharedGroup === "none") return head + items.map(sharedReceivedItem).join("");
+  const groups = new Map();
+  for (const item of items) {
+    const label = sharedGroupLabel(item, state.sharedGroup);
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label).push(item);
+  }
+  // Binnen een groep het nieuwste bovenaan, zodat elke groep hetzelfde leest.
+  for (const list of groups.values()) {
+    list.splice(0, list.length, ...sortSharedItems(list));
+  }
+  const newest = (list) => Math.max(...list.map((item) => Number(item.mtime) || 0));
+  const ordered = [...groups.entries()].sort((a, b) =>
+    state.sharedSort === "newest"
+      ? (newest(b[1]) - newest(a[1])) || a[0].localeCompare(b[0])
+      : a[0].localeCompare(b[0]));
+  return ordered.map(([label, list]) => {
+    const folded = state.sharedFolded.has(label);
+    return `<li class="shared-group">
+      <details class="shared-group-box" data-shared-group="${esc(label)}"${folded ? "" : " open"}>
+        <summary class="shared-group-head">
+          <span class="shared-group-name">${esc(label)}</span>
+          <span class="count">${list.length}</span>
+          ${list.filter(isSharedNew).length ? `<span class="shared-new">${list.filter(isSharedNew).length} new</span>` : ""}
+        </summary>
+        <ul class="page-list shared-list shared-group-items">${head}${list.map(sharedReceivedItem).join("")}</ul>
+      </details>
+    </li>`;
+  }).join("");
+}
+
+/* ------------------------------------------------------- direct via Tailscale */
+
+function peerCardHtml(status) {
+  if (!status) return "";
+  const on = status.available;
+  const peer = status.peer;
+  const stateText = on
+    ? `Tailscale is on${status.name ? ` · ${status.name}` : ""}`
+    : (status.reason || "Tailscale is not running on this computer");
+  const body = on && status.code
+    ? `<div class="peer-code-row">
+        <code class="peer-code" title="Your code">${esc(status.code)}</code>
+        <button type="button" class="btn btn-ghost btn-mini" data-peer-copy>Copy code</button>
+      </div>
+      <p class="hint">Send this code to the other producer through a message you already have. They paste it under Direct via Tailscale on their computer. Scanner listens only while it is open.</p>`
+    : `<p class="hint">${esc(status.reason || "Tailscale is not running on this computer")}. Turn Tailscale on and reopen this page; Scanner starts listening by itself.</p>`;
+  const linked = peer
+    ? `<p class="peer-linked">Connected to <b>${esc(peer.name)}</b> <span class="muted">${esc(peer.host || "")}</span>${peerReachHtml()} <button type="button" class="link-btn" data-peer-forget>Forget</button></p>`
+    : "";
+  const last = status.last
+    ? `<p class="hint peer-last">Last received: <b>${esc(status.last.title)}</b>${status.last.from ? ` from ${esc(status.last.from)}` : ""} · ${fmtDate(status.last.at)}</p>`
+    : "";
+  return `<div class="peer-head">
+    <h3>Direct via Tailscale</h3>
+    <span class="peer-state${on ? " ok" : ""}"><span class="peer-dot" aria-hidden="true"></span>${esc(stateText)}</span>
+  </div>
+  ${body}
+  <details class="peer-book"${state.peerBookOpen ? " open" : ""}>
+    <summary class="peer-book-head">Contact book <span class="count">${(status.contacts || []).length}</span></summary>
+    <div class="peer-book-body">
+    <p class="peer-contacts-head">Code from another producer</p>
+    <div class="peer-connect-row">
+      <input type="text" class="peer-input" data-peer-input maxlength="200" autocomplete="off" spellcheck="false" placeholder="Paste the code you got" aria-label="Code from another producer">
+      <button type="button" class="btn btn-ghost btn-mini" data-peer-connect>Connect</button>
+    </div>
+    <div class="peer-connect-row peer-save-row">
+      <input type="text" class="peer-input" data-peer-name maxlength="80" autocomplete="off" spellcheck="false" placeholder="Save it as a contact, e.g. Puma" aria-label="Name for this contact">
+      <button type="button" class="btn btn-ghost btn-mini" data-peer-save>Save contact</button>
+    </div>
+    ${peerContactsHtml()}
+    </div>
+  </details>
+  ${linked}
+  ${peerLiveHtml()}
+  ${peerJobHtml()}
+  ${last}
+  <p class="form-error" data-peer-error hidden></p>`;
+}
+
+/* Het contactenboekje: elke code waarmee je ooit verbond blijft hier staan,
+   zodat de volgende keer naar dezelfde producer één klik is. */
+function peerContactsHtml() {
+  const status = state.peers;
+  const contacts = (status && status.contacts) || [];
+  if (!contacts.length) {
+    return '<p class="hint peer-book-empty">Codes you save stay here: next time connecting is one click.</p>';
+  }
+  const current = status.peer ? `${status.peer.host}:${status.peer.port}` : "";
+  const live = state.live && state.live.peer;
+  const liveCount = live && live.ok ? (live.items || []).length : 0;
+  const rows = orderedContacts(contacts).map((contact) => {
+    const here = contact.peer === current;
+    const liveBadge = here && liveCount
+      ? `<span class="peer-here-live">${liveCount} live</span>`
+      : "";
+    return `<li class="peer-contact${here ? " current" : ""}">
+      <span class="peer-contact-name">${esc(contact.name)}</span>
+      <span class="peer-contact-addr">${esc(contact.peer)}</span>
+      ${here ? `<span class="peer-here">Connected</span>${liveBadge}`
+             : `<button type="button" class="btn btn-ghost btn-mini" data-peer-contact="${contact.id}">Connect</button>`}
+      <button type="button" class="icon-btn" data-peer-contact-rename="${contact.id}" data-contact-name="${esc(contact.name)}" title="Rename this contact" aria-label="Rename ${esc(contact.name)}">✎</button>
+      <button type="button" class="icon-btn" data-peer-contact-forget="${contact.id}" title="Remove from contacts" aria-label="Remove ${esc(contact.name)} from contacts">×</button>
+    </li>`;
+  }).join("");
+  return `<div class="peer-contacts">
+    <p class="peer-contacts-head">Contacts <span class="count">${contacts.length}</span></p>
+    <ul class="peer-contact-list">${rows}</ul>
+  </div>`;
+}
+
+/* Code plakken en meteen met een naam bewaren: dan hoef je hem nooit meer
+   over te typen en is verbinden de volgende keer één klik in het boekje. */
+async function saveContact(card) {
+  const codeInput = card && card.querySelector("[data-peer-input]");
+  const nameInput = card && card.querySelector("[data-peer-name]");
+  const button = card && card.querySelector("[data-peer-save]");
+  const code = ((codeInput && codeInput.value) || "").trim();
+  if (!code) {
+    peerError(card, "Paste the code from the other producer first.");
+    return;
+  }
+  peerError(card, "");
+  button.disabled = true;
+  const label = button.textContent;
+  button.textContent = "Saving…";
+  try {
+    const data = await api("/api/peers/contacts/save", {
+      method: "POST",
+      body: { code, name: ((nameInput && nameInput.value) || "").trim() },
+    });
+    applyPeers(data);
+    toast("Saved in contacts. Next time it is one click.");
+  } catch (error) {
+    peerError(card, error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = label;
+  }
+}
+
+/* "Connected" zei alleen dat er een code bewaard is; dit zegt of de andere
+   computer nu antwoordt. */
+function peerReachHtml() {
+  if (!state.peers || !state.peers.peer) return "";
+  const reach = state.peerReach;
+  if (!reach) return '<span class="peer-reach">Checking…</span>';
+  if (reach.reachable) return '<span class="peer-reach ok">Reachable</span>';
+  return `<span class="peer-reach bad" title="${esc(reach.reason || "")}">Not reachable right now</span>`;
+}
+
+function peerJobHtml() {
+  const job = state.peerJob;
+  if (!job) return "";
+  if (job.state !== "sending" && job.state !== "cancelling") return "";
+  const pct = job.total ? Math.min(99, Math.round((job.sent / job.total) * 100)) : 0;
+  const stopping = job.state === "cancelling";
+  const stop = stopping
+    ? " · stopping…"
+    : ' · <button type="button" class="link-btn" data-peer-cancel>Cancel</button>';
+  return `<div class="peer-job" data-peer-job>
+    <div class="peer-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width:${pct}%"></span></div>
+    <p class="hint">Sending ${esc(job.name)} · ${pct}%${stop}</p>
+  </div>`;
+}
+
+/* Live luisteren: geen zip, wel de renders van de ander horen zolang die
+   Scanner open heeft. Wat je zelf deelt staat erboven, met een stopknop. */
+function peerLiveHtml() {
+  const live = state.live;
+  if (!live) return "";
+  const mine = live.mine || [];
+  const remote = live.peer || { items: [] };
+  const items = remote.items || [];
+  const mineRows = mine.map((card) => `<li class="peer-live-row">
+      <span class="peer-live-title">${esc(card.title)}</span>
+      <span class="peer-live-meta">${card.tracks.length} track${card.tracks.length === 1 ? "" : "s"} · live</span>
+      <button type="button" class="icon-btn" data-live-stop="${esc(card.id)}" title="Stop sharing this project" aria-label="Stop sharing ${esc(card.title)}">×</button>
+    </li>`).join("");
+  const remoteRows = items.map((card) => {
+    const kinds = new Set(card.tracks.map((track) => track.kind));
+    const unit = kinds.size === 1 && kinds.has("sample") ? "sample" : "track";
+    const tracks = card.tracks.map((track, index) => {
+      const key = `${card.id}:${index}`;
+      const playing = state.livePlaying === key;
+      return `<button type="button" class="btn btn-ghost btn-mini${playing ? " is-playing" : ""}" data-live-play="${esc(card.id)}" data-live-track="${index}" title="${esc(track.name)}">${playing ? "❚❚" : "▶"} ${esc(track.name)}</button>`;
+    }).join("");
+    return `<li class="peer-live-row">
+      <span class="peer-live-title">${esc(card.title)}</span>
+      <span class="peer-live-meta">${card.tracks.length} ${unit}${card.tracks.length === 1 ? "" : "s"} · ${fmtBytes(card.bytes)}</span>
+      <span class="peer-live-tracks">${tracks}</span>
+    </li>`;
+  }).join("");
+  const mineBlock = mine.length
+    ? `<p class="peer-contacts-head">Sharing live <span class="count">${mine.length}</span></p>
+    <ul class="peer-live-list">${mineRows}</ul>`
+    : "";
+  const remoteBlock = items.length
+    ? `<p class="peer-contacts-head">Live from ${esc(remote.name || "the other producer")} <span class="count">${items.length}</span></p>
+    <ul class="peer-live-list">${remoteRows}</ul>`
+    : (remote.ok ? "" : `<p class="hint peer-live-off">Live listening: ${esc(remote.reason || "nothing shared right now")}.</p>`);
+  if (!mineBlock && !remoteBlock) return "";
+  return `<div class="peer-live">${mineBlock}${remoteBlock}</div>`;
+}
+
+async function refreshLive(force = false) {
+  try {
+    const data = await api(force ? "/api/live?refresh=1" : "/api/live");
+    const signature = JSON.stringify(data);
+    state.live = data;
+    if (signature !== state.liveSignature) {
+      state.liveSignature = signature;
+      renderPeerCards();
+    }
+  } catch {
+    /* zonder Tailscale blijft de rest van de pagina gewoon werken */
+  }
+}
+
+function liveAudio() {
+  if (state.liveAudio) return state.liveAudio;
+  const audio = new Audio();
+  audio.addEventListener("ended", () => {
+    state.livePlaying = "";
+    renderPeerCards();
+  });
+  audio.addEventListener("error", () => {
+    if (!state.livePlaying) return;
+    state.livePlaying = "";
+    renderPeerCards();
+    toast("Could not play that track. Is Scanner still open there, and reachable?", "error");
+  });
+  state.liveAudio = audio;
+  return audio;
+}
+
+function stopLiveAudio() {
+  if (state.liveAudio) state.liveAudio.pause();
+  state.livePlaying = "";
+}
+
+function playLive(button) {
+  const shareId = button.getAttribute("data-live-play") || "";
+  const index = Number(button.getAttribute("data-live-track") || 0);
+  const key = `${shareId}:${index}`;
+  const audio = liveAudio();
+  if (state.livePlaying === key) {
+    stopLiveAudio();
+    renderPeerCards();
+    return;
+  }
+  state.livePlaying = key;
+  audio.src = `/api/live/${encodeURIComponent(shareId)}/audio/${index}`;
+  const started = audio.play();
+  if (started && started.catch) {
+    started.catch(() => {
+      state.livePlaying = "";
+      renderPeerCards();
+      toast("The browser would not start playback.", "error");
+    });
+  }
+  renderPeerCards();
+}
+
+async function stopLive(button) {
+  const id = button.getAttribute("data-live-stop") || "";
+  button.disabled = true;
+  try {
+    await api("/api/live/stop", { method: "POST", body: { id } });
+    if (state.livePlaying.startsWith(`${id}:`)) stopLiveAudio();
+    await refreshLive(true);
+    toast("Stopped sharing live.");
+  } catch (error) {
+    button.disabled = false;
+    toast(error.message, "error");
+  }
+}
+
+function renderPeerCards() {
+  const html = peerCardHtml(state.peers);
+  for (const card of [els.sharedPeer, els.musicPeer]) {
+    if (card) card.innerHTML = html;
+  }
+}
+
+function applyPeers(status) {
+  if (!status) return;
+  const signature = [status.available, status.code, status.reason,
+    status.peer ? status.peer.name : "", status.peer ? status.peer.host : "",
+    (status.contacts || []).map((contact) => `${contact.id}:${contact.name}:${contact.peer}`).join(",")].join("|");
+  state.peers = status;
+  if (!status.peer) {
+    state.peerReach = null;
+    state.peerReachAt = 0;
+  }
+  if (state.peerReceived === null) state.peerReceived = status.received || 0;
+  if (signature !== state.peerSignature) {
+    state.peerSignature = signature;
+    renderPeerCards();
+  }
+}
+
+async function refreshPeers() {
+  try {
+    applyPeers(await api("/api/peers"));
+  } catch {
+    /* zonder Tailscale blijft de rest van de pagina gewoon werken */
+  }
+  await refreshLive();
+}
+
+function peerError(card, message) {
+  const node = card && card.querySelector("[data-peer-error]");
+  if (!node) return;
+  node.textContent = message || "";
+  node.hidden = !message;
+}
+
+async function copyPeerCode() {
+  const code = state.peers && state.peers.code;
+  if (!code) return;
+  try {
+    await navigator.clipboard.writeText(code);
+    toast("Code copied. Send it to the other producer.");
+  } catch {
+    toast("Could not copy the code; select it and copy it yourself.", "error");
+  }
+}
+
+async function connectPeer(card) {
+  const input = card && card.querySelector("[data-peer-input]");
+  const button = card && card.querySelector("[data-peer-connect]");
+  const code = ((input && input.value) || "").trim();
+  if (!code) {
+    peerError(card, "Paste the code from the other producer.");
+    return;
+  }
+  peerError(card, "");
+  button.disabled = true;
+  button.textContent = "Connecting…";
+  try {
+    const data = await api("/api/peers/connect", { method: "POST", body: { code } });
+    applyPeers(data);
+    toast(`Connected to ${data.peer ? data.peer.name : "the other Scanner"}.`);
+  } catch (error) {
+    peerError(card, error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Connect";
+  }
+}
+
+async function forgetPeer() {
+  try {
+    applyPeers(await api("/api/peers/forget", { method: "POST", body: {} }));
+    toast("Connection forgotten.");
+  } catch (error) {
+    toast(error.message, "error");
+  }
+}
+
+async function connectContact(button) {
+  const id = Number(button.getAttribute("data-peer-contact"));
+  const label = button.textContent;
+  button.disabled = true;
+  button.textContent = "Connecting…";
+  try {
+    applyPeers(await api("/api/peers/contacts/connect", { method: "POST", body: { id } }));
+    toast(`Connected to ${state.peers && state.peers.peer ? state.peers.peer.name : "the other Scanner"}.`);
+  } catch (error) {
+    toast(error.message, "error");
+    button.disabled = false;
+    button.textContent = label;
+  }
+}
+
+async function forgetContact(button) {
+  const id = Number(button.getAttribute("data-peer-contact-forget"));
+  try {
+    applyPeers(await api("/api/peers/contacts/forget", { method: "POST", body: { id } }));
+    toast("Contact removed.");
+  } catch (error) {
+    toast(error.message, "error");
+  }
+}
+
+function openRenameDialog(id, name) {
+  state.renameContact = { id: Number(id), name: name || "" };
+  els.renameInput.value = state.renameContact.name;
+  els.renameError.hidden = true;
+  els.renameError.textContent = "";
+  if (!els.renameDialog.open) els.renameDialog.showModal();
+  els.renameInput.focus();
+  els.renameInput.select();
+}
+
+function closeRenameDialog() {
+  state.renameContact = null;
+  if (els.renameDialog.open) els.renameDialog.close();
+}
+
+async function saveContactRename() {
+  const target = state.renameContact;
+  if (!target) return;
+  const name = els.renameInput.value.trim();
+  if (!name) {
+    els.renameError.textContent = "Give that contact a name.";
+    els.renameError.hidden = false;
+    return;
+  }
+  els.renameSave.disabled = true;
+  try {
+    applyPeers(await api("/api/peers/contacts/rename", {
+      method: "POST",
+      body: { id: target.id, name },
+    }));
+    closeRenameDialog();
+    toast(`Renamed to ${name}.`);
+    if (els.sendDialog.open) renderSendDialog();
+  } catch (error) {
+    els.renameError.textContent = error.message;
+    els.renameError.hidden = false;
+  } finally {
+    els.renameSave.disabled = false;
+  }
+}
+
+function initPeerCards() {
+  for (const card of [els.sharedPeer, els.musicPeer]) {
+    if (!card) continue;
+    card.addEventListener("click", (event) => {
+      const contact = event.target.closest("[data-peer-contact]");
+      if (contact) { connectContact(contact); return; }
+      const drop = event.target.closest("[data-peer-contact-forget]");
+      if (drop) { forgetContact(drop); return; }
+      const rename = event.target.closest("[data-peer-contact-rename]");
+      if (rename) { openRenameDialog(rename.getAttribute("data-peer-contact-rename"), rename.dataset.contactName); return; }
+      if (event.target.closest("[data-peer-copy]")) { copyPeerCode(); return; }
+      if (event.target.closest("[data-peer-connect]")) { connectPeer(card); return; }
+      if (event.target.closest("[data-peer-save]")) { saveContact(card); return; }
+      if (event.target.closest("[data-peer-cancel]")) { cancelPeerSend(); return; }
+      const play = event.target.closest("[data-live-play]");
+      if (play) { playLive(play); return; }
+      const stop = event.target.closest("[data-live-stop]");
+      if (stop) { stopLive(stop); return; }
+      if (event.target.closest("[data-peer-forget]")) forgetPeer();
+    });
+  }
+}
+
+async function sendOverTailscale(button, body) {
+  // Bij een contact uit het boekje verbindt de server eerst zelf met de code
+  // die bij dat contact hoort; dan is er nog geen "huidige" peer nodig.
+  if (!body.contact_id && (!state.peers || !state.peers.peer)) {
+    toast("Connect a peer first: paste their code under Direct via Tailscale.", "error");
+    return;
+  }
+  if (state.peerJob) {
+    toast("A send is already running; wait for it or cancel it.", "error");
+    return;
+  }
+  const label = button ? button.textContent : "";
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Sending…";
+  }
+  try {
+    const job = await api("/api/peers/send", { method: "POST", body: { ...body, async: true } });
+    watchPeerSend(job);
+  } catch (error) {
+    toast(error.message, "error");
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = label;
+    }
+  }
+}
+
+/* ------------------------------------------------------- send to a contact */
+/* Overal waar je iets kunt weggeven — een rij in de projectlijst, een kaart in
+   Review of Shuffle, een album, een zip die al klaarstaat — opent hetzelfde
+   venster: kies een contact en de zip gaat over Tailscale die kant op. De code
+   die bij het contact hoort wordt gebruikt om eerst te verbinden. */
+
+function sendContacts() {
+  return (state.peers && state.peers.contacts) || [];
+}
+
+function sendTargetName(target) {
+  if (!target) return "";
+  if (target.title) return target.title;
+  return target.kind === "album" ? "this album" : target.kind === "project" ? "this project" : "this zip";
+}
+
+/* Wie je het laatst gebruikte staat bovenaan: dat is bijna altijd de juiste. */
+function orderedContacts(list) {
+  return list.slice().sort((a, b) =>
+    (Number(b.updated_at) || 0) - (Number(a.updated_at) || 0)
+    || String(a.name).localeCompare(String(b.name)));
+}
+
+/* Een rondje per contact: antwoordt die Scanner nu? Grijs zolang we het niet
+   weten, groen als hij antwoordt, rood als hij dicht is (met de reden erbij). */
+function sendReachHtml(contact) {
+  if (!contact.peer) {
+    return '<span class="peer-dot unknown" title="No Tailscale code yet"></span>';
+  }
+  const seen = state.sendReach[contact.id];
+  if (!seen) {
+    return '<span class="peer-dot unknown" title="Checking whether that Scanner answers…"></span>';
+  }
+  if (seen.reachable) {
+    return '<span class="peer-dot ok" title="That Scanner answers"></span>';
+  }
+  return `<span class="peer-dot bad" title="${esc(seen.reason || "That Scanner does not answer right now")}"></span>`;
+}
+
+function sendListHtml() {
+  const peer = state.peers && state.peers.peer;
+  const current = peer ? `${peer.host}:${peer.port}` : "";
+  const contacts = sendContacts();
+  const rows = [];
+  if (peer && !contacts.some((contact) => contact.peer === current)) {
+    rows.push(`<li class="peer-contact current">
+      <span class="peer-dot ok" title="Connected right now"></span>
+      <span class="peer-contact-name">${esc(peer.name || "the connected Scanner")}</span>
+      <span class="peer-contact-addr">${esc(peer.host || "")}</span>
+      <span class="peer-here">Connected</span>
+      <button type="button" class="btn btn-ghost btn-mini" data-send-peer>Send</button>
+    </li>`);
+  }
+  for (const contact of orderedContacts(contacts)) {
+    const here = Boolean(current) && contact.peer === current;
+    const ready = Boolean(contact.peer);
+    rows.push(`<li class="peer-contact${here ? " current" : ""}">
+      ${sendReachHtml(contact)}
+      <span class="peer-contact-name">${esc(contact.name)}</span>
+      <span class="peer-contact-addr">${esc(contact.peer || "no Tailscale code yet")}</span>
+      ${here ? '<span class="peer-here">Connected</span>' : ""}
+      <button type="button" class="btn btn-ghost btn-mini" data-send-contact="${contact.id}"${ready ? "" : " disabled"} title="${ready ? (here ? "Send straight to this contact" : "Connect to this contact and send") : "Add a Tailscale code to this card first"}">${here ? "Send" : "Connect & send"}</button>
+    </li>`);
+  }
+  return rows.join("");
+}
+
+function renderSendList() {
+  const rows = sendListHtml();
+  els.sendList.innerHTML = rows;
+  els.sendEmpty.hidden = Boolean(rows);
+}
+
+/* De kiezer vraagt één keer aan de server wie er antwoordt, en vult daarna de
+   rondjes in. Mislukt het, dan blijven ze grijs: het is een extraatje. */
+async function probeSendContacts() {
+  const target = state.sendTarget;
+  const ids = sendContacts().filter((contact) => contact.peer).map((contact) => contact.id);
+  if (!ids.length) return;
+  const token = (state.sendProbe = (state.sendProbe || 0) + 1);
+  try {
+    const data = await api("/api/peers/contacts/reachable", {
+      method: "POST",
+      body: { ids },
+    });
+    if (token !== state.sendProbe || target !== state.sendTarget) return;
+    state.sendReach = { ...state.sendReach, ...(data.contacts || {}) };
+    renderSendList();
+  } catch {
+    /* geen antwoord: de rondjes blijven grijs en sturen kan gewoon */
+  }
+}
+
+/* Waar iets heen kan naast een contact: een muziekalbum van jou en de gedeelde
+   albums van andere producers. Allebei doen ze echt iets — geen knop is
+   decoratie. */
+async function loadSendDestinations() {
+  // Elke keer opnieuw: een album dat je net maakte hoort meteen in de lijst.
+  const dests = { albums: [], packs: [] };
+  try {
+    dests.albums = ((await api("/api/albums")) || {}).items || [];
+  } catch { /* zonder albums blijft de rij weg */ }
+  try {
+    dests.packs = ((await api("/api/music")) || {}).packs || [];
+  } catch { /* zonder gedeelde albums idem */ }
+  return dests;
+}
+
+async function fillSendDestinations() {
+  const target = state.sendTarget;
+  if (!target) return;
+  const dests = await loadSendDestinations();
+  if (state.sendTarget !== target) return;
+  els.sendDestAlbumPick.innerHTML = dests.albums
+    .map((album) => `<option value="${album.id}">${esc(album.name)}</option>`).join("");
+  els.sendDestAlbum.hidden = !dests.albums.length || target.kind !== "album";
+  els.sendDestPackPick.innerHTML = dests.packs
+    .map((pack) => `<option value="${pack.id}">${esc(pack.name)}${pack.track_count ? ` · ${pack.track_count} tracks` : ""}</option>`).join("");
+  els.sendDestPack.hidden = !dests.packs.length;
+}
+
+async function addSendTargetToAlbum(albumId) {
+  const target = state.sendTarget;
+  if (!target || target.kind !== "album" || !albumId) return;
+  try {
+    const album = await api(`/api/music/albums/${target.id}`);
+    const ids = ((album && album.tracks) || []).map((track) => track.id);
+    if (!ids.length) throw new Error("This album has no songs yet.");
+    await api(`/api/music/albums/${albumId}/tracks`, { method: "POST", body: { track_ids: ids } });
+    closeSendDialog();
+    toast("Added to the album.");
+  } catch (error) {
+    toast(error.message, "error");
+  }
+}
+
+async function openSendPackDestination(packId) {
+  if (!packId) return;
+  closeSendDialog();
+  const nav = document.querySelector('.side-item[data-view="music"]');
+  if (nav && els.musicPage && els.musicPage.hidden) nav.click();
+  await loadMusicPage(undefined, packId, "shared");
+}
+
+function renderSendDialog() {
+  renderSendList();
+  const target = state.sendTarget;
+  els.sendHint.textContent = `“${sendTargetName(target)}” goes over Tailscale as a zip: the project with its render, or the whole album, made in your export folder. Nothing goes through a cloud.`;
+  const project = Boolean(target) && target.kind === "project";
+  fillSendDestinations();
+  els.sendContents.hidden = !project;
+  if (project) {
+    const choice = { ...ZIP_DEFAULT, ...(state.zipByProject[target.id] || {}) };
+    els.sendContentProject.checked = Boolean(choice.project);
+    els.sendContentRender.checked = Boolean(choice.render);
+    els.sendContentSamples.checked = Boolean(choice.samples);
+  }
+  els.sendSound.hidden = !project;
+  if (project) void loadSendSound(target.id);
+  else state.sendSound = null;
+  // Een project en een album worden eerst gezipt; zonder exportmap kan dat niet.
+  const needsFolder = Boolean(target) && target.kind !== "zip";
+  els.sendExport.hidden = !needsFolder || Boolean(state.exportDir);
+  els.sendFolderHint.hidden = !needsFolder;
+  if (needsFolder) {
+    els.sendFolderHint.textContent = state.exportDir
+      ? `The zip is made in ${state.exportDir} first; it stays there.`
+      : "No export folder yet: pick one before sending, or the zip has nowhere to go.";
+  }
+  els.sendError.textContent = "";
+  els.sendError.hidden = true;
+  probeSendContacts();
+}
+
+/* Wat de ontvanger hoort: een render speelt de effecten af die op deze
+   computer draaien, een kaal project doet dat niet. AutoTune en vrienden
+   zitten in de plugin, niet in het bestand, dus zonder render hoort de
+   ontvanger de droge opname. */
+function sendSoundInfo(project) {
+  const statuses = Array.isArray(project.plugin_status) ? project.plugin_status : [];
+  return {
+    id: project.id,
+    render: project.preview_url ? (project.render_name || "its render") : "",
+    missing: statuses.filter((row) => !row.native && !row.installed).map((row) => row.name),
+    native: statuses.filter((row) => row.native).map((row) => row.name),
+  };
+}
+
+function renderSendSound() {
+  const info = state.sendSound;
+  const target = state.sendTarget;
+  const show = Boolean(info && target && target.kind === "project" && info.id === target.id);
+  els.sendSound.hidden = !show;
+  if (!show) return;
+  const renderBox = els.sendContentRender.checked;
+  if (info.render) {
+    els.sendSoundState.textContent = renderBox
+      ? `The render goes along (${info.render}) — that is exactly how your effects sound.`
+      : "The render is not ticked: the receiver then hears the project without your effects.";
+    els.sendSoundState.dataset.state = renderBox ? "ok" : "warn";
+  } else {
+    els.sendSoundState.textContent = "No render yet, so the receiver hears the raw project: effects like AutoTune only run where they are installed.";
+    els.sendSoundState.dataset.state = "warn";
+  }
+  const parts = [];
+  if (info.missing.length) parts.push(`Not installed on their computer: ${info.missing.join(", ")}`);
+  if (info.native.length) parts.push(`Only runs inside its own DAW: ${info.native.join(", ")}`);
+  const lines = parts.length
+    ? [`${parts.join(". ")}. Freeze or bounce that track in your DAW, or render it here: the sound then sits in the audio and needs no plugins.`]
+    : [];
+  // Zonder engine kan de knop niets: dan staat de reden er meteen bij.
+  const blocked = !info.render && Boolean(info.engineProblem);
+  if (blocked) lines.push(`Rendering here cannot work right now: ${info.engineProblem}`);
+  els.sendSoundPlugins.hidden = !lines.length;
+  els.sendSoundPlugins.textContent = lines.join(" ");
+  // Zonder render valt er niets mee te sturen: het vinkje zegt dan de waarheid.
+  els.sendContentRender.disabled = !info.render;
+  if (!info.render && els.sendContentRender.checked && !state.sendRendering) els.sendContentRender.checked = false;
+  els.sendRenderFirst.hidden = Boolean(info.render) || state.sendRendering || blocked;
+}
+
+async function loadSendSound(projectId) {
+  const known = state.sendSound;
+  if (known && known.id === projectId) {
+    renderSendSound();
+    return;
+  }
+  try {
+    const project = await api(`/api/projects/${projectId}`);
+    if (!state.sendTarget || state.sendTarget.kind !== "project" || state.sendTarget.id !== projectId) return;
+    const engine = await api("/api/renders").catch(() => null);
+    state.sendSound = {
+      ...sendSoundInfo(project),
+      engineProblem: engine && engine.available === false ? (engine.problem || "The render engine is not available.") : "",
+    };
+  } catch {
+    state.sendSound = null;
+  }
+  renderSendSound();
+}
+
+async function renderForSending() {
+  const target = state.sendTarget;
+  if (!target || target.kind !== "project" || state.sendRendering) return;
+  state.sendRendering = true;
+  els.sendRenderFirst.disabled = true;
+  els.sendRenderProgress.hidden = false;
+  els.sendRenderProgress.textContent = "Starting the engine…";
+  els.sendError.hidden = true;
+  try {
+    await api(`/api/projects/${target.id}/render-audio`, { method: "POST", body: { force: false, plugins: true } });
+    let state_ = "";
+    for (let step = 0; step < 900; step += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      const status = await api("/api/renders");
+      const job = (status.jobs || {})[target.id] || {};
+      state_ = job.state || "";
+      if (state_ === "done") break;
+      if (state_ === "failed") throw new Error(job.error || "The render failed.");
+      els.sendRenderProgress.textContent = `Rendering · ${job.message || "working"} ${Math.round(job.progress || 0)}%`;
+    }
+    if (state_ !== "done") throw new Error("The render did not finish in time.");
+    state.sendSound = null;
+    await loadSendSound(target.id);
+    if (state.sendSound && state.sendSound.render) {
+      state.zipByProject[target.id] = { ...ZIP_DEFAULT, ...(state.zipByProject[target.id] || {}), render: true };
+      els.sendContentRender.checked = true;
+      renderSendSound();
+      toast("Render ready — it goes along in the zip.");
+    }
+  } catch (error) {
+    els.sendError.textContent = error.message;
+    els.sendError.hidden = false;
+  } finally {
+    state.sendRendering = false;
+    els.sendRenderFirst.disabled = false;
+    els.sendRenderProgress.hidden = true;
+    renderSendSound();
+  }
+}
+
+async function openSendDialog(target) {
+  if (!target) return;
+  state.sendTarget = target;
+  els.sendList.innerHTML = '<li class="empty-note">Looking for your contacts…</li>';
+  els.sendEmpty.hidden = true;
+  els.sendHint.textContent = "";
+  els.sendError.hidden = true;
+  if (!els.sendDialog.open) els.sendDialog.showModal();
+  if (!state.peers) await refreshPeers();
+  if (!state.sendTarget || state.sendTarget !== target) return;
+  renderSendDialog();
+}
+
+function closeSendDialog() {
+  state.sendTarget = null;
+  if (els.sendDialog.open) els.sendDialog.close();
+}
+
+async function sendToContact(contactId) {
+  const target = state.sendTarget;
+  if (!target) return;
+  const body = {};
+  if (contactId) body.contact_id = contactId;
+  if (target.kind === "project") {
+    const boxes = { project: els.sendContentProject, render: els.sendContentRender, samples: els.sendContentSamples };
+    const contents = ["project", "render", "samples"].filter((kind) => boxes[kind] && boxes[kind].checked);
+    if (!contents.length) {
+      els.sendError.textContent = "Tick at least one thing to put in the zip.";
+      els.sendError.hidden = false;
+      return;
+    }
+    // De volgende keer staat de keuze er weer net zo.
+    state.zipByProject[target.id] = {
+      project: contents.includes("project"),
+      render: contents.includes("render"),
+      samples: contents.includes("samples"),
+    };
+    body.project_id = target.id;
+    body.contents = contents;
+  } else if (target.kind === "album") {
+    body.album_id = target.id;
+  } else {
+    body.path = target.path;
+  }
+  closeSendDialog();
+  await sendOverTailscale(null, body);
+}
+
+function fillMusicShareContacts() {
+  const contacts = sendContacts().filter((contact) => contact.peer);
+  const before = els.musicShareContact.value;
+  els.musicShareContact.innerHTML = '<option value="">Just make the zip</option>'
+    + contacts.map((contact) => `<option value="${contact.id}">Send to ${esc(contact.name)}</option>`).join("");
+  els.musicShareContact.value = contacts.some((contact) => String(contact.id) === before) ? before : "";
+}
+
+function initSendDialog() {
+  els.sendList.addEventListener("click", async (event) => {
+    const contact = event.target.closest("[data-send-contact]");
+    if (contact) {
+      await sendToContact(Number(contact.dataset.sendContact));
+      return;
+    }
+    if (event.target.closest("[data-send-peer]")) await sendToContact(0);
+  });
+  els.sendDestAlbumGo.addEventListener("click", () => addSendTargetToAlbum(Number(els.sendDestAlbumPick.value)));
+  els.sendDestPackGo.addEventListener("click", () => openSendPackDestination(Number(els.sendDestPackPick.value)));
+  els.sendClose.addEventListener("click", closeSendDialog);
+  els.sendCancel.addEventListener("click", closeSendDialog);
+  els.sendRenderFirst.addEventListener("click", renderForSending);
+  els.sendContentRender.addEventListener("change", renderSendSound);
+  els.sendDialog.addEventListener("close", () => { state.sendTarget = null; });
+  // Albums en klaarstaande zips zitten op plekken die steeds opnieuw gerenderd
+  // worden; één luisteraar op het document scheelt per pagina een hoop.
+  document.addEventListener("click", (event) => {
+    const album = event.target.closest("[data-send-album]");
+    if (album) {
+      openSendDialog({ kind: "album", id: Number(album.dataset.sendAlbum), title: album.dataset.sendTitle || "" });
+      return;
+    }
+    const zip = event.target.closest("[data-send-path]");
+    if (zip) openSendDialog({ kind: "zip", path: zip.dataset.sendPath, title: zip.dataset.sendTitle || "" });
+  });
+  // Wat er in de zip gaat: dezelfde keuze als in de projectkaart.
+  for (const box of [els.sendContentProject, els.sendContentRender, els.sendContentSamples]) {
+    box.addEventListener("change", () => {
+      const target = state.sendTarget;
+      if (!target || target.kind !== "project") return;
+      state.zipByProject[target.id] = {
+        project: els.sendContentProject.checked,
+        render: els.sendContentRender.checked,
+        samples: els.sendContentSamples.checked,
+      };
+      els.sendError.hidden = true;
+    });
+  }
+  els.sendAddSave.addEventListener("click", saveSendContact);
+  els.sendExport.addEventListener("click", () => {
+    closeSendDialog();
+    openSettings("sharing", "exportDirInput");
+  });
+}
+
+async function saveSendContact() {
+  const code = els.sendAddCode.value.trim();
+  const name = els.sendAddName.value.trim();
+  if (!code) {
+    els.sendAddError.textContent = "Paste the code from the other producer first.";
+    els.sendAddError.hidden = false;
+    return;
+  }
+  els.sendAddSave.disabled = true;
+  els.sendAddSave.textContent = "Saving…";
+  try {
+    applyPeers(await api("/api/peers/contacts/save", { method: "POST", body: { code, name } }));
+    els.sendAddCode.value = "";
+    els.sendAddName.value = "";
+    els.sendAddError.hidden = true;
+    toast("Saved in contacts. Next time it is one click.");
+    renderSendDialog();
+  } catch (error) {
+    els.sendAddError.textContent = error.message;
+    els.sendAddError.hidden = false;
+  } finally {
+    els.sendAddSave.disabled = false;
+    els.sendAddSave.textContent = "Save contact";
+  }
+}
+
+/* Het voortgangsbalkje onderin: een verzending loopt in de server, dus je moet
+   hem ook kunnen volgen en stoppen als je allang op een andere pagina staat. */
+function renderSendChip() {
+  const job = state.peerJob;
+  const live = Boolean(job) && (job.state === "sending" || job.state === "cancelling");
+  els.sendChip.hidden = !live;
+  if (!live) return;
+  const pct = job.total ? Math.min(100, Math.round((job.sent / job.total) * 100)) : 0;
+  const who = job.peer ? ` to ${job.peer}` : "";
+  els.sendChipText.textContent = job.state === "cancelling"
+    ? `Stopping the send${who}…`
+    : `Sending ${job.name || "the zip"}${who} · ${pct}%`;
+  els.sendChipFill.style.width = `${pct}%`;
+  els.sendChipStop.disabled = job.state === "cancelling";
+}
+
+function initSendChip() {
+  renderSendChip();
+  els.sendChipStop.addEventListener("click", () => cancelPeerSend());
+  els.sendChipText.addEventListener("click", () => {
+    const nav = document.querySelector('[data-view="shared"]');
+    if (nav) nav.click();
+  });
+}
+
+function initRenameDialog() {
+  els.renameSave.addEventListener("click", saveContactRename);
+  els.renameCancel.addEventListener("click", closeRenameDialog);
+  els.renameClose.addEventListener("click", closeRenameDialog);
+  els.renameDialog.addEventListener("close", () => { state.renameContact = null; });
+  els.renameInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      saveContactRename();
+    }
+  });
+}
+
+function stopPeerSendWatch() {
+  if (state.peerJobTimer) {
+    clearInterval(state.peerJobTimer);
+    state.peerJobTimer = null;
+  }
+}
+
+/* De verzending loopt in de server, zodat de balk blijft lopen en je hem kunt
+   stoppen; de kaart toont de voortgang. */
+function watchPeerSend(job) {
+  state.peerJob = job;
+  renderPeerCards();
+  renderSendChip();
+  stopPeerSendWatch();
+  state.peerJobTimer = setInterval(async () => {
+    const id = state.peerJob && state.peerJob.id;
+    if (!id) { stopPeerSendWatch(); return; }
+    try {
+      const data = await api(`/api/peers/send/${encodeURIComponent(id)}`);
+      state.peerJob = data;
+      renderPeerCards();
+      renderSendChip();
+      if (data.state === "done") {
+        stopPeerSendWatch();
+        toast(`Sent to ${data.peer}: ${data.title || data.name}`);
+        state.peerJob = null;
+        await refreshPeers();
+        if (state.view === "shared") await loadSharedPage();
+        else if (state.view === "music") await loadMusicPage(music.albumId, music.packId, music.tab);
+        renderPeerCards();
+        renderSendChip();
+      } else if (data.state === "error" || data.state === "cancelled") {
+        stopPeerSendWatch();
+        state.peerJob = null;
+        renderPeerCards();
+        renderSendChip();
+        if (data.state === "cancelled") toast("Sending cancelled.");
+        else toast(data.error || "Sending failed.", "error");
+      }
+    } catch (error) {
+      stopPeerSendWatch();
+      state.peerJob = null;
+      renderPeerCards();
+      renderSendChip();
+      toast(error.message, "error");
+    }
+  }, 400);
+}
+
+async function cancelPeerSend() {
+  const job = state.peerJob;
+  if (!job) return;
+  try {
+    state.peerJob = await api(`/api/peers/send/${encodeURIComponent(job.id)}/cancel`, {
+      method: "POST",
+      body: {},
+    });
+    renderPeerCards();
+    renderSendChip();
+  } catch (error) {
+    toast(error.message, "error");
+  }
+}
+
+function startPeerWatch() {
+  if (state.peerTimer) return;
+  state.peerTimer = setInterval(async () => {
+    if (state.view !== "shared" && state.view !== "music") return;
+    if (state.peerBusy) return;
+    state.peerBusy = true;
+    try {
+      const data = await api("/api/peers");
+      const arrived = state.peerReceived !== null && data.received > state.peerReceived;
+      state.peerReceived = data.received;
+      applyPeers(data);
+      if (data.peer && Date.now() - state.peerReachAt > 15000) {
+        state.peerReachAt = Date.now();
+        api("/api/peers/reachable")
+          .then((reach) => { state.peerReach = reach; renderPeerCards(); })
+          .catch(() => { /* de kaart houdt dan "checking" */ });
+      }
+      if (arrived) {
+        if (data.last) toast(`Received “${data.last.title}” over Tailscale.`);
+        // Een ontvangen project start een scan op de achtergrond; die poll
+        // moet lopen, anders blijft het nieuwe project onzichtbaar tot je
+        // zelf van pagina wisselt.
+        try { await loadState(); } catch { /* de pagina ververst hieronder alsnog */ }
+        if (state.view === "shared") await loadSharedPage();
+        else await loadMusicPage(music.albumId, music.packId, music.tab);
+      }
+    } catch {
+      /* de app blijft bruikbaar zonder Tailscale */
+    } finally {
+      state.peerBusy = false;
+    }
+  }, 5000);
+}
+
+function stopPeerWatch() {
+  if (!state.peerTimer) return;
+  clearInterval(state.peerTimer);
+  state.peerTimer = null;
+}
+
+function sharedSentHtml(data) {
+  if (!data.sent.length) {
+    if (data.export_status && data.export_status !== "ok") {
+      return '<li class="empty-note">These zips cannot be listed right now. The folder below says why.</li>';
+    }
+    return '<li class="empty-note">No zips yet. Open a project and use <b>Make ZIP</b> under <b>Send this project</b>, or share a music selection under <b>Music albums</b>.</li>';
+  }
+  return data.sent.map((item) => {
+    const title = item.name.replace(/\.zip$/i, "");
+    return `<li class="shared-item">
+      <span class="shared-dot zip" aria-hidden="true"></span>
+      <span class="shared-main">
+        <span class="shared-title">${esc(title)}</span>
+        <span class="shared-meta">${fmtBytes(item.bytes)} · ${fmtDate(item.mtime)}</span>
+      </span>
+      <span class="shared-actions">
+        <button type="button" class="btn btn-ghost btn-mini" data-sent-send="${esc(item.path)}" title="Send this zip with WeTransfer: enter the address it should go to">WeTransfer</button>
+        <button type="button" class="btn btn-ghost btn-mini" data-send-path="${esc(item.path)}" data-send-title="${esc(title)}" title="Share this zip with one of your contacts over Tailscale">Tailscale share</button>
+        <button type="button" class="icon-btn" data-sent-folder="${esc(item.path)}" title="Show in folder" aria-label="Show in folder">${FOLDER_ICON}</button>
+      </span>
+    </li>`;
+  }).join("");
+}
+
+function renderShared(data) {
+  shared.data = data;
+  const received = data.received || [];
+  const sent = data.sent || [];
+  els.countReceived.textContent = received.length || "";
+  els.countSent.textContent = sent.length || "";
+  updateSharedBadge(received);
+  els.sharedGroup.value = state.sharedGroup;
+  els.sharedGroup.hidden = !received.length;
+  els.sharedFold.hidden = !received.length || state.sharedGroup === "none";
+  /* De gekozen weergave hangt aan de lijst zelf; de groepen erven hem. */
+  const view = state.sharedView;
+  els.sharedReceived.className = `page-list shared-list view-${view}`
+    + (view === "cards" && state.sharedGroup === "none" ? " is-grid" : "")
+    + (view === "cards" && state.sharedCardSize === "dense" ? " cards-dense" : "");
+  const views = els.sharedPage.querySelector(".shared-views");
+  if (views) views.hidden = !received.length;
+  for (const button of els.sharedPage.querySelectorAll("[data-shared-view]")) {
+    button.setAttribute("aria-pressed", button.dataset.sharedView === view ? "true" : "false");
+  }
+  const fresh = received.filter(isSharedNew).length;
+  els.sharedNewCount.textContent = fresh || "";
+  // Dezelfde telling voor de chip ernaast: hoeveel is er nog niet geopend?
+  const unopenedCount = ((shared.data && shared.data.received) || [])
+    .filter((row) => !Number(row.opens)).length;
+  const unopenedChip = document.getElementById("sharedUnopenedCount");
+  if (unopenedChip) unopenedChip.textContent = unopenedCount ? String(unopenedCount) : "";
+  const filterBar = $("sharedFilters");
+  if (filterBar) filterBar.hidden = !received.length;
+  for (const chip of els.sharedPage.querySelectorAll("[data-shared-filter]")) {
+    chip.setAttribute("aria-pressed", chip.dataset.sharedFilter === state.sharedFilter ? "true" : "false");
+  }
+  els.sharedNewLine.textContent = fresh
+    ? `${fresh} new since your last visit.`
+    : (shared.seenAt ? "Nothing new since your last visit." : "This is your first look at these projects.");
+  els.sharedSort.value = state.sharedSort;
+  els.sharedSenderChip.hidden = !state.sharedSender;
+  els.sharedSenderName.textContent = state.sharedSender ? `From ${state.sharedSender}` : "";
+  els.sharedCardSize.hidden = view !== "cards";
+  els.sharedCardSize.textContent = state.sharedCardSize === "dense" ? "Bigger cards" : "Smaller cards";
+  els.sharedBulk.hidden = !state.sharedSelected.size;
+  els.sharedBulkCount.textContent = `${state.sharedSelected.size} selected`;
+  const signature = state.labels.map((label) => label.id).join(",");
+  if (els.sharedBulkLabel.dataset.signature !== signature) {
+    els.sharedBulkLabel.innerHTML = '<option value="">No label</option>'
+      + state.labels.map((label) => `<option value="${label.id}">${esc(label.name)}</option>`).join("");
+    els.sharedBulkLabel.dataset.signature = signature;
+  }
+  els.sharedReceived.innerHTML = sharedReceivedHtml({ received });
+  /* De volgende keer begint de telling bij wat er nu ligt; de markering van
+     deze sessie blijft staan omdat hij aan de onthouden grens hangt. */
+  if (received.length) {
+    const newest = Math.max(...received.map(sharedStamp));
+    try {
+      if (newest > (Number(window.localStorage.getItem("scanner.sharedSeen")) || 0)) {
+        window.localStorage.setItem("scanner.sharedSeen", String(newest));
+      }
+    } catch { /* privé-modus */ }
+  }
+  els.sharedSent.innerHTML = sharedSentHtml({ sent, export_status: data.export_status });
+  els.sharedInboxHint.textContent = data.inbox ? `Received projects are unpacked into ${data.inbox}` : "";
+  els.sharedInboxHint.title = data.inbox || "";
+  els.sharedExportFolder.disabled = !data.export_dir;
+  const status = data.export_status || "";
+  if (!data.export_dir) {
+    els.sharedSentHint.textContent = "Choose an export folder in Settings → Sharing to make zips.";
+  } else if (status === "missing") {
+    els.sharedSentHint.textContent = `The export folder ${data.export_dir} does not exist (any more). Choose another one in Settings → Sharing.`;
+  } else if (status === "timeout" || status === "error" || status === "busy") {
+    els.sharedSentHint.textContent = `The export folder ${data.export_dir} cannot be read right now. Give Scanner access to it, or reconnect the disk.`;
+  } else {
+    els.sharedSentHint.textContent = `These zips are in ${data.export_dir}. WeTransfer does the sending; this list is what you made.`;
+  }
+  els.sharedSentHint.title = data.export_dir || "";
+}
+
+/* Een label zetten op alles wat je aanvinkte: dezelfde route als in de
+   hoofdlijst, dus je categorieën blijven één geheel. */
+async function applySharedLabel(labelId) {
+  const ids = [...state.sharedSelected];
+  if (!ids.length) return;
+  try {
+    const result = await api("/api/projects/label", {
+      method: "POST",
+      body: { ids, label_id: labelId },
+    });
+    const label = labelId === null ? null : labelById(labelId);
+    toast(`${result.updated} project${result.updated === 1 ? "" : "s"} → ${label ? label.name : "no label"}`);
+    state.sharedSelected.clear();
+    await loadLabels();
+    await loadSharedPage();
+  } catch (error) {
+    toast(error.message, "error");
+  }
+}
+
+async function loadSharedPage() {
+  if (!state.peers) refreshPeers();
+  try {
+    renderShared(await api("/api/shared"));
+  } catch (error) {
+    els.sharedReceived.innerHTML = `<li class="drawer-empty">${esc(error.message)}</li>`;
+    els.sharedSent.innerHTML = "";
+  }
+}
+
+function sendZipWithWeTransfer(button) {
+  const path = button.dataset.sentSend;
+  if (path) openWeTransferDialog(path, path.split(/[\\/]/).pop());
+}
+
+function initShared() {
+  try {
+    const remembered = window.localStorage.getItem("scanner.sharedGroup");
+    if (["none", "sender", "month", "folder", "kind"].includes(remembered)) state.sharedGroup = remembered;
+    const view = window.localStorage.getItem("scanner.sharedView");
+    if (["rows", "cards", "compact"].includes(view)) state.sharedView = view;
+    const sort = window.localStorage.getItem("scanner.sharedSort");
+    if (["newest", "name", "sender"].includes(sort)) state.sharedSort = sort;
+    const size = window.localStorage.getItem("scanner.sharedCardSize");
+    if (["comfy", "dense"].includes(size)) state.sharedCardSize = size;
+    const seen = Number(window.localStorage.getItem("scanner.sharedSeen"));
+    if (Number.isFinite(seen) && seen > 0) shared.seenAt = seen;
+  } catch { /* privé-modus: dan de standaard */ }
+  els.sharedPage.addEventListener("click", async (event) => {
+    const from = event.target.closest("[data-shared-sender]");
+    if (from) {
+      state.sharedSender = from.dataset.sharedSender;
+      state.sharedFilter = "all";
+      if (shared.data) renderShared(shared.data);
+      return;
+    }
+    const chip = event.target.closest("[data-shared-filter]");
+    if (chip) {
+      state.sharedFilter = chip.dataset.sharedFilter;
+      if (shared.data) renderShared(shared.data);
+      return;
+    }
+    const viewBtn = event.target.closest("[data-shared-view]");
+    if (viewBtn) {
+      state.sharedView = viewBtn.dataset.sharedView;
+      try { window.localStorage.setItem("scanner.sharedView", state.sharedView); } catch { /* privé-modus */ }
+      if (shared.data) renderShared(shared.data);
+      return;
+    }
+    const open = event.target.closest("[data-shared-open]");
+    if (open) {
+      openDrawer(Number(open.dataset.sharedOpen));
+      return;
+    }
+    const folder = event.target.closest("[data-shared-folder]");
+    if (folder) {
+      folder.disabled = true;
+      try {
+        await api(`/api/projects/${folder.dataset.sharedFolder}/launch`, { method: "POST", body: { target: "folder" } });
+      } catch (error) {
+        toast(error.message, "error");
+      } finally {
+        folder.disabled = false;
+      }
+      return;
+    }
+    const sentFolder = event.target.closest("[data-sent-folder]");
+    if (sentFolder) {
+      await revealExport(sentFolder.dataset.sentFolder);
+      return;
+    }
+    const send = event.target.closest("[data-sent-send]");
+    if (send) await sendZipWithWeTransfer(send);
+  });
+  // Zoeken en groeperen gebeurt in de browser: de server levert de lijst al.
+  els.sharedSearch.addEventListener("input", () => {
+    state.sharedQuery = els.sharedSearch.value;
+    if (shared.data) renderShared(shared.data);
+  });
+  els.sharedGroup.addEventListener("change", () => {
+    state.sharedGroup = els.sharedGroup.value;
+    try { window.localStorage.setItem("scanner.sharedGroup", state.sharedGroup); } catch { /* privé-modus */ }
+    if (shared.data) renderShared(shared.data);
+  });
+  els.sharedSort.addEventListener("change", () => {
+    state.sharedSort = els.sharedSort.value;
+    try { window.localStorage.setItem("scanner.sharedSort", state.sharedSort); } catch { /* privé-modus */ }
+    if (shared.data) renderShared(shared.data);
+  });
+  els.sharedSenderClear.addEventListener("click", () => {
+    state.sharedSender = "";
+    if (shared.data) renderShared(shared.data);
+  });
+  els.sharedCardSize.addEventListener("click", () => {
+    state.sharedCardSize = state.sharedCardSize === "dense" ? "comfy" : "dense";
+    try { window.localStorage.setItem("scanner.sharedCardSize", state.sharedCardSize); } catch { /* privé-modus */ }
+    if (shared.data) renderShared(shared.data);
+  });
+  els.sharedBulkApply.addEventListener("click", () => {
+    const value = els.sharedBulkLabel.value;
+    applySharedLabel(value ? Number(value) : null);
+  });
+  els.sharedBulkReveal.addEventListener("click", async () => {
+    const ids = [...state.sharedSelected];
+    if (!ids.length) return;
+    for (const id of ids) {
+      try {
+        await api(`/api/projects/${id}/launch`, { method: "POST", body: { target: "folder" } });
+      } catch (error) {
+        toast(error.message, "error");
+        break;
+      }
+    }
+    toast(`${ids.length} project${ids.length === 1 ? "" : "s"} shown in the folder.`);
+  });
+  els.sharedBulkClear.addEventListener("click", () => {
+    state.sharedSelected.clear();
+    if (shared.data) renderShared(shared.data);
+  });
+  // Aanvinken: de bulkbalk verschijnt zonder de hele lijst opnieuw te tekenen.
+  els.sharedPage.addEventListener("change", (event) => {
+    const labelPick = event.target.closest("[data-shared-label]");
+    if (labelPick) {
+      const value = labelPick.value;
+      setSharedItemLabel(Number(labelPick.dataset.sharedLabel), value ? Number(value) : null);
+      return;
+    }
+    const pick = event.target.closest("[data-shared-pick]");
+    if (!pick) return;
+    const id = Number(pick.dataset.sharedPick);
+    if (pick.checked) state.sharedSelected.add(id);
+    else state.sharedSelected.delete(id);
+    els.sharedBulk.hidden = !state.sharedSelected.size;
+    els.sharedBulkCount.textContent = `${state.sharedSelected.size} selected`;
+  });
+  // Meteen bij het starten laten zien of er iets nieuws binnenkwam.
+  refreshSharedBadge();
+  els.sharedFold.addEventListener("click", () => {
+    const boxes = [...els.sharedReceived.querySelectorAll("details[data-shared-group]")];
+    if (!boxes.length) return;
+    const anyOpen = boxes.some((box) => box.open);
+    for (const box of boxes) {
+      box.open = !anyOpen;
+      if (anyOpen) state.sharedFolded.add(box.dataset.sharedGroup);
+      else state.sharedFolded.delete(box.dataset.sharedGroup);
+    }
+    els.sharedFold.textContent = anyOpen ? "Expand groups" : "Collapse groups";
+  });
+  // Onthouden welke groep je dichtvouwde, ook als de lijst opnieuw tekent.
+  els.sharedReceived.addEventListener("toggle", (event) => {
+    const box = event.target.closest("details[data-shared-group]");
+    if (!box) return;
+    if (box.open) state.sharedFolded.delete(box.dataset.sharedGroup);
+    else state.sharedFolded.add(box.dataset.sharedGroup);
+  }, true);
+  els.sharedExportFolder.addEventListener("click", async () => {
+    try {
+      await api("/api/export/folder", { method: "POST", body: {} });
+    } catch (error) {
+      toast(error.message, "error");
+    }
+  });
+}
+
+/* Een gedeeld project ontvangen: zip kiezen, de server pakt hem uit in de
+   ontvangstmap en scant; zodra het project in de index staat gaat het open. */
+async function receiveShared() {
+  if (els.receiveBtn.disabled) return;
+  els.receiveBtn.disabled = true;
+  const label = els.receiveBtn.textContent;
+  els.receiveBtn.textContent = "⇣ Opening…";
+  try {
+    const data = await api("/api/share/receive", { method: "POST", body: {} });
+    if (data.cancelled) return;
+    const who = data.from ? ` from ${data.from}` : "";
+    toast(`Received “${data.title}”${who}. Adding it to your library…`);
+    if (data.message) toast(`${data.from || "Note"}: ${data.message}`);
+    await waitForReceived(data);
+    if (state.view === "shared") loadSharedPage();
+  } catch (error) {
+    toast(error.message, "error");
+  } finally {
+    els.receiveBtn.disabled = false;
+    els.receiveBtn.textContent = label;
+  }
+}
+
+async function waitForReceived(data) {
+  // Liep er al een scan, dan na die scan nog één voor de ontvangstmap.
+  let started = data.scan_started;
+  const deadline = Date.now() + 10 * 60 * 1000;
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    const current = await api("/api/state").catch(() => null);
+    if (!current) continue;
+    applyState(current);
+    if (current.scan && current.scan.running) continue;
+    if (!started) {
+      const again = await api("/api/scan", { method: "POST", body: {} }).catch(() => null);
+      started = Boolean(again && again.started);
+      continue;
+    }
+    break;
+  }
+  await loadProjects();
+  if (!data.project) return;
+  const params = new URLSearchParams({ q: data.title, page_size: "50" });
+  const found = await api(`/api/projects?${params}`).catch(() => null);
+  const target = (found?.items || []).find((item) => item.path === data.project
+    || item.path.replace(/\/$/, "") === data.project.replace(/\/$/, ""));
+  if (target) {
+    openDrawer(target.id);
+  } else {
+    toast(`“${data.title}” is in ${data.inbox}; it shows up after the next scan.`);
   }
 }
 
@@ -4737,7 +9068,7 @@ async function reconnectAndScan() {
   const button = els.scanReconnect;
   const label = button.textContent;
   button.disabled = true;
-  button.textContent = "Verbinden…";
+  button.textContent = "Connecting…";
   try {
     const data = await api("/api/reconnect", { method: "POST", body: {} });
     if (data.ok) {
@@ -4769,10 +9100,7 @@ async function openDrawer(id) {
     toast(error.message, "error");
     return;
   }
-  if (project.prompt_reason) {
-    showTriage(project);
-    return;
-  }
+  // Een klik in de lijst opent gewoon het project; beoordelen doe je in Beoordelen.
   showProjectDrawer(project);
 }
 
@@ -4797,7 +9125,7 @@ function showProjectDrawer(project) {
   document.body.classList.add("drawer-open");
   els.drawerScrim.hidden = false;
   renderDrawer(project);
-  if (project.kind !== "logic") loadProjectPlayer(project.id);
+  loadProjectPlayer(project.id);
 }
 
 function showTriage(project) {
@@ -4902,6 +9230,7 @@ async function setDrawerLabel(labelId) {
 
 function closeDrawer() {
   stopProjectPlayer();
+  closeExportMenu();
   state.drawerId = null;
   state.drawerProject = null;
   document.body.classList.remove("drawer-open");
@@ -4967,6 +9296,157 @@ async function saveRenderLink(path) {
   }
 }
 
+/* Andere versies van hetzelfde project: dezelfde map, dezelfde naam zonder
+   de staart die iedereen er zelf op zet. De kaart blijft één project; dit is
+   een blok eronder, zodat je niet hoeft te zoeken welke take de laatste is. */
+function versionsHtml(data) {
+  const rows = data.versions.map((version) => {
+    const bits = [fmtDate(version.mtime)];
+    if (version.tempo) bits.push(`${fmtBpm(version.tempo)} BPM`);
+    if (version.samples_missing) bits.push(`${version.samples_missing} missing`);
+    if (version.has_render) bits.push("render");
+    return `<li data-open="${version.id}" title="${esc(version.path)}"${version.id === data.current_id ? ' class="current"' : ""}>
+      <span class="version-name">${esc(version.name)}${version.id === data.current_id ? ' <span class="badge plain">this one</span>' : ""}</span>
+      <span class="version-meta">${esc(bits.join(" · "))}</span>
+      ${version.newest ? '<span class="badge accent">newest</span>' : ""}
+    </li>`;
+  }).join("");
+  return `<h3>Versions <span class="count">${data.versions.length}</span></h3>
+    <p class="drawer-empty">Same folder, same name without <code>_v3</code>, <code>_final</code> or <code>(1)</code>. Nothing on disk changes.</p>
+    <ul class="version-list">${rows}</ul>`;
+}
+
+async function loadDrawerVersions(projectId) {
+  const body = els.drawerBody;
+  if (!body) return;
+  const old = body.querySelector(".versions-block");
+  if (old) old.remove();
+  let data;
+  try {
+    data = await api(`/api/projects/${projectId}/versions`);
+  } catch {
+    return;
+  }
+  if (!data || !data.versions || data.versions.length < 2) return;
+  if (!state.drawerProject || state.drawerProject.id !== projectId) return;
+  const block = document.createElement("div");
+  block.className = "section versions-block";
+  block.innerHTML = versionsHtml(data);
+  const anchor = body.querySelector(".deliver-block") || body.querySelector(".section");
+  if (anchor) body.insertBefore(block, anchor);
+  else body.appendChild(block);
+}
+
+const WAVE_BARS = 320;
+
+async function decodePeaks(url) {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) return null;
+    const buffer = await response.arrayBuffer();
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context) return null;
+    const context = new Context();
+    const audio = await context.decodeAudioData(buffer);
+    context.close();
+    const channel = audio.getChannelData(0);
+    const step = Math.max(1, Math.floor(channel.length / WAVE_BARS));
+    const peaks = [];
+    for (let bar = 0; bar < WAVE_BARS; bar += 1) {
+      let top = 0;
+      const start = bar * step;
+      for (let index = start; index < Math.min(start + step, channel.length); index += 1) {
+        const value = Math.abs(channel[index]);
+        if (value > top) top = value;
+      }
+      peaks.push(Math.round(top * 1000) / 1000);
+    }
+    return peaks;
+  } catch {
+    return null;
+  }
+}
+
+function drawWaveform(canvas, peaks) {
+  const ratio = window.devicePixelRatio || 1;
+  const width = Math.max(240, canvas.clientWidth || 480);
+  const height = 90;
+  canvas.width = Math.round(width * ratio);
+  canvas.height = Math.round(height * ratio);
+  const context = canvas.getContext("2d");
+  if (!context) return;
+  context.scale(ratio, ratio);
+  context.clearRect(0, 0, width, height);
+  const middle = height / 2;
+  const barWidth = width / peaks.length;
+  context.fillStyle = "currentColor";
+  peaks.forEach((peak, index) => {
+    const size = Math.max(1, peak * (height - 8));
+    context.fillRect(index * barWidth, middle - size / 2, Math.max(1, barWidth - 1), size);
+  });
+}
+
+async function loadDrawerWaveform(project) {
+  const canvas = els.drawerBody.querySelector("[data-waveform]");
+  if (!canvas || !project.preview_url) return;
+  let peaks = null;
+  try {
+    peaks = (await api(`/api/projects/${project.id}/peaks`)).peaks;
+  } catch {
+    peaks = null;
+  }
+  if (!peaks) {
+    peaks = await decodePeaks(project.preview_url);
+    if (peaks) {
+      api(`/api/projects/${project.id}/peaks`, { method: "POST", body: { peaks } }).catch(() => {});
+    }
+  }
+  if (!peaks) {
+    canvas.replaceWith(Object.assign(document.createElement("p"), {
+      className: "drawer-empty",
+      textContent: "This format cannot be read here for a waveform.",
+    }));
+    return;
+  }
+  drawWaveform(canvas, peaks);
+}
+
+async function loadDrawerAb(projectId) {
+  const slot = els.drawerBody.querySelector("[data-ab-body]");
+  if (!slot) return;
+  try {
+    const data = await api(`/api/projects/${projectId}/ab`);
+    if (state.drawerId !== projectId) return;
+    if (!data.variants.length) {
+      slot.innerHTML = '<p class="drawer-empty">Nothing to compare yet. Render the project, or render it without plugins.</p>';
+      return;
+    }
+    slot.innerHTML = `<div class="ab-row">${data.variants.map((variant) =>
+      `<button type="button" class="btn btn-ghost btn-mini ab-btn" data-ab-variant="${esc(variant.id)}" data-ab-url="${esc(variant.url)}" title="${esc(variant.name)}">${esc(variant.label)}</button>`).join("")}</div>
+      <audio class="ab-audio" controls preload="none"></audio>
+      <p class="muted small ab-note" data-ab-note></p>`;
+  } catch (error) {
+    slot.innerHTML = `<p class="drawer-empty">${esc(error.message)}</p>`;
+  }
+}
+
+async function showSampleUsage(name) {
+  const slot = els.drawerBody.querySelector("[data-sample-usage]");
+  if (!slot) return;
+  slot.innerHTML = '<p class="muted small">Looking up where this sample is used…</p>';
+  try {
+    const data = await api(`/api/samples/usage?name=${encodeURIComponent(name)}&limit=20`);
+    if (!data.items.length) {
+      slot.innerHTML = `<p class="drawer-empty">No indexed project uses “${esc(name)}”.</p>`;
+      return;
+    }
+    slot.innerHTML = `<h4>${data.items.length} project${data.items.length === 1 ? "" : "s"} use “${esc(name)}”</h4>
+      <ul class="insight-list">${data.items.map((row) => `<li data-open="${row.id}" title="${esc(row.path)}"><span class="insight-label">${esc(row.name)}</span><span class="insight-value">${esc(fmtDate(row.mtime))}</span></li>`).join("")}</ul>`;
+  } catch (error) {
+    slot.innerHTML = `<p class="drawer-empty">${esc(error.message)}</p>`;
+  }
+}
+
 function renderDrawer(project) {
   const item = state.items.find((entry) => entry.id === project.id) || project;
   const title = baseTitle(project);
@@ -4977,9 +9457,20 @@ function renderDrawer(project) {
   els.drawerTitle.textContent = title;
   els.drawerFav.classList.toggle("on", Boolean(project.favorite));
   els.drawerFav.dataset.id = project.id;
+  loadDrawerVersions(project.id);
 
   const missing = project.samples.filter((sample) => sample.status === "missing").length;
-  const meta = [
+  const extra = project.extra || {};
+  const meta = isLogic ? [
+    ["BPM", fmtBpm(project.tempo)],
+    ["Logic Pro", project.version || "—"],
+    ["Key", extra.key || "—"],
+    ["Time signature", extra.time_signature || "—"],
+    ["Tracks", project.channels ?? "—"],
+    ["Sample rate", extra.sample_rate ? `${(extra.sample_rate / 1000).toLocaleString()} kHz` : "—"],
+    ["Category", project.category || "—"],
+    ["Audio files", `${project.samples_total}${missing ? ` · ${missing} missing` : ""}${extra.unused_audio ? ` · ${extra.unused_audio} unused` : ""}`],
+  ] : [
     ["BPM", fmtBpm(project.tempo)],
     ["FL Studio", project.version || "—"],
     ["Category", project.category || "—"],
@@ -4993,10 +9484,14 @@ function renderDrawer(project) {
 
   const badges = [];
   if (project.favorite) badges.push('<span class="badge accent">★ favorite</span>');
-  if (missing) badges.push(`<span class="badge warn">${missing} sample${missing === 1 ? "" : "s"} not found</span>`);
+  if (missing) badges.push(`<span class="badge warn">${missing} ${isLogic ? "audio file" : "sample"}${missing === 1 ? "" : "s"} not found</span>`);
   if (project.duplicates.length) badges.push(`<span class="badge dup">${project.duplicates.length + 1}× the same file</span>`);
   if (project.error) badges.push(`<span class="badge error">${esc(project.error)}</span>`);
   if (project.author) badges.push(`<span class="badge plain">${esc(project.author)}</span>`);
+  if (project.shared) {
+    const who = project.shared.from ? `from ${project.shared.from}` : "shared with you";
+    badges.push(`<span class="badge accent" title="${esc(project.shared.message || "Opened from a Scanner zip")}">⇣ ${esc(who)}</span>`);
+  }
   if (project.genre) badges.push(`<span class="badge plain">${esc(project.genre)}</span>`);
 
   const samples = project.samples.length ? project.samples.map((sample) => {
@@ -5007,6 +9502,7 @@ function renderDrawer(project) {
       <span class="sample-dot ${esc(sample.status)}"></span>
       <span class="sample-name">${esc(name)}</span>
       <span class="sample-path">${esc(sample.resolved || (sample.status === "factory" ? "FL Studio factory" : "not found"))}</span>
+      <button type="button" class="sample-use-btn" data-sample-use="${esc(name)}" title="Which projects use this sample">⧉</button>
     </li>`;
   }).join("") : '<li class="drawer-empty">No samples in this project.</li>';
 
@@ -5016,13 +9512,27 @@ function renderDrawer(project) {
       <span class="dup-meta">${esc(fmtDate(dup.mtime))}</span>
     </li>`).join("")}</ul>` : "";
 
+  // Renders van de ingebouwde engine staan als <id>-<hash>.wav in de map renders.
+  const engineMade = Boolean(project.linked_render
+    && /[\\/]renders[\\/]\d+-[0-9a-f]{10}\.wav$/i.test(project.linked_render));
   const audio = `
     <div class="section audio-block">
-      <h3>Render ${project.linked_render ? '<span class="badge plain">linked</span>' : ""}</h3>
+      <h3>Render ${engineMade ? '<span class="badge accent">made by Scanner</span>' : project.linked_render ? '<span class="badge plain">linked</span>' : ""}</h3>
       ${project.preview_url
         ? `<audio controls preload="none" src="${esc(project.preview_url)}"></audio>
-           <p class="render-file" title="${esc(project.linked_render || project.preview || "")}">${esc(project.render_name || "")}</p>`
+           <p class="render-file" title="${esc(project.linked_render || project.preview || "")}">${engineMade ? renderMadeText(project.render_info, isLogic) : esc(project.render_name || "")}</p>`
         : `<p class="drawer-empty">${isLogic ? "No render next to this project." : "No render (.wav/.mp3) next to this project."}</p>`}
+      <div class="engine-render" data-engine-for="${project.id}">
+        ${isLogic
+          ? `<button type="button" class="btn btn-primary btn-mini" data-action="engine-render" data-mixer="1" data-plugins="1" title="Mix the audio regions through each track's plugins (Audio Units on this Mac, with the settings from the project) and its fader and pan, and keep the result as its render. Logic's own effects are not applied.">${project.preview_url ? "Render again" : "Render audio"}</button>
+             <button type="button" class="btn btn-ghost btn-mini" data-action="engine-render" data-mixer="1" data-plugins="0" title="Faders and pan, but no plugins">Without plugins</button>
+             <button type="button" class="btn btn-ghost btn-mini" data-action="engine-render" data-mixer="0" data-plugins="0" title="Every audio region at full level, without plugins, faders or pan">Bare regions</button>`
+          : `<button type="button" class="btn btn-primary btn-mini" data-action="engine-render" data-plugins="1" title="Play the project offline with its mixer, effects and the plugins installed on this computer (VST3 and Audio Units, with the settings from the project), and keep the result as its render">${project.preview_url ? "Render again" : "Render audio"}</button>
+             <button type="button" class="btn btn-ghost btn-mini" data-action="engine-render" data-plugins="0" title="Only FL Studio's own effects (approximated) and built-in synths in place of your plugins">Without plugins</button>`}
+        <span class="engine-status muted small" data-engine-status></span>
+        <button type="button" class="btn btn-ghost btn-mini" data-action="stems" title="Write every mixer insert as a stem (a wet and a dry FLAC) so you can hand the song to another DAW or producer">Stems…</button>
+      </div>
+      ${renderPluginsHtml(project.render_info)}
       <div class="path-actions">
         <button type="button" class="btn btn-ghost btn-mini" data-action="link-render">${project.linked_render ? "Another render…" : "Link a render…"}</button>
         ${project.linked_render ? '<button type="button" class="btn btn-ghost btn-mini" data-action="unlink-render">Unlink</button>' : ""}
@@ -5040,8 +9550,18 @@ function renderDrawer(project) {
     <button type="button" class="label-chip none${project.label ? "" : " active"}" data-set-label="">None</button>
   </div>`;
 
+  const tab = DRAWER_TABS.includes(state.drawerTab) ? state.drawerTab : "overview";
+  const pane = (name) => `data-drawer-pane="${name}"${name === tab ? "" : " hidden"}`;
+  const sampleCount = project.samples_total ? ` <span class="tab-count">${project.samples_total}</span>` : "";
   els.drawerBody.innerHTML = `
     <div class="badge-row">${badges.join("")}</div>
+    <div class="drawer-tabs" role="tablist" aria-label="Project details">
+      <button type="button" role="tab" data-drawer-tab="overview" aria-selected="${tab === "overview"}">Overview</button>
+      <button type="button" role="tab" data-drawer-tab="play" aria-selected="${tab === "play"}">Play</button>
+      <button type="button" role="tab" data-drawer-tab="samples" aria-selected="${tab === "samples"}">${isLogic ? "Audio files" : "Samples"}${sampleCount}</button>
+      <button type="button" role="tab" data-drawer-tab="share" aria-selected="${tab === "share"}">Send &amp; share</button>
+    </div>
+    <div class="drawer-pane" ${pane("overview")}>
     <div class="section drawer-label">
       <h3>Label</h3>
       ${labelPicker}
@@ -5054,32 +9574,80 @@ function renderDrawer(project) {
     <dl class="meta-grid">
       ${meta.map(([label, value]) => `<div class="meta-cell"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join("")}
     </dl>
-    ${isLogic
-      ? `<div class="section">
-          <h3>Audio in the project</h3>
-          <p class="drawer-empty">The FLP player cannot read Logic projects, but you can listen to the recordings in the bundle below${project.preview_url ? "; the render is there too." : "."}</p>
-          <div data-bundle-audio></div>
-        </div>`
-      : `<div class="section player-block">
-          <h3>Project player <span id="ppMeta">loading…</span></h3>
-          <div id="ppRoot" class="pp"><p class="drawer-empty">Loading the player…</p></div>
-        </div>`}
-    ${audio}
-    ${deliverSectionHtml(project)}
-    <div class="section">
-      <h3>Plugins <span>${project.plugins.length}</span></h3>
-      ${project.plugins.length ? `<div class="tag-list">${project.plugins.map((name) => `<span class="tag">${esc(name)}</span>`).join("")}</div>` : '<p class="drawer-empty">No plugins recognised.</p>'}
-    </div>
-    <div class="section">
-      <h3>Samples <span>${project.samples_total}${missing ? ` · ${missing} missing` : ""}</span></h3>
-      <ul class="sample-list">${samples}</ul>
+    ${comments}
+    <div class="section drawer-notes">
+      <h3>Your notes</h3>
+      <textarea class="notes-input" data-project-note rows="4" placeholder="What do you want to remember about this project?">${esc((project.note && project.note.body) || "")}</textarea>
+      <div class="path-actions">
+        <button type="button" class="btn btn-ghost btn-mini" data-action="save-note">Save note</button>
+        <span class="muted small" data-note-saved>${project.note && project.note.body ? "Saved" : ""}</span>
+      </div>
+      <h3>Tags</h3>
+      <input class="notes-input" data-project-tags value="${esc((project.tags || []).join(", "))}" placeholder="techno, keeper, collab" aria-label="Tags for this project">
+      <div class="path-actions">
+        <button type="button" class="btn btn-ghost btn-mini" data-action="save-tags">Save tags</button>
+      </div>
     </div>
     ${duplicates ? `<div class="section"><h3>Duplicates <span>${project.duplicates.length}</span></h3>${duplicates}</div>` : ""}
-    ${comments}
+    </div>
+    <div class="drawer-pane" ${pane("play")}>
+    <div class="section player-block">
+      <h3>Timeline <span id="ppMeta">loading…</span></h3>
+      <div id="ppRoot" class="pp"><p class="drawer-empty">Loading the player…</p></div>
+    </div>
+    ${isLogic
+      ? `<div class="section">
+          <h3>Bounces &amp; recordings</h3>
+          <div data-bundle-audio></div>
+        </div>`
+      : ""}
+    ${audio}
+    ${project.preview_url ? `<div class="section ab-block">
+      <h3>A/B <span class="muted small">the same project, heard differently</span></h3>
+      <div data-ab-body><p class="muted small">Looking for versions…</p></div>
+    </div>
+    <div class="section waveform-block">
+      <h3>Waveform</h3>
+      <canvas class="wave-canvas" data-waveform aria-label="Waveform of the render"></canvas>
+    </div>` : ""}
+    </div>
+    <div class="drawer-pane" ${pane("share")}>
+    ${deliverSectionHtml(project)}
+    </div>
+    <div class="drawer-pane" ${pane("samples")}>
+    <div class="section">
+      <h3>Plugins <span>${project.plugins.length}</span></h3>
+      ${project.plugins.length ? `<div class="tag-list">${pluginTagsHtml(project)}</div>` : '<p class="drawer-empty">No plugins recognised.</p>'}
+    </div>
+    <div class="section">
+      <h3>${isLogic ? "Audio files" : "Samples"} <span>${project.samples_total}${missing ? ` · ${missing} missing` : ""}</span></h3>
+      <ul class="sample-list">${samples}</ul>
+      <div class="sample-usage" data-sample-usage></div>
+    </div>
+    </div>
   `;
   if (isLogic) {
     const slot = els.drawerBody.querySelector("[data-bundle-audio]");
     if (slot) fillBundleAudio(slot, project);
+  }
+  renderEngineStatus();
+  if (project.preview_url) {
+    loadDrawerWaveform(project);
+    loadDrawerAb(project.id);
+  }
+}
+
+/* Het projectpaneel in vier tabbladen; de keuze blijft staan voor het volgende project. */
+const DRAWER_TABS = ["overview", "play", "samples", "share"];
+
+function showDrawerTab(name) {
+  if (!DRAWER_TABS.includes(name)) return;
+  state.drawerTab = name;
+  for (const button of els.drawerBody.querySelectorAll("[data-drawer-tab]")) {
+    button.setAttribute("aria-selected", String(button.dataset.drawerTab === name));
+  }
+  for (const pane of els.drawerBody.querySelectorAll("[data-drawer-pane]")) {
+    pane.hidden = pane.dataset.drawerPane !== name;
   }
 }
 
@@ -5283,19 +9851,25 @@ function renderReview() {
   const badges = [];
   if (isLogic) badges.push('<span class="badge kind">Logic</span>');
   if (item.samples_missing > 0) {
-    badges.push(`<span class="badge warn">${item.samples_missing} sample${item.samples_missing === 1 ? "" : "s"} not found</span>`);
+    badges.push(`<span class="badge warn">${item.samples_missing} ${isLogic ? "audio file" : "sample"}${item.samples_missing === 1 ? "" : "s"} not found</span>`);
   }
-  if (item.hash) badges.push('<span class="badge dup">duplicaat</span>');
+  if (item.hash) badges.push('<span class="badge dup">duplicate</span>');
   if (item.error) badges.push('<span class="badge error">read error</span>');
   if (item.label) {
     badges.push(`<span class="badge accent"><span class="label-dot" style="--label-color:${item.label.color}"></span>${esc(item.label.name)}</span>`);
   }
 
   const meta = [];
+  const extra = item.extra || {};
   meta.push(`<span><b>BPM</b>${fmtBpm(item.tempo)}</span>`);
+  if (isLogic) {
+    if (extra.key) meta.push(`<span><b>Key</b>${esc(extra.key)}</span>`);
+    if (extra.time_signature) meta.push(`<span><b>Time</b>${esc(extra.time_signature)}</span>`);
+    if (item.channels) meta.push(`<span><b>Tracks</b>${item.channels}</span>`);
+  }
   meta.push(`<span><b>Category</b>${esc(item.category || "—")}</span>`);
-  meta.push(`<span><b>Plugins</b>${item.plugins ? item.plugins.length : 0}</span>`);
-  meta.push(`<span><b>Samples</b>${item.samples_total ?? 0}${item.samples_missing ? ` · ${item.samples_missing} mist` : ""}</span>`);
+  if (!isLogic) meta.push(`<span><b>Plugins</b>${item.plugins ? item.plugins.length : 0}</span>`);
+  meta.push(`<span><b>${isLogic ? "Audio files" : "Samples"}</b>${item.samples_total ?? 0}${item.samples_missing ? ` · ${item.samples_missing} missing` : ""}</span>`);
   meta.push(`<span><b>Size</b>${fmtBytes(item.size)}</span>`);
   meta.push(`<span><b>Modified</b>${fmtDate(item.mtime)}</span>`);
 
@@ -5328,35 +9902,33 @@ function renderReview() {
     <p class="review-sub">${esc(relPath(item))}</p>
     ${badges.length ? `<div class="badge-row">${badges.join("")}</div>` : ""}
     <div class="review-meta">${meta.join("")}</div>
-    ${isLogic
-      ? `<p class="review-note">Logic-project: de FLP-speler kan dit niet lezen. ${item.preview_url ? "Play the render below." : "Link a render or listen to the recordings in the bundle below."}</p>
-        <div class="review-bundle" data-bundle-audio></div>`
-      : `<div class="review-player">
-          <div class="review-player-head">
-            <span class="eyebrow">FLP player</span>
-            <span class="review-player-meta" data-pp-meta>loading…</span>
-          </div>
-          <div class="pp" data-pp-root><p class="drawer-empty">Loading the player…</p></div>
-        </div>`}
+    <div class="review-player">
+      <div class="review-player-head">
+        <span class="eyebrow">Timeline</span>
+        <span class="review-player-meta" data-pp-meta>loading…</span>
+      </div>
+      <div class="pp" data-pp-root><p class="drawer-empty">Loading the player…</p></div>
+    </div>
+    ${isLogic ? '<div class="review-bundle" data-bundle-audio></div>' : ""}
     ${audio}
     <div class="review-labels">${labels}</div>
     <div class="review-actions">
       <button type="button" class="btn btn-ghost btn-mini" data-review="details">Open details</button>
       <button type="button" class="btn btn-ghost btn-mini" data-review="render">${item.preview_url ? "Change render" : "Link a render"}</button>
-      <button type="button" class="btn btn-ghost btn-mini" data-review="launch">Openen in ${isLogic ? "Logic Pro" : "FL Studio"}</button>
+      <button type="button" class="btn btn-ghost btn-mini" data-review="launch">Open in ${isLogic ? "Logic Pro" : "FL Studio"}</button>
+      <button type="button" class="btn btn-ghost btn-mini" data-review="share" title="Share this project with one of your contacts over Tailscale">Tailscale share</button>
     </div>
   </article>`;
 
   if (isLogic) {
     const slot = els.reviewBody.querySelector("[data-bundle-audio]");
     if (slot) fillBundleAudio(slot, item);
-    return;
   }
   const playerRoot = els.reviewBody.querySelector("[data-pp-root]");
   loadProjectPlayer(item.id, playerRoot, () => {
     const current = currentReviewItem();
     return review.open && current !== null && current.id === item.id;
-  }, { lazy: true });
+  }, { lazy: true, renderNow: true });
 }
 
 function advanceReview() {
@@ -5404,11 +9976,14 @@ function skipReview() {
 }
 
 function toggleReviewAudio() {
-  if (songPlayer.data && songPlayer.events.length) {
+  const item = currentReviewItem();
+  // De spatiebalk hoort bij de speler van dit project, niet bij een speler die
+  // van het vorige project is blijven hangen.
+  if (item && songPlayer.projectId === item.id && songPlayer.data && songPlayer.events.length) {
     togglePlayer();
     return;
   }
-  const audio = $("reviewAudio");
+  const audio = $("reviewAudio") || els.reviewBody.querySelector(".bundle-bounce audio");
   if (!audio) return;
   if (audio.paused) {
     audio.play().catch(() => toast("The audio could not be played.", "error"));
@@ -5531,6 +10106,9 @@ const songPlayer = {
   flGain: 1,
   /* Gekozen insert voor dit project, of null voor "zoals opgeslagen". */
   insertMix: null,
+  /* Met effecten: de render door de mixer, effecten en plugins (zoals in een
+     sessie). url = klaar om te spelen; on = de gebruiker wil hem horen. */
+  fx: { url: null, pendingUrl: null, on: true, state: "none", progress: 0, source: null, duration: 0, timer: null, asked: false },
   volumes: new Map(),
   mixNodes: new Map(),
   els: {},
@@ -5716,9 +10294,22 @@ function notePan(channel, pan) {
   return Math.max(-1, Math.min(1, own + (channel.pan || 0)));
 }
 
+function fxActive() {
+  return Boolean(songPlayer.fx.url && songPlayer.fx.on && songPlayer.mode !== "pattern");
+}
+
 function playerEvents() {
   const data = songPlayer.data;
   if (!data) return [];
+  if (fxActive()) {
+    /* De hele mix met effecten als één clip: zoeken, A–B, snelheid en EQ
+       werken er net zo op als op de losse samples. */
+    const length = songPlayer.fx.duration || data.duration || 0;
+    return [{
+      t: 0, dur: length / playerSpeed(), url: songPlayer.fx.url, channel: "fx",
+      rate: playerSpeed(), gain: 1, pan: 0, offset: 0,
+    }];
+  }
   const byIid = new Map(data.channels.map((channel) => [channel.iid, channel]));
   const byPattern = new Map(data.patterns.map((pattern) => [pattern.id, pattern]));
   const events = [];
@@ -5786,7 +10377,8 @@ function rebuildTimeline() {
     const end = songPlayer.events.reduce((max, event) => Math.max(max, event.t + (event.dur || 0)), 0);
     songPlayer.duration = Math.max(0.5, Math.min(1800, end + 1.2));
   } else {
-    songPlayer.duration = (songPlayer.data.duration || 0) / playerSpeed();
+    const length = fxActive() ? (songPlayer.fx.duration || songPlayer.data.duration || 0) : (songPlayer.data.duration || 0);
+    songPlayer.duration = length / playerSpeed();
   }
   songPlayer.offset = 0;
   songPlayer.index = 0;
@@ -5811,7 +10403,7 @@ function playerLanes(data) {
       ${clips.map((clip) => {
         const left = Math.max(0, Math.min(100, (tickSeconds(clip.pos) / duration) * 100));
         const width = Math.max(0.7, Math.min(100 - left, (tickSeconds(clip.len) / duration) * 100));
-        return `<button type="button" class="pp-clip" data-seek="${tickSeconds(clip.pos).toFixed(2)}" style="left:${left}%;width:${width}%" title="${esc(clip.name)} · ${fmtTime(tickSeconds(clip.pos))}">${esc(clip.name)}</button>`;
+        return `<button type="button" class="pp-clip" data-seek="${tickSeconds(clip.pos).toFixed(2)}" style="left:${left}%;width:${width}%" title="${clip.track_name ? `${esc(clip.track_name)} · ` : ""}${esc(clip.name)} · ${fmtTime(tickSeconds(clip.pos))}">${esc(clip.name)}</button>`;
       }).join("")}
     </div>`).join("");
   return { html, hidden: ordered.length - shown.length };
@@ -5859,7 +10451,7 @@ function playerMixerHtml(mixer) {
 
   const rows = [row("Master", master)];
   for (const entry of mixer.inserts || []) {
-    rows.push(row(`Insert ${entry.index}`, entry));
+    rows.push(row(entry.name ? `${entry.index} · ${entry.name}` : `Insert ${entry.index}`, entry));
   }
   const hidden = mixer.hidden || 0;
   const choices = mixer.choices || [];
@@ -5879,7 +10471,7 @@ function playerMixerHtml(mixer) {
     <details class="pp-mixer" open>
       <summary>
         <b>Mixer from the project</b>
-        <span class="pp-mixer-tag ${mixer.routed || insertMixRow() ? "on" : "off"}">${mixer.routed ? "faders applied" : insertMixRow() ? "insert applied" : "not applied"}</span>
+        <span class="pp-mixer-tag ${mixer.routed || insertMixRow() ? "on" : "off"}">${mixer.routed ? "faders applied" : insertMixRow() ? "insert applied" : mixer.logic ? "applied when you render" : "not applied"}</span>
       </summary>
       ${picker}
       <ul class="pp-inserts">${rows.join("")}</ul>
@@ -5991,7 +10583,9 @@ function renderPlayerShell(data) {
       <span class="pp-meter" data-pp="meter" title="Output level — moves when the player makes sound" aria-hidden="true"><i></i></span>
       <span class="pp-tempo" data-pp="tempo">${fmtBpm(data.bpm)} BPM</span>
       ${picker}
+      <button type="button" class="pp-fx" data-pp="fx" aria-pressed="false"></button>
     </div>
+    <p class="pp-note pp-fx-note" data-pp="fxNote" hidden></p>
     <div class="pp-tools">
       <div class="pp-speed" data-pp="speedBox" title="Playback speed — tempo and pitch together, like a tape">
         <span class="pp-speed-label">Speed</span>
@@ -6055,7 +10649,10 @@ function renderPlayerShell(data) {
     loopRange: root.querySelector("[data-pp='loopRange']"),
     markA: root.querySelector("[data-pp='markA']"),
     markB: root.querySelector("[data-pp='markB']"),
+    fx: root.querySelector("[data-pp='fx']"),
+    fxNote: root.querySelector("[data-pp='fxNote']"),
   };
+  updateFxUi();
   if (songPlayer.els.pattern && songPlayer.pattern !== null) {
     songPlayer.els.pattern.value = String(songPlayer.pattern);
   }
@@ -6077,6 +10674,7 @@ function renderPlayerShell(data) {
     else if (action === "setA") setLoopPoint("a");
     else if (action === "setB") setLoopPoint("b");
     else if (action === "toggleLoop") toggleLoop();
+    else if (action === "fx") toggleFx();
   };
   /* Tijdens het slepen laat de slider alleen zijn waarde zien; pas bij
      loslaten wordt de tijdlijn opnieuw opgebouwd. Zo blijft het soepel op
@@ -6155,7 +10753,7 @@ function updatePlayerUi() {
   if (songPlayer.els.cur) songPlayer.els.cur.textContent = fmtTime(current);
   if (songPlayer.els.toggle) {
     songPlayer.els.toggle.textContent = songPlayer.playing ? "❚❚" : "▶";
-    songPlayer.els.toggle.setAttribute("aria-label", songPlayer.playing ? "Pauze" : "Play");
+    songPlayer.els.toggle.setAttribute("aria-label", songPlayer.playing ? "Pause" : "Play");
   }
 }
 
@@ -6226,7 +10824,7 @@ function toggleLoop() {
   }
   updateLoopUi();
   toast(loop.on
-    ? `A–B herhaalt: ${fmtTime(loop.a)} – ${fmtTime(loop.b)}.`
+    ? `A–B repeats: ${fmtTime(loop.a)} – ${fmtTime(loop.b)}.`
     : "Repeat off.");
 }
 
@@ -6257,7 +10855,7 @@ function updateLoopUi() {
   if (els.loopTime) {
     els.loopTime.hidden = !valid;
     if (valid) {
-      els.loopTime.textContent = `${fmtTime(loop.a)} – ${fmtTime(loop.b)}${loop.on ? " · herhaalt" : ""}`;
+      els.loopTime.textContent = `${fmtTime(loop.a)} – ${fmtTime(loop.b)}${loop.on ? " · repeating" : ""}`;
     }
   }
 }
@@ -6343,6 +10941,54 @@ function setPlayerHint(text) {
   if (songPlayer.els.hint) songPlayer.els.hint.textContent = text;
 }
 
+/* Wat de render met de plugins van het project deed, zoals de engine het meldde. */
+const PLUGIN_STATUS = {
+  preset: ["ok", "own settings", "Loaded with the settings saved in the project"],
+  default: ["warn", "default sound", "Loaded, but the settings from the project could not be applied"],
+  missing: ["bad", "not installed", "This plugin is not on this computer"],
+  error: ["bad", "failed", "This plugin could not be loaded"],
+  unsupported: ["off", "only in its DAW", "Exists only inside the program that made the project"],
+  native: ["ok", "FL settings", "FL Studio's own effect, rebuilt with the settings saved in the project"],
+  approx: ["warn", "approximated", "FL Studio's own effect, approximated without its exact settings"],
+};
+
+function renderMadeText(info, isLogic) {
+  if (!info) return "Rendered with the project's mixer, effects and plugins";
+  if (info.with_plugins === false) {
+    return isLogic && info.mixer === false ? "Rendered from the bare audio regions" : "Rendered without plugins";
+  }
+  return isLogic ? "Rendered with the project's plugins, faders and pan" : "Rendered with the project's mixer, effects and plugins";
+}
+
+function renderPluginsHtml(info) {
+  const rows = (info && info.plugins) || [];
+  if (!rows.length) return "";
+  const counts = {};
+  rows.forEach((row) => { counts[row.status] = (counts[row.status] || 0) + 1; });
+  const summary = Object.entries(counts).map(([status, n]) => `${n} ${(PLUGIN_STATUS[status] || [0, status])[1]}`).join(" · ");
+  return `<details class="render-plugins">
+    <summary>Plugins in this render <span class="muted small">${esc(summary)}</span></summary>
+    <ul>${rows.map((row) => {
+      const [tone, label, hint] = PLUGIN_STATUS[row.status] || ["off", row.status, ""];
+      return `<li><span class="rp-name">${esc(row.name)}${row.count > 1 ? ` <span class="muted small">×${row.count}</span>` : ""}${row.format ? ` <span class="muted small">${esc(row.format.toUpperCase())}</span>` : ""}</span>
+        <span class="rp-where muted small">${esc(row.where || "")}</span>
+        <span class="rp-status ${tone}" title="${esc(row.detail || hint)}">${esc(label)}</span></li>`;
+    }).join("")}</ul>
+  </details>`;
+}
+
+function pluginTagsHtml(project) {
+  const status = new Map((project.plugin_status || []).map((row) => [row.name, row]));
+  return project.plugins.map((name) => {
+    const row = status.get(name);
+    if (!row) return `<span class="tag">${esc(name)}</span>`;
+    if (row.native) return `<span class="tag plugin-native" title="FL Studio's own plugin: the render approximates it">${esc(name)}</span>`;
+    return row.installed
+      ? `<span class="tag plugin-ok" title="Installed on this computer (${esc(row.formats.join(", ").toUpperCase())})">✓ ${esc(name)}</span>`
+      : `<span class="tag plugin-missing" title="Not installed on this computer: the render plays without it">✗ ${esc(name)}</span>`;
+  }).join("");
+}
+
 function playerHintText() {
   const data = songPlayer.data;
   if (!data) return "";
@@ -6410,14 +11056,31 @@ function ensureAudioContext() {
     try {
       const chain = buildAudioEq(songPlayer.ctx);
       songPlayer.eq = chain;
-      chain.master.connect(songPlayer.ctx.destination);
+      /* Een begrenzer vlak voor de uitgang: tientallen samples tegelijk tellen
+         makkelijk op tot boven 0 dB, en dan kraakt het. Hij grijpt pas vlak
+         onder de top in, dus normaal hoor je hem niet. */
+      let out = chain.master;
+      try {
+        const limiter = songPlayer.ctx.createDynamicsCompressor();
+        limiter.threshold.value = -2;
+        limiter.knee.value = 1;
+        limiter.ratio.value = 20;
+        limiter.attack.value = 0.002;
+        limiter.release.value = 0.12;
+        chain.master.connect(limiter);
+        out = limiter;
+        songPlayer.limiter = limiter;
+      } catch {
+        songPlayer.limiter = null;
+      }
+      out.connect(songPlayer.ctx.destination);
       try {
         const analyser = songPlayer.ctx.createAnalyser();
         analyser.fftSize = 512;
         analyser.smoothingTimeConstant = 0.5;
         const sink = songPlayer.ctx.createGain();
         sink.gain.value = 0;
-        chain.master.connect(analyser);
+        out.connect(analyser);
         analyser.connect(sink);
         sink.connect(songPlayer.ctx.destination);
         songPlayer.analyser = analyser;
@@ -6453,7 +11116,9 @@ function neededSampleUrls(offset) {
   const seen = new Set();
   let first = null;
   for (const event of songPlayer.events) {
-    if (event.t < offset - 0.01) continue;
+    /* Een audioclip (of de render met effecten) die al loopt, is ook nodig. */
+    const running = event.t < offset - 0.01 && Object.hasOwn(event, "offset") && event.t + (event.dur || 0) > offset;
+    if (event.t < offset - 0.01 && !running) continue;
     if (!first) first = event;
     if (event.t > until) break;
     if (!seen.has(event.url)) {
@@ -6504,6 +11169,11 @@ function updateLoadingHint() {
 function emptyPlayerMessage() {
   const data = songPlayer.data;
   if (data && data.channels.length && !data.stats.playable) {
+    const missing = data.stats.missing || 0;
+    if (missing) {
+      return `${missing} sample${missing === 1 ? " was" : "s were"} not found on this computer, so nothing can play yet. `
+        + "Add the folder with your samples under Settings › Sample libraries, or use Fix samples.";
+    }
     return "No channel has a sample the player can load. The player cannot make synths and VSTs sound.";
   }
   return "No playable notes or clips in this project.";
@@ -6514,6 +11184,27 @@ function emptyPlayerMessage() {
    de lijst, wachten op tientallen samplelezingen. */
 const SAMPLE_WORKERS = 4;
 const PREFETCH_SECONDS = 8;
+
+/* FL's samplebewerkingen per kanaal: Normalize (piek naar 0 dB, zoals FL
+   doet vóór het mixen) en omgekeerde polariteit. Werkt op de gedecodeerde buffer. */
+function applySampleFx(buffer, fx) {
+  if (!buffer || !fx || (!fx.normalize && !fx.invert)) return;
+  let peak = 0;
+  for (let c = 0; c < buffer.numberOfChannels; c += 1) {
+    const data = buffer.getChannelData(c);
+    for (let i = 0; i < data.length; i += 1) {
+      const v = data[i] < 0 ? -data[i] : data[i];
+      if (v > peak) peak = v;
+    }
+  }
+  let factor = fx.normalize && peak > 1e-6 ? 1 / peak : 1;
+  if (fx.invert) factor = -factor;
+  if (factor === 1) return;
+  for (let c = 0; c < buffer.numberOfChannels; c += 1) {
+    const data = buffer.getChannelData(c);
+    for (let i = 0; i < data.length; i += 1) data[i] *= factor;
+  }
+}
 
 function requestSample(url) {
   const p = songPlayer;
@@ -6542,8 +11233,13 @@ function pumpSamples() {
       .then((raw) => songPlayer.ctx.decodeAudioData(raw))
       .then((buffer) => {
         if (p.projectId !== projectId) return;
+        applySampleFx(buffer, p.sampleFx && p.sampleFx.get(url));
         p.buffers.set(url, buffer);
         p.pending.delete(url);
+        if (url === p.fx.pendingUrl) {
+          p.fx.pendingUrl = null;
+          fxUse(url, buffer.duration);
+        } else if (url === p.fx.url && Math.abs(buffer.duration - p.fx.duration) > 0.05) fxSetLength(buffer.duration);
       })
       .catch(() => {
         if (p.projectId !== projectId) return;
@@ -6565,9 +11261,13 @@ function pumpSamples() {
 /* Alles wat de komende seconden gaat klinken, in volgorde van de tijdlijn. */
 function prefetchSamples(offset) {
   if (!songPlayer.events.length) return;
+  /* Wat nodig is om te beginnen eerst, ook als de eerste klank pas na een
+     lange stilte komt (anders bleef de speler op "Loading samples" staan). */
+  for (const url of neededSampleUrls(offset)) requestSample(url);
   const until = offset + PREFETCH_SECONDS;
   for (const event of songPlayer.events) {
-    if (event.t < offset - 0.01) continue;
+    const running = event.t < offset - 0.01 && Object.hasOwn(event, "offset") && event.t + (event.dur || 0) > offset;
+    if (event.t < offset - 0.01 && !running) continue;
     if (event.t > until) break;
     requestSample(event.url);
   }
@@ -6690,7 +11390,7 @@ function updateSpeedUi() {
     tempo.textContent = `${fmtBpm(Math.round(base * speed * 10) / 10)} BPM`;
     tempo.title = speed === 1
       ? "Tempo of the project"
-      : `Projecttempo ${fmtBpm(base)} × ${fmtSpeed(speed)}`;
+      : `Project tempo ${fmtBpm(base)} × ${fmtSpeed(speed)}`;
   }
 }
 
@@ -6851,6 +11551,9 @@ function startPlayhead() {
 }
 
 async function playFrom(offset) {
+  if (!songPlayer.fx.url && songPlayer.fx.on && !songPlayer.fx.asked && songPlayer.projectId !== null) {
+    fxCheck(songPlayer.projectId, true);
+  }
   if (!songPlayer.events.length) {
     setPlayerHint(emptyPlayerMessage());
     return;
@@ -6997,6 +11700,8 @@ function stopProjectPlayer() {
   songPlayer.speed = 1;
   songPlayer.flGain = 1;
   songPlayer.insertMix = null;
+  clearTimeout(songPlayer.fx.timer);
+  songPlayer.fx = { url: null, pendingUrl: null, on: songPlayer.fx.on, state: "none", progress: 0, source: null, duration: 0, timer: null, asked: false };
   songPlayer.loop = { a: null, b: null, on: false };
   if (scrub) {
     scrub = null;
@@ -7014,6 +11719,136 @@ function stopMixNodes() {
   songPlayer.mixNodes = new Map();
 }
 
+/* ---------------------------------------------------------- met effecten
+   Overal waar een project speelt (lijst, details, Shuffle, Beoordelen) klinkt
+   het zoals in een sessie: door de mixer, de effecten en de plugins. Bestaat
+   die render nog niet, dan speelt de tijdlijn eerst zonder effecten en wordt
+   hij op de achtergrond gemaakt; daarna schakelt de speler over, op dezelfde
+   plek in het nummer. Een export uit FL naast het project gaat voor. */
+async function fxCheck(projectId, start) {
+  const fx = songPlayer.fx;
+  if (start) fx.asked = true;
+  let status;
+  try {
+    status = await api(`/api/projects/${projectId}/effects`, { method: "POST", body: { start } });
+  } catch {
+    return;
+  }
+  if (songPlayer.projectId !== projectId) return;
+  fx.state = status.state;
+  fx.progress = status.progress || 0;
+  fx.error = status.error || "";
+  if (status.state === "ready") {
+    fx.source = status.source;
+    if (fx.url !== status.url && fx.pendingUrl !== status.url) {
+      if (songPlayer.els.fx && songPlayer.playing && !songPlayer.buffers.has(status.url)) {
+        /* Eerst binnenhalen, dan pas wisselen: zo blijft het geluid doorlopen. */
+        fx.pendingUrl = status.url;
+        requestSample(status.url);
+      } else if (songPlayer.els.fx) fxUse(status.url);
+      else {
+        /* Nog voor de speler getekend is: meteen met effecten beginnen. */
+        fx.url = status.url;
+        fx.duration = 0;
+      }
+    }
+  } else if (status.state === "queued" || status.state === "running") {
+    clearTimeout(fx.timer);
+    fx.timer = setTimeout(() => fxCheck(projectId, false), 1500);
+  }
+  updateFxUi();
+}
+
+/* Wissel tussen met en zonder effecten, op dezelfde plek in het nummer. */
+function fxSwitch(change) {
+  const wasPlaying = songPlayer.playing;
+  const position = wasPlaying ? songTime() : songPlayer.offset;
+  const ratio = songPlayer.duration > 0 ? position / songPlayer.duration : 0;
+  const before = songPlayer.duration;
+  if (wasPlaying) stopNodes();
+  change();
+  if (!songPlayer.data) return;
+  rebuildTimeline();
+  /* De render is even lang als de tijdlijn (plus de staart): dezelfde tijd. */
+  const target = Math.max(0, Math.min(songPlayer.duration - 0.05,
+    before > 0 && Math.abs(before - songPlayer.duration) > 8 ? ratio * songPlayer.duration : position));
+  songPlayer.offset = target;
+  if (songPlayer.els.dur) songPlayer.els.dur.textContent = fmtTime(songPlayer.duration);
+  updateFxUi();
+  if (wasPlaying) playFrom(target);
+  else {
+    prefetchSamples(target);
+    updatePlayerUi();
+  }
+}
+
+function fxUse(url, duration = 0) {
+  fxSwitch(() => {
+    songPlayer.fx.url = url;
+    songPlayer.fx.duration = duration;
+  });
+}
+
+function fxSetLength(seconds) {
+  const fx = songPlayer.fx;
+  fx.duration = seconds;
+  if (!fxActive()) return;
+  songPlayer.duration = seconds / playerSpeed();
+  for (const event of songPlayer.events) {
+    if (event.url === fx.url) event.dur = songPlayer.duration;
+  }
+  if (songPlayer.els.dur) songPlayer.els.dur.textContent = fmtTime(songPlayer.duration);
+}
+
+function toggleFx() {
+  const fx = songPlayer.fx;
+  if (!fx.url) {
+    if (songPlayer.projectId !== null && fx.state !== "unavailable") fxCheck(songPlayer.projectId, true);
+    return;
+  }
+  fxSwitch(() => { fx.on = !fx.on; });
+}
+
+function updateFxUi() {
+  const button = songPlayer.els.fx;
+  const note = songPlayer.els.fxNote;
+  if (!button) return;
+  const fx = songPlayer.fx;
+  const busy = fx.state === "queued" || fx.state === "running" || Boolean(fx.pendingUrl);
+  const pattern = songPlayer.mode === "pattern";
+  button.hidden = pattern;
+  button.setAttribute("aria-pressed", String(fxActive()));
+  button.classList.toggle("on", fxActive());
+  button.classList.toggle("busy", busy);
+  if (fx.url) {
+    button.textContent = fx.on ? "FX on" : "FX off";
+    button.title = fx.on
+      ? (fx.source === "export"
+        ? "Playing the export from FL Studio that sits next to the project. Click to hear the samples without effects."
+        : "Playing with the mixer, effects and plugins, like in a session. Click to hear the samples without effects.")
+      : "Playing the samples without effects. Click to hear it with the mixer, effects and plugins.";
+  } else if (busy) {
+    button.textContent = fx.pendingUrl ? "FX …" : `FX ${Math.max(0, Math.min(99, Math.round(fx.progress || 0)))}%`;
+    button.title = "Rendering with the mixer, effects and plugins; the player switches over when it is ready.";
+  } else {
+    button.textContent = "FX";
+    button.title = fx.state === "unavailable"
+      ? (fx.error || "The render engine is not available.")
+      : "Render with the mixer, effects and plugins";
+  }
+  if (note) {
+    let text = "";
+    if (busy) text = "Playing without effects for now — the version with effects is being rendered and takes over by itself.";
+    else if (fx.state === "failed" && !fx.url) text = `The render with effects failed: ${fx.error || "unknown error"}`;
+    else if (fxActive()) text = fx.source === "export"
+      ? "With effects: the export from FL Studio next to the project."
+      : "With effects: mixer, effects and plugins, like in a session. The channel faders below do not apply.";
+    note.textContent = text;
+    note.hidden = !text || pattern;
+  }
+  songPlayer.els.channels?.classList.toggle("pp-fx-muted", fxActive());
+}
+
 async function loadProjectPlayer(projectId, root = document.getElementById("ppRoot"), keep = null, options = {}) {
   stopProjectPlayer();
   songPlayer.projectId = projectId;
@@ -7026,11 +11861,16 @@ async function loadProjectPlayer(projectId, root = document.getElementById("ppRo
     const data = await api(`/api/projects/${projectId}/player`);
     if (!stillWanted()) return;
     songPlayer.data = data;
+    songPlayer.sampleFx = new Map(data.channels
+      .filter((channel) => channel.audio_url && (channel.normalize || channel.invert))
+      .map((channel) => [channel.audio_url, { normalize: Boolean(channel.normalize), invert: Boolean(channel.invert) }]));
     songPlayer.flGain = Number.isFinite(data.master_gain) ? data.master_gain : 1;
     if (songPlayer.eq) applyAudioEq(relax.eq);
     songPlayer.mode = data.mode;
     songPlayer.pattern = data.patterns.length ? data.patterns[0].id : null;
     loadPlayerSettingsFor(projectId);
+    await fxCheck(projectId, Boolean(options.renderNow));
+    if (!stillWanted()) return;
     rebuildTimeline();
     renderPlayerShell(data);
     if (!songPlayer.lazy) await preparePlayerAudio();
@@ -7303,6 +12143,258 @@ function pickSearchSuggestion(position) {
   els.search.focus();
 }
 
+/* ------------------------------------------------------- command palette */
+
+const PALETTE_ITEMS = [
+  { label: "Show all projects", run: () => goToView("all") },
+  { label: "Show favorites", run: () => goToView("favorites") },
+  { label: "Show folders", run: () => goToView("folders") },
+  { label: "Show albums", run: () => goToView("albums") },
+  { label: "Show insights", run: () => goToView("insights") },
+  { label: "Show missing samples", run: () => goToView("missing") },
+  { label: "Show duplicate files", run: () => goToView("duplicates") },
+  { label: "Show unused audio", run: () => goToView("cleanup") },
+  { label: "Show audio by length", run: () => goToView("audio") },
+  { label: "Show sound search", run: () => goToView("sounds") },
+  { label: "Start shuffle", run: () => goToView("relax") },
+  { label: "Show shared projects", run: () => goToView("shared") },
+  { label: "Show music albums", run: () => goToView("music") },
+  { label: "Scan now", run: () => els.scanBtn.click() },
+  { label: "Open the render menu", run: () => els.renderMissingBtn.click() },
+  { label: "Start a review", run: () => startReview() },
+  { label: "Open settings", run: () => els.settingsBtn.click() },
+];
+
+const palette = { items: [], index: 0 };
+
+function goToView(view) {
+  const button = document.querySelector(`.side-item[data-view="${view}"]`);
+  if (button) button.click();
+}
+
+function openPalette() {
+  if (!els.commandPalette.open) els.commandPalette.showModal();
+  els.paletteInput.value = "";
+  palette.index = 0;
+  renderPaletteList();
+  setTimeout(() => els.paletteInput.focus(), 0);
+}
+
+function renderPaletteList() {
+  const query = els.paletteInput.value.trim().toLowerCase();
+  palette.items = PALETTE_ITEMS.filter((item) => !query || item.label.toLowerCase().includes(query));
+  palette.index = Math.max(0, Math.min(palette.index, palette.items.length - 1));
+  els.paletteList.innerHTML = palette.items.length
+    ? palette.items.map((item, index) => `<li><button type="button" role="option" aria-selected="${index === palette.index}" class="palette-item${index === palette.index ? " active" : ""}" data-palette="${index}">${esc(item.label)}</button></li>`).join("")
+    : '<li class="muted small">No command with that name.</li>';
+}
+
+function runPalette(index = palette.index) {
+  const item = palette.items[index];
+  if (!item) return;
+  els.commandPalette.close();
+  item.run();
+}
+
+document.addEventListener("keydown", (event) => {
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+    event.preventDefault();
+    openPalette();
+  }
+});
+
+els.paletteInput.addEventListener("input", () => {
+  palette.index = 0;
+  renderPaletteList();
+});
+
+els.paletteInput.addEventListener("keydown", (event) => {
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    if (!palette.items.length) return;
+    const step = event.key === "ArrowDown" ? 1 : -1;
+    palette.index = (palette.index + step + palette.items.length) % palette.items.length;
+    renderPaletteList();
+  } else if (event.key === "Enter") {
+    event.preventDefault();
+    runPalette();
+  } else if (event.key === "Escape") {
+    els.commandPalette.close();
+  }
+});
+
+els.paletteList.addEventListener("click", (event) => {
+  const row = event.target.closest("[data-palette]");
+  if (row) runPalette(Number(row.dataset.palette));
+});
+
+els.insightsRefresh.addEventListener("click", loadInsights);
+els.insightsBack.addEventListener("click", () => goToView("all"));
+
+/* ------------------------------------------- de bibliotheek van de ander */
+
+async function loadSynced() {
+  try {
+    const data = await api(`/api/peers/projects?q=${encodeURIComponent(els.syncedSearch.value.trim())}`);
+    const items = data.items || [];
+    els.syncedEmpty.hidden = items.length > 0;
+    els.syncedEmpty.textContent = items.length ? "" : (data.query
+      ? "No synced projects with that name."
+      : "Nothing synced yet. Browse another Scanner's library on Shared projects and add what you want.");
+    els.syncedList.innerHTML = items.map((item) => `<li class="peer-project">
+      <div class="peer-project-main">
+        <strong>${esc(item.title || item.name || "Project")}</strong>
+        <span class="muted small">${esc(item.kind === "logic" ? "Logic Pro" : "FL Studio")}${item.tempo ? ` · ${fmtBpm(item.tempo)}` : ""}${item.category ? ` · ${esc(item.category)}` : ""} · from ${esc(item.peer)}</span>
+      </div>
+      <div class="peer-project-side">
+        ${item.has_render ? '<span class="badge plain">audio</span>' : ""}
+        ${item.samples_missing ? `<span class="badge warn">${item.samples_missing} missing</span>` : ""}
+        <span class="muted small">${esc(fmtDate(item.mtime))}</span>
+        <button type="button" class="btn btn-ghost btn-mini" data-peer-remove="${esc(item.fingerprint)}" title="Remove this project from the synced list">Remove</button>
+      </div>
+    </li>`).join("");
+    els.countSynced.textContent = items.length ? String(items.length) : "";
+  } catch (error) {
+    els.syncedList.innerHTML = "";
+    els.syncedEmpty.hidden = false;
+    els.syncedEmpty.textContent = error.message;
+  }
+}
+
+async function loadPeerCatalog() {
+  els.peerList.innerHTML = '<li class="muted small">Asking the other Scanner…</li>';
+  try {
+    const data = await api("/api/peers/catalog");
+    state.peerCatalog = data.projects || [];
+    state.peerName = data.name || "";
+    renderPeerCatalog();
+  } catch (error) {
+    state.peerCatalog = [];
+    els.peerList.innerHTML = "";
+    els.peerEmpty.hidden = false;
+    els.peerEmpty.textContent = error.message;
+  }
+}
+
+function peerSelection() {
+  return [...els.peerList.querySelectorAll("[data-peer-pick]:checked:not(:disabled)")]
+    .map((box) => box.value);
+}
+
+function updatePeerSelection() {
+  const chosen = peerSelection().length;
+  els.peerAddSelected.disabled = chosen === 0;
+  els.peerAddSelected.textContent = chosen ? `Add selected (${chosen})` : "Add selected";
+  els.peerSelectionCount.textContent = chosen ? `${chosen} selected` : "";
+}
+
+function renderPeerCatalog() {
+  const query = els.peerSearch.value.trim().toLowerCase();
+  const items = (state.peerCatalog || []).filter((item) => !query
+    || `${item.title || ""} ${item.name || ""} ${item.category || ""}`.toLowerCase().includes(query));
+  els.peerEmpty.hidden = items.length > 0;
+  if (!items.length) {
+    els.peerEmpty.textContent = (state.peerCatalog || []).length
+      ? "No projects with that name on the other Scanner."
+      : "Nothing to show yet. Connect a Scanner and press Browse their library.";
+  }
+  els.peerList.innerHTML = items.map((item) => `<li class="peer-project${item.synced ? " is-synced" : ""}" title="${esc(item.name || "")}">
+    <label class="peer-pick">
+      <input type="checkbox" data-peer-pick value="${esc(item.fingerprint)}"${item.synced ? " checked disabled" : ""}>
+      <span class="peer-project-main">
+        <strong>${esc(item.title || item.name || "Project")}</strong>
+        <span class="muted small">${esc(item.kind === "logic" ? "Logic Pro" : "FL Studio")}${item.tempo ? ` · ${fmtBpm(item.tempo)}` : ""}${item.category ? ` · ${esc(item.category)}` : ""}</span>
+      </span>
+    </label>
+    <div class="peer-project-side">
+      ${item.synced ? '<span class="badge accent">synced</span>' : ""}
+      ${item.has_render ? '<span class="badge plain">audio</span>' : ""}
+      ${item.samples_missing ? `<span class="badge warn">${item.samples_missing} missing</span>` : ""}
+    </div>
+  </li>`).join("");
+  if (state.peerName && (state.peerCatalog || []).length) {
+    els.peerLibraryHint.textContent = `${state.peerCatalog.length} project${state.peerCatalog.length === 1 ? "" : "s"} from ${state.peerName}. Tick what you want in your synced list; the files stay there.`;
+  }
+  updatePeerSelection();
+}
+
+async function addPeerProjects(body) {
+  els.peerAddSelected.disabled = true;
+  try {
+    const data = await api("/api/peers/sync", { method: "POST", body });
+    toast(`Added ${data.projects} project${data.projects === 1 ? "" : "s"} to your synced list.`);
+    await loadPeerCatalog();
+    await loadSynced();
+  } catch (error) {
+    toast(error.message, "error");
+  } finally {
+    updatePeerSelection();
+  }
+}
+
+els.peerBrowseBtn.addEventListener("click", loadPeerCatalog);
+els.peerAddAll.addEventListener("click", () => addPeerProjects({ all: true }));
+els.peerAddSelected.addEventListener("click", () => addPeerProjects({ fingerprints: peerSelection() }));
+els.peerSearch.addEventListener("input", debounce(renderPeerCatalog, 150));
+els.peerList.addEventListener("change", updatePeerSelection);
+
+els.syncedSearch.addEventListener("input", debounce(loadSynced, 200));
+els.syncedBack.addEventListener("click", () => goToView("all"));
+els.syncedBrowse.addEventListener("click", () => goToView("shared"));
+els.syncedRemoveAll.addEventListener("click", async () => {
+  try {
+    const data = await api("/api/peers/forget-projects", { method: "POST", body: { all: true } });
+    toast(data.removed ? "The synced list is empty again." : "Nothing to remove.");
+    await loadSynced();
+    if ((state.peerCatalog || []).length) await loadPeerCatalog();
+  } catch (error) {
+    toast(error.message, "error");
+  }
+});
+els.syncedList.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-peer-remove]");
+  if (!button) return;
+  try {
+    await api("/api/peers/forget-projects", {
+      method: "POST", body: { fingerprints: [button.dataset.peerRemove] },
+    });
+    await loadSynced();
+    if ((state.peerCatalog || []).length) await loadPeerCatalog();
+  } catch (error) {
+    toast(error.message, "error");
+  }
+});
+
+loadSynced();
+
+els.drawerBody.addEventListener("click", (event) => {
+  const sample = event.target.closest("[data-sample-use]");
+  if (sample) {
+    showSampleUsage(sample.dataset.sampleUse);
+    return;
+  }
+  const variant = event.target.closest("[data-ab-variant]");
+  if (!variant) return;
+  const slot = variant.closest(".ab-block");
+  const audio = slot && slot.querySelector(".ab-audio");
+  if (!audio) return;
+  const playing = !audio.paused && !audio.ended;
+  const at = audio.currentTime || 0;
+  audio.src = variant.dataset.abUrl;
+  const note = slot.querySelector("[data-ab-note]");
+  if (note) note.textContent = `Now playing: ${variant.textContent}`;
+  slot.querySelectorAll("[data-ab-variant]").forEach((button) => {
+    button.classList.toggle("active", button === variant);
+  });
+  audio.addEventListener("loadedmetadata", () => {
+    if (at) audio.currentTime = Math.min(at, audio.duration || at);
+  }, { once: true });
+  audio.addEventListener("canplay", () => {
+    if (playing) audio.play().catch(() => {});
+  }, { once: true });
+  audio.load();
+});
+
 /* --------------------------------------------------------------- events */
 
 els.search.addEventListener("input", debounce(() => {
@@ -7419,6 +12511,7 @@ document.querySelectorAll(".side-item[data-view], .tab-item[data-view]").forEach
       return;
     }
     if (state.view === "relax") stopRelax();
+    if (state.view === "music" && view !== "music") stopMusicPlayback();
     state.collection = "";
     state.list = "";
     state.view = state.view === view ? "all" : view;
@@ -7439,6 +12532,7 @@ els.homeBtn.addEventListener("click", () => {
     leaveRelax();
     return;
   }
+  stopMusicPlayback();
   state.collection = "";
   state.list = "";
   state.view = "all";
@@ -7464,8 +12558,13 @@ els.relaxList.addEventListener("change", async () => {
   }
 });
 els.relaxNext.addEventListener("click", () => nextRelaxProject());
+els.relaxSend.addEventListener("click", () => {
+  const project = relax.project;
+  if (!project) return;
+  openSendDialog({ kind: "project", id: project.id, title: baseTitle(project) });
+});
 els.relaxStop.addEventListener("click", () => {
-  stopRelax("Stopped. Press Start the randomizer to begin again.");
+  stopRelax("Stopped. Press Start shuffle to begin again.");
 });
 els.relaxBack.addEventListener("click", leaveRelax);
 for (const box of [els.relaxAutoIdle, els.relaxAutoLive]) {
@@ -7657,6 +12756,8 @@ els.rows.addEventListener("click", (event) => {
       toggleInlineFlp(item);
     } else if (actionButton.dataset.action === "launch" && item) {
       launchFromList(item, actionButton);
+    } else if (actionButton.dataset.action === "share" && item) {
+      openSendDialog({ kind: "project", id: item.id, title: baseTitle(item) });
     }
     return;
   }
@@ -7723,10 +12824,480 @@ els.bulkLabels.addEventListener("click", (event) => {
   applyBulkLabel(raw ? Number(raw) : null);
 });
 
+/* Een release klaarzetten: distributeur kiezen, deadline zien, exporteren en
+daarna de uploadpagina van die distributeur openen. De app uploadt niets zelf;
+geen van de DIY-distributeurs heeft daar een publieke API voor. */
+const release = { profiles: null, buma: null, ids: [], plans: [], planId: null, month: null };
+
+function isoDay(date) {
+  const pad = (value) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function selectedReleaseProfile() {
+  return (release.profiles || []).find((profile) => profile.slug === els.releaseDistributor.value) || null;
+}
+
+function releaseDeadlineDate() {
+  const profile = selectedReleaseProfile();
+  const value = els.releaseDate.value;
+  if (!profile || !value) return null;
+  const date = new Date(`${value}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return null;
+  date.setDate(date.getDate() - Number(profile.lead_days || 0));
+  return date;
+}
+
+function releaseDateLabel(date) {
+  return date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
+
+function renderReleaseRules() {
+  const profile = selectedReleaseProfile();
+  if (!profile) {
+    els.releaseRules.innerHTML = "";
+    els.releaseDeadline.textContent = "—";
+    return;
+  }
+  const deadline = releaseDeadlineDate();
+  els.releaseRules.innerHTML = `<dl>
+    <div><dt>Upload by</dt><dd>${deadline ? esc(releaseDateLabel(deadline)) : "—"}</dd></div>
+    <div><dt>Audio rules</dt><dd>${esc(profile.audio || "")}</dd></div>
+    <div><dt>Cover rules</dt><dd>${esc(profile.artwork || "")}</dd></div>
+    <div><dt>Lead time</dt><dd>${esc(profile.lead_note || "")}</dd></div>
+    <div><dt>Upload page</dt><dd><code>${esc(profile.url || "")}</code></dd></div>
+  </dl>`;
+  if (!deadline) {
+    els.releaseDeadline.textContent = "—";
+    return;
+  }
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const days = Math.round((deadline - today) / 86400000);
+  els.releaseDeadline.innerHTML = days < 0
+    ? `${esc(releaseDateLabel(deadline))} · <span class="release-late">already passed</span>`
+    : esc(releaseDateLabel(deadline));
+}
+
+async function loadReleaseProfiles() {
+  if (release.profiles && release.buma) return;
+  const data = await api("/api/release/profiles");
+  release.profiles = data.distributors || [];
+  release.buma = data.buma || null;
+  els.releaseDistributor.innerHTML = release.profiles.map((profile) =>
+    `<option value="${esc(profile.slug)}">${esc(profile.name)}</option>`).join("");
+  if (release.buma) {
+    els.releaseBumaText.textContent = release.buma.note;
+    if (release.buma.works_url) els.releaseBumaLink.href = release.buma.works_url;
+  }
+}
+
+function releaseDayLabel(days) {
+  if (days === null || days === undefined || days === "") return "";
+  const value = Number(days);
+  if (Number.isNaN(value)) return "";
+  if (value < 0) return "deadline passed";
+  if (value === 0) return "upload today";
+  return `in ${value} day${value === 1 ? "" : "s"}`;
+}
+
+function releaseStatusOptions(selected) {
+  return ["planned", "uploaded", "released"].map((status) => {
+    const label = status[0].toUpperCase() + status.slice(1);
+    return `<option value="${status}"${status === selected ? " selected" : ""}>${label}</option>`;
+  }).join("");
+}
+
+/* De agenda als maandkalender: een release en de uploaddeadline van die release
+   staan elk op hun eigen dag, zodat je in één oogopslag ziet wanneer er iets
+   moet. De week begint bij maandag, net als een papieren agenda. */
+function releaseMonthStart() {
+  if (!release.month) {
+    const now = new Date();
+    release.month = new Date(now.getFullYear(), now.getMonth(), 1);
+  }
+  return release.month;
+}
+
+function shiftReleaseMonth(delta) {
+  const month = releaseMonthStart();
+  release.month = new Date(month.getFullYear(), month.getMonth() + delta, 1);
+  renderReleaseCalendar();
+}
+
+function resetReleaseMonth() {
+  const now = new Date();
+  release.month = new Date(now.getFullYear(), now.getMonth(), 1);
+  renderReleaseCalendar();
+}
+
+function releaseDayEvents() {
+  const events = {};
+  const add = (day, entry) => {
+    if (!day) return;
+    events[day] = events[day] || [];
+    events[day].push(entry);
+  };
+  for (const plan of release.plans) {
+    add(plan.release_date, { kind: "release", plan });
+    if (plan.deadline && plan.deadline !== plan.release_date) add(plan.deadline, { kind: "deadline", plan });
+  }
+  return events;
+}
+
+function releaseChipsHtml(events) {
+  return events.map(({ kind, plan }) => {
+    const title = kind === "release"
+      ? `${plan.name} comes out`
+      : `Upload ${plan.name} by this day`;
+    return `<button type="button" class="release-chip ${kind}" data-release-day="${plan.id}" title="${esc(title)}">`
+      + `<span aria-hidden="true">${kind === "release" ? "↑" : "⏰"}</span>`
+      + `<span class="release-chip-name">${esc(plan.name)}</span></button>`;
+  }).join("");
+}
+
+function renderReleaseCalendar() {
+  if (!els.releaseCalendar) return;
+  const month = releaseMonthStart();
+  els.releaseMonthLabel.textContent = month.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  const first = new Date(month.getFullYear(), month.getMonth(), 1);
+  const offset = (first.getDay() + 6) % 7; // maandag eerst
+  const gridStart = new Date(first);
+  gridStart.setDate(gridStart.getDate() - offset);
+  const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const cells = Math.ceil((offset + daysInMonth) / 7) * 7;
+  const events = releaseDayEvents();
+  const today = isoDay(new Date());
+  const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    .map((name) => `<span class="release-dow" aria-hidden="true">${name}</span>`).join("");
+  const days = [];
+  for (let index = 0; index < cells; index += 1) {
+    const day = new Date(gridStart);
+    day.setDate(gridStart.getDate() + index);
+    const key = isoDay(day);
+    const classes = ["release-day"];
+    if (day.getMonth() !== month.getMonth()) classes.push("outside");
+    if (key === today) classes.push("today");
+    days.push(`<div class="${classes.join(" ")}" role="gridcell" data-release-date="${key}">
+      <span class="release-day-num">${day.getDate()}</span>
+      <span class="release-day-events">${releaseChipsHtml(events[key] || [])}</span>
+    </div>`);
+  }
+  els.releaseCalendar.innerHTML = weekdays + days.join("");
+}
+
+/* Wat er als eerste moet: de eerstvolgende uploaddeadline of release, ook als
+   die in een andere maand valt dan de maand die je bekijkt. */
+function renderReleaseNext() {
+  if (!els.releaseNext) return;
+  const stamp = isoDay(new Date());
+  const upcoming = [];
+  for (const plan of release.plans) {
+    if (plan.deadline) upcoming.push({ day: plan.deadline, plan, kind: "deadline" });
+    if (plan.release_date) upcoming.push({ day: plan.release_date, plan, kind: "release" });
+  }
+  upcoming.sort((a, b) => String(a.day).localeCompare(String(b.day)));
+  const next = upcoming.find((entry) => entry.day >= stamp);
+  if (!next) {
+    els.releaseNext.textContent = release.plans.length
+      ? "Every deadline for these releases has passed."
+      : "Nothing planned yet: the calendar fills up as soon as you plan a release.";
+    return;
+  }
+  const date = new Date(`${next.day}T12:00:00`);
+  const days = Math.round((new Date(`${next.day}T00:00:00`) - new Date(`${stamp}T00:00:00`)) / 86400000);
+  const when = days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`;
+  els.releaseNext.textContent = next.kind === "deadline"
+    ? `Next: upload “${next.plan.name}” by ${releaseDateLabel(date)} (${when})`
+    : `Next: “${next.plan.name}” comes out ${releaseDateLabel(date)} (${when})`;
+}
+
+function renderReleases(items) {
+  release.plans = items || [];
+  els.countReleases.textContent = release.plans.length || "";
+  renderReleaseCalendar();
+  renderReleaseNext();
+  if (!release.plans.length) {
+    els.releaseList.innerHTML = "";
+    els.releaseEmpty.hidden = false;
+    els.releaseEmpty.textContent = "No releases planned yet. Tick the boxes in front of the finished tracks in the list, then press Release…";
+    return;
+  }
+  els.releaseEmpty.hidden = true;
+  els.releaseList.innerHTML = release.plans.map((plan) => {
+    const date = plan.release_date
+      ? releaseDateLabel(new Date(`${plan.release_date}T12:00:00`)) : "—";
+    const deadline = plan.deadline
+      ? releaseDateLabel(new Date(`${plan.deadline}T12:00:00`)) : "—";
+    const dayLabel = releaseDayLabel(plan.days_left);
+    const tracks = (plan.tracks || []).map((track, index) => {
+      const missing = track.has_render ? "" : ' <span class="release-warning">no render</span>';
+      return `${index + 1}. ${esc(track.title || track.name || "Untitled")}${missing}`;
+    }).join("<br>");
+    const warnings = (plan.warnings || []).map((warning) =>
+      `<div class="release-warning">${esc(warning)}</div>`).join("");
+    return `<article class="folder-card release-card" data-release="${plan.id}">
+      <div class="folder-main">
+        <div class="folder-title">
+          <span class="folder-ico">▷</span>
+          <strong>${esc(plan.name)}</strong>
+          <span class="folder-rel">${esc(plan.distributor_name || plan.distributor)}</span>
+        </div>
+        <div class="folder-meta">${esc(date)} · upload by ${esc(deadline)}
+          ${dayLabel ? ` · ${esc(dayLabel)}` : ""} · ${plan.track_count} track${plan.track_count === 1 ? "" : "s"}
+          (${plan.with_render} with render${plan.without_render ? `, ${plan.without_render} missing` : ""})</div>
+        ${warnings}
+        <div class="release-tracks">${tracks}</div>
+      </div>
+      <div class="release-actions">
+        <select class="release-status" data-release-status aria-label="Release status">${releaseStatusOptions(plan.status)}</select>
+        <button type="button" class="btn btn-ghost" data-release-edit>Edit</button>
+        <button type="button" class="btn btn-ghost" data-release-export>Export</button>
+        <button type="button" class="btn btn-ghost" data-release-delete>Delete</button>
+      </div>
+    </article>`;
+  }).join("");
+}
+
+async function loadReleases() {
+  try {
+    const data = await api("/api/release/agenda");
+    renderReleases(data.items || []);
+  } catch (error) {
+    toast(error.message, "error");
+  }
+}
+
+async function openReleaseDialog(plan = null) {
+  const ids = plan
+    ? (plan.tracks || []).map((track) => Number(track.id))
+    : [...state.selected];
+  if (!ids.length) {
+    if (plan) toast("This release has no tracks left.", "error");
+    return;
+  }
+  release.ids = ids;
+  release.planId = plan ? Number(plan.id) : null;
+  els.releaseError.hidden = true;
+  els.releaseError.textContent = "";
+  els.releaseDeadline.textContent = "—";
+  els.releaseExport.disabled = true;
+  els.releaseSave.disabled = true;
+  try {
+    await loadReleaseProfiles();
+  } catch (error) {
+    toast(error.message, "error");
+    return;
+  }
+  const today = new Date();
+  if (plan) {
+    els.releaseName.value = plan.name || "";
+    if ((release.profiles || []).some((profile) => profile.slug === plan.distributor)) {
+      els.releaseDistributor.value = plan.distributor;
+    }
+    els.releaseDate.value = plan.release_date || "";
+  } else {
+    if (release.profiles.length) els.releaseDistributor.value = release.profiles[0].slug;
+    els.releaseName.value = `release ${isoDay(today)}`;
+    const target = new Date(today);
+    target.setDate(target.getDate() + 42);
+    els.releaseDate.value = isoDay(target);
+  }
+  els.releaseExport.disabled = false;
+  els.releaseSave.disabled = false;
+  renderReleaseRules();
+  if (!els.releaseDialog.open) els.releaseDialog.showModal();
+  els.releaseName.focus();
+  els.releaseName.select();
+}
+
+function releaseFormValues() {
+  const ids = release.ids.length ? release.ids : [...state.selected];
+  const name = els.releaseName.value.trim();
+  const distributor = els.releaseDistributor.value;
+  const releaseDate = els.releaseDate.value;
+  if (!name) {
+    els.releaseError.textContent = "Give the release a name.";
+    els.releaseError.hidden = false;
+    els.releaseName.focus();
+    return null;
+  }
+  if (!ids.length || !distributor || !releaseDate) {
+    els.releaseError.textContent = "Choose a distributor and a release date first.";
+    els.releaseError.hidden = false;
+    return null;
+  }
+  return { project_ids: ids, name, distributor, release_date: releaseDate };
+}
+
+async function saveReleasePlan() {
+  const body = releaseFormValues();
+  if (!body) return null;
+  els.releaseSave.disabled = true;
+  try {
+    const data = await api(release.planId ? `/api/release/agenda/${release.planId}` : "/api/release/agenda", {
+      method: release.planId ? "PATCH" : "POST",
+      body,
+    });
+    release.planId = Number(data.id);
+    toast("Release saved to the agenda");
+    if (state.view === "releases") loadReleases();
+    return data;
+  } catch (error) {
+    els.releaseError.textContent = error.message;
+    els.releaseError.hidden = false;
+    return null;
+  } finally {
+    els.releaseSave.disabled = false;
+  }
+}
+
+async function submitRelease(event) {
+  event.preventDefault();
+  const body = releaseFormValues();
+  if (!body) return;
+  els.releaseExport.disabled = true;
+  try {
+    const data = await api("/api/release/export", {
+      method: "POST",
+      body: {
+        ...body,
+        copy_audio: Boolean(els.releaseCopyAudio.checked),
+      },
+    });
+    els.releaseDialog.close();
+    const count = Number(data.count) || 0;
+    const copied = Number(data.copied) || 0;
+    const noRender = Number(data.without_render) || 0;
+    const failed = (data.audio_errors || []).length;
+    let message = `${count} project${count === 1 ? "" : "s"} written to ${data.folder}`;
+    if (copied) message += ` · ${copied} track${copied === 1 ? "" : "s"} copied`;
+    if (noRender) message += ` · ${noRender} without a render`;
+    toast(message, failed ? "error" : "");
+    if (state.view === "releases") loadReleases();
+    try {
+      await api("/api/release/reveal", { method: "POST", body: { folder: data.folder } });
+    } catch (error) {
+      // The folder is a convenience; the export itself already succeeded.
+    }
+    if (data.distributor) {
+      try {
+        await api("/api/release/open", { method: "POST", body: { distributor: data.distributor.slug } });
+      } catch (error) {
+        toast(`Open ${data.distributor.name} at ${data.distributor.url}`, "error");
+      }
+    }
+  } catch (error) {
+    els.releaseError.textContent = error.message;
+    els.releaseError.hidden = false;
+  } finally {
+    els.releaseExport.disabled = false;
+  }
+}
+
 els.bulkFav.addEventListener("click", applyBulkFavorite);
+els.bulkRelease.addEventListener("click", () => openReleaseDialog());
+els.releaseSave.addEventListener("click", async () => {
+  const saved = await saveReleasePlan();
+  if (saved) els.releaseDialog.close();
+});
+els.releasesBack.addEventListener("click", () => goToView("all"));
+/* Geen selectie: breng de gebruiker naar de lijst en laat zien waar je vinkt. */
+let selectHintTimer = 0;
+function hintSelectBoxes(tries = 12) {
+  const shell = els.tableShell;
+  if (!shell) return;
+  shell.classList.add("select-hint");
+  clearTimeout(selectHintTimer);
+  selectHintTimer = setTimeout(() => shell.classList.remove("select-hint"), 2800);
+  const first = shell.querySelector("tbody [data-select]");
+  if (first) {
+    // Naar de eerste rij, zodat de oplichtende vakjes meteen in beeld staan.
+    first.closest("tr")?.scrollIntoView({ block: "center", behavior: "smooth" });
+    return;
+  }
+  if (tries > 0) setTimeout(() => hintSelectBoxes(tries - 1), 150);
+  else shell.classList.remove("select-hint");
+}
+
+els.releaseNew.addEventListener("click", () => {
+  if (![...state.selected].length) {
+    goToView("all");
+    hintSelectBoxes();
+    toast("Tick the boxes in front of the finished tracks in the list — they light up now.", "error");
+    return;
+  }
+  openReleaseDialog();
+});
+els.releasePrevMonth.addEventListener("click", () => shiftReleaseMonth(-1));
+els.releaseNextMonth.addEventListener("click", () => shiftReleaseMonth(1));
+els.releaseToday.addEventListener("click", resetReleaseMonth);
+els.releaseCalendar.addEventListener("click", (event) => {
+  const chip = event.target.closest("[data-release-day]");
+  if (!chip) return;
+  const plan = release.plans.find((item) => Number(item.id) === Number(chip.dataset.releaseDay));
+  if (plan) openReleaseDialog(plan);
+});
+els.releaseList.addEventListener("click", async (event) => {
+  const card = event.target.closest("[data-release]");
+  if (!card) return;
+  const plan = release.plans.find((item) => Number(item.id) === Number(card.dataset.release));
+  if (!plan) return;
+  if (event.target.closest("[data-release-delete]")) {
+    if (!window.confirm(`Delete the plan for “${plan.name}”? The projects and renders stay.`)) return;
+    try {
+      await api(`/api/release/agenda/${plan.id}`, { method: "DELETE" });
+      toast("Release removed from the agenda");
+      loadReleases();
+    } catch (error) {
+      toast(error.message, "error");
+    }
+    return;
+  }
+  if (event.target.closest("[data-release-edit]") || event.target.closest("[data-release-export]")) {
+    openReleaseDialog(plan);
+  }
+});
+els.releaseList.addEventListener("change", async (event) => {
+  const select = event.target.closest("[data-release-status]");
+  if (!select) return;
+  const card = select.closest("[data-release]");
+  const plan = release.plans.find((item) => Number(item.id) === Number(card.dataset.release));
+  if (!plan) return;
+  try {
+    await api(`/api/release/agenda/${plan.id}`, { method: "PATCH", body: { status: select.value } });
+    toast("Release status updated");
+  } catch (error) {
+    toast(error.message, "error");
+  }
+  loadReleases();
+});
+els.releaseClose.addEventListener("click", () => els.releaseDialog.close());
+els.releaseCancel.addEventListener("click", () => els.releaseDialog.close());
+els.releaseForm.addEventListener("submit", submitRelease);
+els.releaseDistributor.addEventListener("change", renderReleaseRules);
+els.releaseDate.addEventListener("input", renderReleaseRules);
+els.releaseDate.addEventListener("change", renderReleaseRules);
+els.releaseBumaLink.addEventListener("click", async (event) => {
+  event.preventDefault();
+  try {
+    await api("/api/release/open", { method: "POST", body: { distributor: "bumastemra" } });
+  } catch (error) {
+    toast(error.message, "error");
+  }
+});
 els.bulkClear.addEventListener("click", clearSelection);
 
 els.reviewBtn.addEventListener("click", () => {
+  review.album = null;
+  startReview();
+});
+document.getElementById("reviewNav").addEventListener("click", () => {
+  if (!["all", "favorites", "missing"].includes(state.view)) {
+    state.view = "all";
+    resetPageAndLoad();
+    updateCounts();
+  }
   review.album = null;
   startReview();
 });
@@ -7753,6 +13324,10 @@ els.reviewBody.addEventListener("click", (event) => {
   if (kind === "details") openReviewDetails();
   else if (kind === "launch") launchReviewProject();
   else if (kind === "render") openRenderDialog(currentReviewItem());
+  else if (kind === "share") {
+    const item = currentReviewItem();
+    if (item) openSendDialog({ kind: "project", id: item.id, title: reviewTitle(item) });
+  }
   else if (kind === "labels") openLabelsDialog();
   else if (kind === "restart") restartReview();
   else if (kind === "clear-filter") clearReviewFilter();
@@ -7774,10 +13349,80 @@ els.empty.addEventListener("click", (event) => {
 });
 
 els.drawerBody.addEventListener("click", async (event) => {
+  const tabButton = event.target.closest("[data-drawer-tab]");
+  if (tabButton) {
+    showDrawerTab(tabButton.dataset.drawerTab);
+    return;
+  }
   const labelButton = event.target.closest("[data-set-label]");
   if (labelButton) {
     const raw = labelButton.dataset.setLabel;
     await setDrawerLabel(raw ? Number(raw) : null);
+    return;
+  }
+  const engineButton = event.target.closest("[data-action='engine-render']");
+  if (engineButton && state.drawerProject) {
+    const options = {};
+    if (engineButton.dataset.mixer !== undefined) options.mixer = engineButton.dataset.mixer === "1";
+    if (engineButton.dataset.plugins !== undefined) options.plugins = engineButton.dataset.plugins === "1";
+    // Een andere keuze is een andere render, ook als er al een is.
+    await startEngineRender([state.drawerProject.id], true, options);
+    return;
+  }
+  const noteButton = event.target.closest("[data-action='save-note']");
+  if (noteButton && state.drawerProject) {
+    const input = els.drawerBody.querySelector("[data-project-note]");
+    noteButton.disabled = true;
+    try {
+      const result = await api(`/api/projects/${state.drawerProject.id}/note`, {
+        method: "POST", body: { body: input ? input.value : "" },
+      });
+      state.drawerProject.note = result;
+      const saved = els.drawerBody.querySelector("[data-note-saved]");
+      if (saved) saved.textContent = result.body ? "Saved" : "";
+      toast(result.body ? "Note saved." : "Note removed.");
+    } catch (error) {
+      toast(error.message, "error");
+    } finally {
+      noteButton.disabled = false;
+    }
+    return;
+  }
+  const tagsButton = event.target.closest("[data-action='save-tags']");
+  if (tagsButton && state.drawerProject) {
+    const input = els.drawerBody.querySelector("[data-project-tags]");
+    const tags = (input ? input.value : "").split(",").map((tag) => tag.trim()).filter(Boolean);
+    tagsButton.disabled = true;
+    try {
+      const result = await api(`/api/projects/${state.drawerProject.id}/tags`, {
+        method: "POST", body: { tags },
+      });
+      state.drawerProject.tags = result.tags;
+      if (input) input.value = result.tags.join(", ");
+      toast(result.tags.length ? "Tags saved." : "Tags removed.");
+      updateCounts();
+    } catch (error) {
+      toast(error.message, "error");
+    } finally {
+      tagsButton.disabled = false;
+    }
+    return;
+  }
+  const stemsButton = event.target.closest("[data-action='stems']");
+  if (stemsButton && state.drawerProject) {
+    if (!confirm("Write the stems for this project? Every mixer insert becomes a wet and a dry FLAC in the renders folder; that can take a while and a few hundred MB.")) return;
+    stemsButton.disabled = true;
+    try {
+      engine.status = await api(`/api/projects/${state.drawerProject.id}/stems`, { method: "POST", body: {} });
+      toast("Stems queued — the render bar shows the progress.");
+      engine.open = true;
+      renderEngineStatus();
+      pollEngine();
+    } catch (error) {
+      toast(error.message, "error");
+    } finally {
+      stemsButton.disabled = false;
+    }
     return;
   }
   const linkButton = event.target.closest("[data-action='link-render']");
@@ -7812,24 +13457,32 @@ els.drawerBody.addEventListener("click", async (event) => {
     }
     return;
   }
+  const liveButton = event.target.closest("[data-action='live-share']");
+  if (liveButton) {
+    await shareProjectLive(liveButton);
+    return;
+  }
   const zipButton = event.target.closest("[data-action='zip']");
   if (zipButton) {
     await makeZip(zipButton);
     return;
   }
-  if (event.target.closest("[data-action='copy-export']")) {
-    const path = lastExportFor(state.drawerProject || {})?.path || "";
-    try {
-      await navigator.clipboard.writeText(path);
-      toast("Path of the zip copied.");
-    } catch {
-      toast("Copying failed.", "error");
-    }
+  const exportMenuButton = event.target.closest("[data-action='export-menu']");
+  if (exportMenuButton) {
+    const note = exportMenuButton.closest("[data-export-path]");
+    const rect = exportMenuButton.getBoundingClientRect();
+    openExportMenu(rect.left, rect.bottom + 4, note?.dataset.exportPath || "");
     return;
   }
-  const mailButton = event.target.closest("[data-action='mail']");
-  if (mailButton) {
-    openMailDialog(state.drawerProject);
+  const openExportButton = event.target.closest("[data-action='open-export-folder']");
+  if (openExportButton) {
+    const note = openExportButton.closest("[data-export-path]");
+    await revealExport(note?.dataset.exportPath || lastExportFor(state.drawerProject || {})?.path || "");
+    return;
+  }
+  const transferButton = event.target.closest("[data-action='wetransfer']");
+  if (transferButton) {
+    await sendWithWeTransfer(transferButton);
     return;
   }
   const duplicate = event.target.closest("[data-open]");
@@ -7848,6 +13501,12 @@ els.drawerBody.addEventListener("change", (event) => {
   const box = event.target.closest("[data-zip-content]");
   if (!box || !state.drawerProject) return;
   setZipChoice(state.drawerProject, box.dataset.zipContent, box.checked);
+});
+els.drawerBody.addEventListener("contextmenu", (event) => {
+  const note = event.target.closest("[data-export-path]");
+  if (!note) return;
+  event.preventDefault();
+  openExportMenu(event.clientX, event.clientY, note.dataset.exportPath || "");
 });
 
 /* ------------------------------------------------------------ locaties UI */
@@ -8193,10 +13852,10 @@ els.themesDialog.addEventListener("submit", (event) => {
 els.surfaceModes.addEventListener("click", (event) => {
   const chip = event.target.closest("[data-surface-id]");
   if (!chip) return;
-  const id = window.ScanurThemes.setSurface(chip.dataset.surfaceId);
+  const id = window.ScannerThemes.setSurface(chip.dataset.surfaceId);
   renderSurfaces();
   renderThemePreview();
-  const match = window.ScanurThemes.SURFACES.find((item) => item.id === id);
+  const match = window.ScannerThemes.SURFACES.find((item) => item.id === id);
   toast(`Surface: ${match ? match.name : id}.`);
 });
 els.themeGrid.addEventListener("click", (event) => {
@@ -8207,12 +13866,39 @@ els.themeGrid.addEventListener("click", (event) => {
   }
   const remove = event.target.closest("[data-theme-remove]");
   if (remove) {
-    window.ScanurThemes.removeCustom(remove.dataset.themeRemove);
+    window.ScannerThemes.removeCustom(remove.dataset.themeRemove);
     renderThemes();
   }
 });
 els.compactIndexBtn.addEventListener("click", startCompactIndex);
 els.exportBackupBtn.addEventListener("click", exportBackup);
+els.supportReportBtn.addEventListener("click", saveSupportReport);
+
+/* Een fout in de interface belandt in hetzelfde log als de server: in een
+   venster-app is er geen console, en dan is dit het enige spoor. */
+function reportClientError(message, stack) {
+  if (!message) return;
+  api("/api/client-log", {
+    method: "POST",
+    body: {
+      message: String(message).slice(0, 300),
+      stack: String(stack || "").slice(0, 2000),
+      url: location.pathname,
+    },
+  }).catch(() => {});
+}
+window.addEventListener("error", (event) => {
+  if (event && event.message) {
+    reportClientError(event.message, event.error && event.error.stack);
+  }
+});
+window.addEventListener("unhandledrejection", (event) => {
+  const reason = event && event.reason;
+  reportClientError(
+    (reason && (reason.message || reason)) || "Unhandled promise rejection",
+    reason && reason.stack,
+  );
+});
 els.importBackupBtn.addEventListener("click", () => els.importBackupFile.click());
 els.importBackupFile.addEventListener("change", () => {
   const file = els.importBackupFile.files && els.importBackupFile.files[0];
@@ -8260,8 +13946,73 @@ els.scanBtn.addEventListener("click", startScan);
 els.scanStop.addEventListener("click", stopScan);
 els.scanReconnect.addEventListener("click", reconnectAndScan);
 els.scanDismiss.addEventListener("click", () => { els.scanbar.hidden = true; });
-els.settingsBtn.addEventListener("click", openSettings);
+els.settingsBtn.addEventListener("click", () => openSettings());
+els.receiveBtn.addEventListener("click", () => receiveShared());
+async function loadInstalledPlugins(refresh) {
+  if (!els.pluginsSummary) return;
+  els.pluginsSummary.textContent = refresh ? "Looking…" : els.pluginsSummary.textContent;
+  try {
+    const data = await api(`/api/plugins${refresh ? "?refresh=1" : ""}`);
+    const total = data.plugins.length;
+    els.pluginsSummary.textContent = (total
+      ? `${total} plugin${total === 1 ? "" : "s"}: ${data.vst3} VST3 · ${data.au} Audio Unit${data.au === 1 ? "" : "s"}`
+      : "No VST3 or Audio Unit plugins found in the plugin folders.")
+      + (data.vst2 ? ` · ${data.vst2} VST2 (a render cannot load VST2; it uses the VST3 or AU of the same plugin)` : "");
+    els.pluginsList.innerHTML = data.plugins.map((row) => `<li${row.problem ? ` class="plugin-problem" title="${esc(row.problem)}"` : ""}><span>${row.problem ? "⚠ " : ""}${esc(row.name)}</span>
+      <span class="muted small">${esc([row.vendor, row.format.toUpperCase(), row.instrument ? "instrument" : "", row.problem ? "does not load outside its DAW" : ""].filter(Boolean).join(" · "))}</span></li>`).join("");
+  } catch (error) {
+    els.pluginsSummary.textContent = error.message;
+  }
+}
+els.pluginsRefreshBtn.addEventListener("click", () => loadInstalledPlugins(true));
+
+// De taal wisselt meteen, zonder op Bewaren te hoeven drukken.
+els.languageInput.addEventListener("change", async () => {
+  const lang = els.languageInput.value === "nl" ? "nl" : "en";
+  state.language = lang;
+  if (window.scannerI18n) window.scannerI18n.setLanguage(lang);
+  try {
+    await api("/api/settings", { method: "PUT", body: { language: lang } });
+  } catch (error) {
+    toast(error.message, "error");
+  }
+});
+initShared();
+initMusic();
+initPeerCards();
+initSendDialog();
+initWeTransferDialog();
+initRenameDialog();
+initSendChip();
+// Het contactenboekje klapt open en dicht. Het toggle-event borrelt niet,
+// dus luisteren we in de capture-fase op het document.
+document.addEventListener("toggle", (event) => {
+  const book = event.target instanceof Element ? event.target.closest("details.peer-book") : null;
+  if (book) state.peerBookOpen = book.open;
+}, true);
+document.addEventListener("input", (event) => {
+  const field = event.target.closest?.("[data-zip-message]");
+  if (field && state.drawerProject) state.zipMessage[state.drawerProject.id] = field.value;
+});
 els.settingsForm.addEventListener("submit", saveSettings);
+els.settingsTabs.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-settings-tab]");
+  if (button) selectSettingsTab(button.dataset.settingsTab);
+});
+els.settingsTabs.addEventListener("keydown", (event) => {
+  const buttons = [...els.settingsTabs.querySelectorAll("[data-settings-tab]")];
+  const index = buttons.indexOf(document.activeElement);
+  if (index < 0) return;
+  let next = null;
+  if (event.key === "ArrowRight") next = buttons[(index + 1) % buttons.length];
+  else if (event.key === "ArrowLeft") next = buttons[(index - 1 + buttons.length) % buttons.length];
+  else if (event.key === "Home") next = buttons[0];
+  else if (event.key === "End") next = buttons[buttons.length - 1];
+  if (!next) return;
+  event.preventDefault();
+  selectSettingsTab(next.dataset.settingsTab);
+  next.focus();
+});
 document.querySelectorAll("[data-pick]").forEach((button) => {
   button.addEventListener("click", () => {
     const targetId = button.dataset.pick;
@@ -8309,9 +14060,26 @@ document.querySelectorAll(".dialog-close").forEach((button) => {
 initColumnMenu();
 initSortHeaders();
 initColumnResize();
+initColumnFit();
+initFiltersToggle();
+initEngine();
 updateThemeCount(themeCustomCount());
 
 els.playerClose.addEventListener("click", closePlayer);
+els.playerToggle.addEventListener("click", toggleMiniPlayer);
+els.playerTrack.addEventListener("pointerdown", startMiniPlayerSeek);
+els.playerTrack.addEventListener("keydown", onMiniPlayerKey);
+for (const name of ["timeupdate", "loadedmetadata", "durationchange", "seeking", "seeked"]) {
+  els.playerAudio.addEventListener(name, updateMiniPlayer);
+}
+els.playerAudio.addEventListener("play", () => {
+  updateMiniPlayer();
+  startMiniPlayerTicker();
+});
+els.playerAudio.addEventListener("pause", () => {
+  updateMiniPlayer();
+  stopMiniPlayerTicker();
+});
 els.playerAudio.addEventListener("ended", () => { closePlayer(); });
 
 els.prevPage.addEventListener("click", () => {
@@ -8375,7 +14143,26 @@ els.albumBack.addEventListener("click", () => {
   updateCounts();
   loadProjects();
 });
-els.dupGroups.addEventListener("click", (event) => {
+els.dupGroups.addEventListener("click", async (event) => {
+  const trashButton = event.target.closest("[data-dup-trash]");
+  if (trashButton) {
+    const group = state.dupGroups[Number(trashButton.dataset.dupTrash)];
+    if (!group || !group.copies.length) return;
+    const count = group.copies.length;
+    if (!confirm(`Move ${count} ${count === 1 ? "copy" : "copies"} to the trash? They stay there, with their original path in a manifest, until you delete them in the trash.`)) return;
+    trashButton.disabled = true;
+    try {
+      const result = await api("/api/duplicates/trash", { method: "POST", body: { paths: group.copies.map((item) => item.path) } });
+      toast(`${result.moved} ${result.moved === 1 ? "copy" : "copies"} moved to the trash.`);
+      loadDuplicates();
+      loadProjects();
+      updateCounts();
+    } catch (error) {
+      toast(error.message, "error");
+      trashButton.disabled = false;
+    }
+    return;
+  }
   const row = event.target.closest("[data-open]");
   if (row) openDrawer(Number(row.dataset.open));
 });
@@ -8453,7 +14240,7 @@ document.addEventListener("keydown", (event) => {
     if (event.key === " " || event.key === "Spacebar") {
       event.preventDefault();
       if (!relax.active) return;
-      if (relax.project && relax.project.kind === "logic") {
+      if (relax.project && relax.project.kind === "logic" && songPlayer.projectId !== relax.project.id) {
         if (els.relaxAudio.paused) els.relaxAudio.play().catch(() => {});
         else els.relaxAudio.pause();
       } else if (songPlayer.playing) {
@@ -8472,7 +14259,7 @@ document.addEventListener("keydown", (event) => {
     }
     if (event.key === "Escape") {
       event.preventDefault();
-      stopRelax("Stopped. Press Start the randomizer to begin again.");
+      stopRelax("Stopped. Press Start shuffle to begin again.");
       return;
     }
   }
@@ -8511,6 +14298,7 @@ async function init() {
   renderGroupButton();
   await loadState();
   if (!state.onboarded) openSetup();
+  else if (!state.tourDone) setTimeout(() => window.scannerGuide.start(), 600);
   await Promise.all([loadFacets(), loadLabels(), loadProjects(), loadContacts()]);
   if (state.scan && state.scan.running) {
     schedulePoll();
