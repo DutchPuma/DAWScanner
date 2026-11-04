@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scanur — knowledge graph</title>
+<style>
+  :root {
+    --bg: #0d1015;
+    --panel: #141922;
+    --panel-2: #1a212c;
+    --line: #232c3a;
+    --line-strong: #33415a;
+    --text: #e8edf6;
+    --text-soft: #b9c4d6;
+    --muted: #8b97ab;
+    --muted-2: #637086;
+    --accent: #ff9f1c;
+    --red: #ff6470;
+    --green: #3dd6a3;
+    --blue: #76a7ff;
+    --violet: #b9a6ff;
+    --radius: 10px;
+    --shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: grid; grid-template-rows: auto 1fr; overflow: hidden;
+  }
+  button, input { font: inherit; color: inherit; }
+  header {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 10px 14px; border-bottom: 1px solid var(--line);
+    background: var(--panel);
+  }
+  header h1 { font-size: 14px; margin: 0 6px 0 0; font-weight: 600; letter-spacing: .2px; }
+  header h1 span { color: var(--accent); }
+  .stat { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .spacer { flex: 1; }
+  .search {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px;
+  }
+  .search input { background: none; border: 0; outline: 0; width: 210px; }
+  .search input::placeholder { color: var(--muted-2); }
+  button {
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px;
+    padding: 5px 10px; cursor: pointer; color: var(--text-soft);
+  }
+  button:hover { border-color: var(--line-strong); color: var(--text); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #221302; font-weight: 600; }
+  button.primary:hover { background: #ffb43c; }
+  button:disabled { opacity: .55; cursor: default; }
+  main { display: grid; grid-template-columns: 1fr 340px; min-height: 0; }
+  #stage { position: relative; min-width: 0; }
+  canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+  canvas.dragging { cursor: grabbing; }
+  .hud {
+    position: absolute; left: 12px; bottom: 12px; display: flex; gap: 6px;
+    align-items: center; flex-wrap: wrap; max-width: calc(100% - 24px);
+  }
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px;
+    border-radius: 999px; border: 1px solid var(--line); background: rgba(20, 25, 34, .88);
+    color: var(--muted); cursor: pointer; font-size: 11.5px; user-select: none;
+  }
+  .chip.off { opacity: .4; }
+  .chip i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .legend { color: var(--muted); font-size: 11.5px; }
+  aside {
+    border-left: 1px solid var(--line); background: var(--panel); min-height: 0;
+    display: flex; flex-direction: column;
+  }
+  #details { overflow: auto; padding: 14px; }
+  #details h2 { font-size: 13px; margin: 0 0 2px; overflow-wrap: anywhere; }
+  #details .kind { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  #details .id {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px;
+    color: var(--accent); overflow-wrap: anywhere; cursor: pointer;
+  }
+  #details p { margin: 8px 0; color: var(--text-soft); }
+  #details dl { display: grid; grid-template-columns: 84px 1fr; gap: 4px 8px; margin: 10px 0; font-size: 12px; }
+  #details dt { color: var(--muted); }
+  #details dd { margin: 0; overflow-wrap: anywhere; }
+  #details code, #details .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; }
+  #details ul { margin: 4px 0 10px; padding-left: 16px; color: var(--text-soft); }
+  #details li { margin: 2px 0; overflow-wrap: anywhere; }
+  .neighbours { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 10px; }
+  .neighbours button {
+    font-size: 11px; padding: 2px 7px; border-radius: 999px; background: var(--panel-2);
+    border-color: var(--line); color: var(--text-soft);
+  }
+  .neighbours button:hover { border-color: var(--accent); }
+  .group { font-size: 11px; color: var(--muted); margin-top: 8px; }
+  .empty { color: var(--muted); padding: 18px; }
+  .error { color: var(--red); }
+  .toast {
+    position: fixed; left: 50%; bottom: 18px; transform: translate(-50%, 20px);
+    background: var(--panel-2); border: 1px solid var(--line-strong); color: var(--text);
+    padding: 8px 14px; border-radius: 9px; box-shadow: var(--shadow);
+    opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s; z-index: 20;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .stale { color: var(--accent); font-size: 12px; }
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; }
+    aside { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Scanur <span>knowledge graph</span></h1>
+  <span class="stat" id="stats">laden…</span>
+  <span class="stat stale" id="stale"></span>
+  <span class="spacer"></span>
+  <label class="search">
+    <span aria-hidden="true">⌕</span>
+    <input id="search" type="search" placeholder="zoek module, route, tabel…" autocomplete="off">
+  </label>
+  <button id="fit" title="Alles in beeld">Passend</button>
+  <button id="relayout" title="Opnieuw uitrekenen">Layout</button>
+  <button id="refresh" class="primary" title="Code opnieuw scannen en de graph bijwerken">⟳ Refresh</button>
+</header>
+<main>
+  <div id="stage">
+    <canvas id="graph"></canvas>
+    <div class="hud" id="legend"></div>
+  </div>
+  <aside>
+    <div id="details" class="empty">
+      Klik een knoop. Elke knoop heeft een stabiele id (bijv. <code>module:indexer.py</code>)
+      die je in een bericht of commit kunt noemen, zodat twee agents hetzelfde bedoelen.
+    </div>
+  </aside>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+
+const KIND_COLORS = {
+  module: "#76a7ff",
+  endpoint: "#3dd6a3",
+  table: "#ff9f1c",
+  test: "#b9a6ff",
+  decision: "#ff6470",
+  process: "#ffd08a",
+  subsystem: "#8b97ab",
+  frontend: "#5fd0e0",
+  external: "#637086",
+  doc: "#b9c4d6",
+};
+const KIND_LABELS = {
+  module: "modules",
+  endpoint: "endpoints",
+  table: "tabellen",
+  test: "tests",
+  decision: "beslissingen",
+  process: "processen",
+  subsystem: "subsystemen",
+  frontend: "ui",
+  external: "extern",
+  doc: "docs",
+};
+// Standaard uit: de 103 endpoints en de externe libraries zouden de
+// architectuurview onleesbaar maken. Eén klik op de chip (of op een module,
+// die zijn endpoints als buren toont) haalt ze terug.
+const HIDDEN_BY_DEFAULT = new Set(["external", "endpoint"]);
+
+const EDGE_STYLES = {
+  contains: { color: "rgba(139,151,171,0.16)", width: 1 },
+  imports: { color: "rgba(118,167,255,0.34)", width: 1.1 },
+  calls: { color: "rgba(61,214,163,0.34)", width: 1.1 },
+  serves: { color: "rgba(255,159,28,0.28)", width: 1 },
+  reads: { color: "rgba(255,159,28,0.30)", width: 1 },
+  writes: { color: "rgba(255,100,112,0.34)", width: 1.2 },
+  tests: { color: "rgba(185,166,255,0.28)", width: 1 },
+  loads: { color: "rgba(95,208,224,0.30)", width: 1 },
+  uses: { color: "rgba(99,112,134,0.22)", width: 1 },
+  runs: { color: "rgba(255,208,138,0.34)", width: 1.2 },
+  "applies-to": { color: "rgba(255,100,112,0.26)", width: 1 },
+};
+const EDGE_LABELS = {
+  contains: "hoort bij",
+  imports: "importeert",
+  calls: "roept aan",
+  serves: "landt op",
+  reads: "leest",
+  writes: "schrijft",
+  tests: "test",
+  loads: "laadt",
+  uses: "gebruikt",
+  runs: "start",
+  "applies-to": "raakt",
+};
+
+const canvas = document.getElementById("graph");
+const ctx = canvas.getContext("2d");
+const details = document.getElementById("details");
+const legend = document.getElementById("legend");
+const searchInput = document.getElementById("search");
+const statsEl = document.getElementById("stats");
+const staleEl = document.getElementById("stale");
+const toastEl = document.getElementById("toast");
+
+let graph = null;
+let nodes = [];
+let links = [];
+let byId = new Map();
+let adjacency = new Map();
+let hiddenKinds = new Set(HIDDEN_BY_DEFAULT);
+let selected = null;
+let hovered = null;
+let view = { x: 0, y: 0, k: 1 };
+let simulate = true;
+let alpha = 1;
+let pinnedDrag = null;
+let lastRefreshCounts = null;
+
+function toast(message) {
+  toastEl.textContent = message;
+  toastEl.classList.add("show");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => toastEl.classList.remove("show"), 3200);
+}
+
+function short(text, limit = 260) {
+  const clean = String(text || "").replace(/\s+/g, " ").trim();
+  if (clean.length <= limit) return clean;
+  return clean.slice(0, limit).replace(/\s\S*$/, "") + "…";
+}
+
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs)) {
+    if (key === "class") node.className = value;
+    else if (key === "text") node.textContent = value;
+    else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+    else node.setAttribute(key, value);
+  }
+  for (const child of children) {
+    if (child == null) continue;
+    node.append(child.nodeType ? child : document.createTextNode(String(child)));
+  }
+  return node;
+}
+
+function neighbours(id) {
+  const out = [];
+  for (const link of adjacency.get(id) || []) {
+    const other = link.source === id ? link.target : link.source;
+    const outgoing = link.source === id;
+    out.push({ id: other, kind: link.kind, outgoing, edge: link });
+  }
+  return out;
+}
+
+// -- laden ------------------------------------------------------------------
+async function load(showError = true) {
+  try {
+    const response = await fetch("graph.json?ts=" + Date.now(), { cache: "no-store" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    graph = await response.json();
+  } catch (error) {
+    if (showError) {
+      details.className = "empty error";
+      details.textContent =
+        "graph.json kon niet geladen worden (" + error.message + "). " +
+        "Start de viewer met `python3 knowledge-graph/serve.py` in plaats van het bestand " +
+        "direct te openen — dan werken ook de Refresh-knop en deze fetch.";
+    }
+    throw error;
+  }
+  build();
+  checkStatus();
+  return graph;
+}
+
+let hubs = new Map();
+
+function build() {
+  nodes = graph.nodes.map((node) => ({ ...node, r: 4 }));
+  byId = new Map(nodes.map((node) => [node.id, node]));
+  links = [];
+  adjacency = new Map();
+  for (const raw of graph.edges) {
+    const source = byId.get(raw.source);
+    const target = byId.get(raw.target);
+    if (!source || !target) continue;
+    const link = { ...raw, source: raw.source, target: raw.target };
+    links.push(link);
+    if (!adjacency.has(link.source)) adjacency.set(link.source, []);
+    if (!adjacency.has(link.target)) adjacency.set(link.target, []);
+    adjacency.get(link.source).push(link);
+    adjacency.get(link.target).push(link);
+    source.degree = (source.degree || 0) + 1;
+    target.degree = (target.degree || 0) + 1;
+  }
+  // Subsystemen op een cirkel; elke module hangt aan zijn hub, elk endpoint
+  // aan de module die het afhandelt. Zo valt de graph uiteen in leesbare
+  // eilanden in plaats van één kluwen.
+  const subsystemNodes = nodes.filter((node) => node.kind === "subsystem");
+  hubs = new Map();
+  subsystemNodes.forEach((node, index) => {      const angle = (index / Math.max(1, subsystemNodes.length)) * Math.PI * 2 - Math.PI / 2;
+    const radius = 620;
+    node.x = Math.cos(angle) * radius;
+    node.y = Math.sin(angle) * radius;
+    node.fixed = true;
+    hubs.set(node.key, { x: node.x, y: node.y });
+  });
+  // Welk subsysteem hoort bij deze knoop? Modules zeggen het zelf; endpoints,
+  // beslissingen en processen erven het van de module waar ze bij horen.
+  const subsystemOf = (node) => {
+    if (node.subsystem) return node.subsystem;
+    const refs = node.kind === "endpoint" ? node.modules
+      : node.kind === "decision" ? node.modules
+      : node.kind === "process" ? graph.architecture?.processes?.find((p) => p.id === node.key)?.modules
+      : null;
+    for (const ref of refs || []) {
+      const mod = byId.get("module:" + ref) || byId.get("frontend:" + ref) || byId.get("test:" + ref);
+      if (mod?.subsystem) return mod.subsystem;
+    }
+    return null;
+  };
+
+  for (const node of nodes) {
+    const degree = node.degree || 0;
+    const boost = node.kind === "subsystem" ? 7 : node.kind === "module" ? 2 : 0;
+    node.r = node.kind === "endpoint" ? 2.6 + Math.sqrt(degree) * 1.0
+      : 3.2 + Math.sqrt(degree) * 1.35 + boost;
+    node.vx = 0;
+    node.vy = 0;
+  }
+
+  // Laag 1: bestanden (module/frontend/test/doc) in een spiraal om hun hub.
+  const groups = new Map();
+  for (const node of nodes) {
+    if (node.kind === "subsystem" || !node.subsystem) continue;
+    if (!groups.has(node.subsystem)) groups.set(node.subsystem, []);
+    groups.get(node.subsystem).push(node);
+  }
+  for (const [sub, members] of groups) {
+    const hub = hubs.get(sub);
+    if (!hub) continue;
+    members.sort((a, b) => (b.degree || 0) - (a.degree || 0));
+    members.forEach((node, index) => {
+      const angle = index * 2.399963;
+      const radius = index === 0 ? 0 : 30 + 11 * Math.sqrt(index);
+      node.anchor = { x: hub.x + Math.cos(angle) * radius, y: hub.y + Math.sin(angle) * radius };
+      node.x = node.anchor.x + (Math.random() - 0.5) * 30;
+      node.y = node.anchor.y + (Math.random() - 0.5) * 30;
+    });
+  }
+
+  // Beslissingen zijn cross-cutting: die zetten we op een eigen ring in het
+  // midden, zodat ze niet allemaal aan dezelfde module hangen.
+  const decisions = nodes.filter((node) => node.kind === "decision");
+  decisions.forEach((node, index) => {
+    const angle = (index / Math.max(1, decisions.length)) * Math.PI * 2;
+    const radius = 260;
+    node.anchor = { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius };
+    node.x = node.anchor.x;
+    node.y = node.anchor.y;
+  });
+
+  // Laag 2: endpoints en processen hangen aan de module die ze aanraken — zo
+  // lees je "deze route landt op die module" ook in het beeld.
+  const attached = new Map();
+  for (const node of nodes) {
+    if (node.kind === "subsystem" || node.anchor) continue;
+    const refs = node.kind === "process"
+      ? graph.architecture?.processes?.find((p) => p.id === node.key)?.modules || []
+      : node.modules || [];
+    let host = null;
+    for (const ref of refs) {
+      host = byId.get("module:" + ref) || byId.get("frontend:" + ref) || byId.get("test:" + ref);
+      if (host?.anchor) break;
+      host = null;
+    }
+    if (!host) {
+      const sub = subsystemOf(node);
+      node.anchor = hubs.get(sub) || { x: 0, y: 0 };
+      node.x = node.anchor.x + (Math.random() - 0.5) * 60;
+      node.y = node.anchor.y + (Math.random() - 0.5) * 60;
+      continue;
+    }
+    if (!attached.has(host.id)) attached.set(host.id, []);
+    attached.get(host.id).push(node);
+  }
+  for (const [hostId, members] of attached) {
+    const host = byId.get(hostId);
+    const parent = host.anchor || { x: 0, y: 0 };
+    const outward = Math.atan2(parent.y, parent.x);
+    members.sort((a, b) => (b.degree || 0) - (a.degree || 0));
+    members.forEach((node, index) => {
+      const angle = outward + (index % 2 ? 1 : -1) * (0.25 + index * 0.16);
+      const radius = 26 + 9.5 * Math.sqrt(index);
+      node.anchor = { x: parent.x + Math.cos(angle) * radius,
+                      y: parent.y + Math.sin(angle) * radius };
+      node.x = node.anchor.x;
+      node.y = node.anchor.y;
+    });
+  }
+  statsEl.textContent =
+    `${graph.stats.nodes} knopen · ${graph.stats.edges} randen · ` +
+    `${graph.stats.python_modules} modules · ${graph.stats.endpoints} endpoints · ` +
+    `${graph.stats.decisions} beslissingen`;
+  document.title = `Scanur — knowledge graph (${graph.stats.nodes})`;
+  buildLegend();
+  if (selected && byId.has(selected)) select(selected);
+  else clearDetails();
+  simulate = true;
+  alpha = 1;
+  if (!view.fitted) fit();
+}
+
+function buildLegend() {
+  legend.replaceChildren();
+  const counts = {};
+  for (const node of nodes) counts[node.kind] = (counts[node.kind] || 0) + 1;
+  for (const kind of Object.keys(KIND_COLORS)) {
+    if (!counts[kind]) continue;
+    const chip = el("button", {
+      class: "chip" + (hiddenKinds.has(kind) ? " off" : ""),
+      title: `Toon of verberg ${KIND_LABELS[kind] || kind}`,
+      onclick: () => {
+        if (hiddenKinds.has(kind)) hiddenKinds.delete(kind);
+        else hiddenKinds.add(kind);
+        buildLegend();
+        draw();
+      },
+    });
+    chip.style.color = KIND_COLORS[kind];
+    chip.append(el("i"), el("span", { text: `${KIND_LABELS[kind] || kind} ${counts[kind]}` }));
+    legend.append(chip);
+  }
+  legend.append(el("span", { class: "legend", text: "wiel = zoomen · sleep = verschuiven" }));
+}
+
+async function checkStatus() {
+  try {
+    const response = await fetch("api/status", { cache: "no-store" });
+    if (!response.ok) return;
+    const status = await response.json();
+    staleEl.textContent = status.stale
+      ? "code is nieuwer dan de graph — druk op Refresh"
+      : "bijgewerkt " + new Date(status.graph_mtime * 1000).toLocaleTimeString();
+    staleEl.style.color = status.stale ? "var(--accent)" : "var(--muted)";
+  } catch (error) {
+    staleEl.textContent = "";
+  }
+}
+
+// -- krachten ---------------------------------------------------------------
+let hidden = new Set();
+
+function activeNodes() {
+  return nodes.filter((node) => !hiddenKinds.has(node.kind));
+}
+
+function tick() {
+  const live = activeNodes();
+  const liveSet = new Set(live.map((node) => node.id));
+  const k = 0.02;
+  for (let i = 0; i < live.length; i += 1) {
+    const a = live[i];
+    for (let j = i + 1; j < live.length; j += 1) {
+      const b = live[j];
+      let dx = a.x - b.x;
+      let dy = a.y - b.y;
+      let d2 = dx * dx + dy * dy;
+      if (d2 < 1) {
+        dx = Math.random() - 0.5;
+        dy = Math.random() - 0.5;
+        d2 = 1;
+      }
+      if (d2 > 260000) continue;
+      const force = (a.r + b.r + 14) * (a.r + b.r + 14) / d2;
+      const d = Math.sqrt(d2);
+      const fx = (dx / d) * force * 0.4;
+      const fy = (dy / d) * force * 0.4;
+      a.vx += fx; a.vy += fy;
+      b.vx -= fx; b.vy -= fy;
+    }
+  }
+  for (const link of links) {
+    if (!liveSet.has(link.source) || !liveSet.has(link.target)) continue;
+    const a = byId.get(link.source);
+    const b = byId.get(link.target);
+    if (!a || !b) continue;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const d = Math.sqrt(dx * dx + dy * dy) || 1;
+    const target = link.kind === "contains" ? 190 : 46 + (a.r + b.r) * 2.4;
+    const force = (d - target) * k;
+    const fx = (dx / d) * force;
+    const fy = (dy / d) * force;
+    a.vx += fx; a.vy += fy;
+    b.vx -= fx; b.vy -= fy;
+  }
+  for (const node of live) {
+    if (node.fixed) continue;
+    if (node.anchor) {
+      node.vx += (node.anchor.x - node.x) * 0.05;
+      node.vy += (node.anchor.y - node.y) * 0.05;
+    } else {
+      // subsystemen: alleen een heel zwakke trek naar het midden
+      node.vx -= node.x * 0.0004;
+      node.vy -= node.y * 0.0004;
+    }
+    node.vx *= 0.84;
+    node.vy *= 0.84;
+    if (node === pinnedDrag) continue;
+    node.x += node.vx * alpha;
+    node.y += node.vy * alpha;
+  }
+  alpha *= 0.994;
+  if (alpha < 0.06) {
+    simulate = false;
+    if (!view.autoFitted) {
+      view.autoFitted = true;
+      fit();
+    }
+  }
+}
+
+// -- tekenen ----------------------------------------------------------------
+function resize() {
+  const ratio = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = Math.max(1, Math.round(rect.width * ratio));
+  canvas.height = Math.max(1, Math.round(rect.height * ratio));
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  draw();
+}
+
+function toScreen(x, y) {
+  return [x * view.k + view.x, y * view.k + view.y];
+}
+
+function matches(node) {
+  const query = searchInput.value.trim().toLowerCase();
+  if (!query) return true;
+  const haystack = [node.id, node.label, node.doc, node.title, node.path, node.handler,
+                    node.command, node.summary].filter(Boolean).join(" ").toLowerCase();
+  return haystack.includes(query);
+}
+
+function draw() {
+  const ratio = window.devicePixelRatio || 1;
+  const width = canvas.width / ratio;
+  const height = canvas.height / ratio;
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+
+  const shown = new Set(nodes.filter((node) => !hiddenKinds.has(node.kind)).map((n) => n.id));
+  const near = new Set();
+  if (selected) {
+    near.add(selected);
+    for (const link of adjacency.get(selected) || []) {
+      near.add(link.source); near.add(link.target);
+    }
+  }
+  const query = searchInput.value.trim().length > 0;
+
+  ctx.lineWidth = 1;
+  for (const link of links) {
+    if (!shown.has(link.source) || !shown.has(link.target)) continue;
+    const a = byId.get(link.source);
+    const b = byId.get(link.target);
+    if (!a || !b) continue;
+    const focus = selected && (link.source === selected || link.target === selected);
+    if (selected && !focus) continue;
+    const style = EDGE_STYLES[link.kind] || EDGE_STYLES.contains;
+    ctx.strokeStyle = focus ? "rgba(255,159,28,0.75)" : style.color;
+    ctx.lineWidth = focus ? 1.8 : style.width;
+    const [x1, y1] = toScreen(a.x, a.y);
+    const [x2, y2] = toScreen(b.x, b.y);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  }
+
+  for (const node of nodes) {
+    if (!shown.has(node.id)) continue;
+    const [x, y] = toScreen(node.x, node.y);
+    const r = Math.max(1.5, node.r * Math.min(1.6, Math.max(0.45, view.k)));
+    if (x < -40 || y < -40 || x > width + 40 || y > height + 40) continue;
+    const dim = (selected && !near.has(node.id)) || (query && !matches(node));
+    ctx.globalAlpha = dim ? 0.14 : 1;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = KIND_COLORS[node.kind] || "#8b97ab";
+    ctx.fill();
+    if (node.id === selected) {
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
+    } else if (node.id === hovered) {
+      ctx.strokeStyle = "rgba(255,255,255,0.55)"; ctx.lineWidth = 1.2; ctx.stroke();
+    }
+    if (node.kind === "subsystem") {
+      ctx.strokeStyle = "rgba(232,237,246,0.35)"; ctx.lineWidth = 1; ctx.stroke();
+    }
+    // Labels verschijnen trapsgewijs: eerst de hubs, dan de rest bij het
+    // inzoomen. Zo blijft het beeld leesbaar zonder dat alles over elkaar staat.
+    const degree = node.degree || 0;
+    let showLabel = false;
+    if (node.kind === "subsystem") showLabel = true;
+    else if (node.kind === "table" || node.kind === "process") showLabel = view.k > 0.5;
+    else if (node.kind === "decision") showLabel = view.k > 1.0;
+    else if (node.kind === "module") showLabel = degree >= 12 ? view.k > 0.55 : view.k > 1.3;
+    else if (node.kind === "endpoint") showLabel = view.k > 2.2;
+    if (node.id === selected || node.id === hovered || (query && matches(node))) showLabel = true;
+    if (showLabel) {
+      let label = node.label || node.key;
+      if (node.kind === "decision") label = node.key;
+      if (node.kind === "endpoint") label = node.label.replace("/api/", "");
+      if (label.length > 26) label = label.slice(0, 25) + "…";
+      ctx.globalAlpha = dim ? 0.22 : 0.95;
+      ctx.font = "11px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(13,16,21,0.9)";
+      ctx.strokeText(label, x, y - r - 5);
+      ctx.fillStyle = node.kind === "subsystem" ? "#e8edf6" : "#c7d2e2";
+      ctx.fillText(label, x, y - r - 5);
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+function fit() {
+  const live = activeNodes();
+  if (!live.length) return;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const node of live) {
+    minX = Math.min(minX, node.x); maxX = Math.max(maxX, node.x);
+    minY = Math.min(minY, node.y); maxY = Math.max(maxY, node.y);
+  }
+  const rect = canvas.getBoundingClientRect();
+  const pad = 60;
+  const k = Math.min((rect.width - pad * 2) / Math.max(1, maxX - minX),
+                     (rect.height - pad * 2) / Math.max(1, maxY - minY));
+  view.k = Math.min(2.2, Math.max(0.12, k));
+  view.x = rect.width / 2 - ((minX + maxX) / 2) * view.k;
+  view.y = rect.height / 2 - ((minY + maxY) / 2) * view.k;
+  view.fitted = true;
+  draw();
+}
+
+// -- interactie -------------------------------------------------------------
+function pick(mx, my) {
+  let best = null;
+  let bestDist = Infinity;
+  for (const node of nodes) {
+    if (hiddenKinds.has(node.kind)) continue;
+    const [x, y] = toScreen(node.x, node.y);
+    const dx = mx - x;
+    const dy = my - y;
+    const d = Math.hypot(dx, dy);
+    const r = Math.max(6, node.r * Math.min(1.6, Math.max(0.45, view.k))) + 4;
+    if (d < r && d < bestDist) { best = node; bestDist = d; }
+  }
+  return best;
+}
+
+let pointer = null;
+
+canvas.addEventListener("pointerdown", (event) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = event.clientX - rect.left;
+  const my = event.clientY - rect.top;
+  const node = pick(mx, my);
+  pointer = { mx, my, moved: false, node };
+  canvas.setPointerCapture(event.pointerId);
+  canvas.classList.add("dragging");
+  if (node) { pinnedDrag = node; simulate = true; alpha = Math.max(alpha, 0.35); }
+});
+
+canvas.addEventListener("pointermove", (event) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = event.clientX - rect.left;
+  const my = event.clientY - rect.top;
+  if (!pointer) {
+    const node = pick(mx, my);
+    if ((node && node.id) !== hovered) { hovered = node ? node.id : null; draw(); }
+    return;
+  }
+  const dx = mx - pointer.mx;
+  const dy = my - pointer.my;
+  pointer.mx = mx;
+  pointer.my = my;
+  if (Math.abs(dx) + Math.abs(dy) > 2) pointer.moved = true;
+  if (pointer.node) {
+    pointer.node.x += dx / view.k;
+    pointer.node.y += dy / view.k;
+    pointer.node.vx = 0;
+    pointer.node.vy = 0;
+  } else {
+    view.x += dx;
+    view.y += dy;
+  }
+  draw();
+});
+
+canvas.addEventListener("pointerup", (event) => {
+  canvas.classList.remove("dragging");
+  if (pointer && !pointer.moved) {
+    if (pointer.node) select(pointer.node.id);
+    else select(null);
+  }
+  pointer = null;
+  pinnedDrag = null;
+  canvas.releasePointerCapture(event.pointerId);
+});
+
+canvas.addEventListener("wheel", (event) => {
+  event.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const mx = event.clientX - rect.left;
+  const my = event.clientY - rect.top;
+  const factor = Math.exp(-event.deltaY * 0.0016);
+  const nextK = Math.min(6, Math.max(0.08, view.k * factor));
+  const scale = nextK / view.k;
+  view.x = mx - (mx - view.x) * scale;
+  view.y = my - (my - view.y) * scale;
+  view.k = nextK;
+  draw();
+}, { passive: false });
+
+canvas.addEventListener("dblclick", (event) => {
+  const rect = canvas.getBoundingClientRect();
+  const node = pick(event.clientX - rect.left, event.clientY - rect.top);
+  if (node) focusNode(node);
+});
+
+// -- details ----------------------------------------------------------------
+function clearDetails() {
+  selected = null;
+  details.className = "empty";
+  details.replaceChildren(
+    document.createTextNode("Klik een knoop. Elke knoop heeft een stabiele id (bijv. "),
+    el("code", { text: "module:indexer.py" }),
+    document.createTextNode(") die je in een bericht of commit kunt noemen, zodat twee agents hetzelfde bedoelen.")
+  );
+  draw();
+}
+
+function row(dl, term, value) {
+  if (value == null || value === "" || (Array.isArray(value) && !value.length)) return;
+  dl.append(el("dt", { text: term }));
+  if (Array.isArray(value)) {
+    const dd = el("dd");
+    for (const item of value) dd.append(el("div", { text: item }));
+    dl.append(dd);
+  } else {
+    dl.append(el("dd", { text: String(value) }));
+  }
+}
+
+function neighbourButtons(entries) {
+  const wrap = el("div", { class: "neighbours" });
+  for (const entry of entries.slice(0, 18)) {
+    const node = byId.get(entry.id);
+    if (!node) continue;
+    const label = node.kind === "endpoint" ? node.label.replace("/api/", "") : node.label;
+    wrap.append(el("button", {
+      text: (entry.outgoing ? "→ " : "← ") + label,
+      title: `${EDGE_LABELS[entry.kind] || entry.kind} · ${node.id}`,
+      onclick: () => select(entry.id),
+    }));
+  }
+  return wrap;
+}
+
+function select(id) {
+  if (!id) { clearDetails(); return; }
+  selected = id;
+  const node = byId.get(id);
+  if (!node) { clearDetails(); return; }
+  if (hiddenKinds.has(node.kind)) {
+    // Wie vanuit de details naar een verborgen knoop springt, wil hem zien.
+    hiddenKinds.delete(node.kind);
+    buildLegend();
+  }
+  details.className = "";
+  details.replaceChildren();
+  details.append(el("div", { class: "kind", text: node.kind }));
+  details.append(el("h2", { text: node.title || node.label || node.key }));
+  const idEl = el("div", {
+    class: "id", text: node.id,
+    title: "Klik om de id te kopiëren",
+    onclick: () => {
+      navigator.clipboard?.writeText(node.id).then(
+        () => toast("Gekopieerd: " + node.id),
+        () => toast(node.id)
+      );
+    },
+  });
+  details.append(idEl);
+  if (node.doc) details.append(el("p", { text: short(node.doc, 420) }));
+
+  const dl = el("dl");
+  if (node.kind === "module") {
+    row(dl, "Bestand", node.path);
+    row(dl, "Regels", node.lines);
+    row(dl, "Subsysteem", node.subsystem);
+    if (node.classes?.length) row(dl, "Klassen", node.classes.join(", "));
+    if (node.public?.length) row(dl, "Functies", node.public.length + " (top-level)");
+    if (node.constants?.length) row(dl, "Constanten", node.constants.join(", "));
+    if (node.external?.length) row(dl, "Extern", node.external.join(", "));
+    if (node.deferred?.length) row(dl, "Late import", node.deferred.join(", "));
+    if (node.parse_error) row(dl, "Fout", node.parse_error);
+  } else if (node.kind === "endpoint") {
+    row(dl, "Methode", node.method);
+    row(dl, "Pad", node.path);
+    row(dl, "Handler", node.handler ? "App." + node.handler : "—");
+    row(dl, "Poortwachter", node.guards?.length ? node.guards.join(", ") : "geen");
+    row(dl, "Fouten", node.errors?.length ? node.errors.join(", ") : null);
+    row(dl, "Regel", node.line ? `${node.source}:${node.line}` : null);
+    row(dl, "Modules", node.modules?.length ? node.modules.join(", ") : null);
+  } else if (node.kind === "table") {
+    row(dl, "Kolommen", node.columns?.join(", "));
+    row(dl, "Leest", node.readers?.join(", "));
+    row(dl, "Schrijft", node.writers?.join(", "));
+  } else if (node.kind === "test") {
+    row(dl, "Bestand", node.path);
+    row(dl, "Testfuncties", node.tests);
+  } else if (node.kind === "decision") {
+    row(dl, "Status", node.status);
+    if (node.rationale) details.append(el("p", { text: short(node.rationale, 700) }));
+    if (node.invariants?.length) {
+      details.append(el("div", { class: "group", text: "Invarianten" }));
+      const list = el("ul");
+      for (const item of node.invariants) list.append(el("li", { text: item.replace(/`/g, "") }));
+      details.append(list);
+    }
+    if (node.sources?.length) row(dl, "Bron", node.sources.join(" · "));
+  } else if (node.kind === "process") {
+    if (node.command) details.append(el("p", { class: "mono", text: node.command }));
+    row(dl, "Doet", short(node.summary, 420));
+  } else if (node.kind === "external") {
+    row(dl, "Derde partij", node.third_party === "yes" ? "ja" : "standaardbibliotheek");
+    row(dl, "Gebruikt door", node.users?.join(", "));
+  } else if (node.kind === "doc") {
+    row(dl, "Bestand", node.path);
+    row(dl, "Regels", node.lines);
+  } else if (node.kind === "frontend") {
+    row(dl, "Bestand", node.path);
+    row(dl, "Regels", node.lines);
+  } else if (node.kind === "subsystem") {
+    row(dl, "Bestanden", node.modules);
+  }
+  if (dl.childElementCount) details.append(dl);
+
+  const entries = neighbours(node.id);
+  if (entries.length) {
+    const groups = new Map();
+    for (const entry of entries) {
+      const key = entry.kind + (entry.outgoing ? "-out" : "-in");
+      if (!groups.has(key)) groups.set(key, { kind: entry.kind, outgoing: entry.outgoing, items: [] });
+      groups.get(key).items.push(entry);
+    }
+    for (const group of groups.values()) {
+      const label = EDGE_LABELS[group.kind] || group.kind;
+      details.append(el("div", {
+        class: "group",
+        text: `${group.outgoing ? "→" : "←"} ${label} (${group.items.length})`,
+      }));
+      details.append(neighbourButtons(group.items));
+    }
+  }
+  draw();
+}
+
+function focusNode(node) {
+  const rect = canvas.getBoundingClientRect();
+  view.x = rect.width / 2 - node.x * view.k;
+  view.y = rect.height / 2 - node.y * view.k;
+  select(node.id);
+}
+
+// -- knoppen ----------------------------------------------------------------
+document.getElementById("fit").addEventListener("click", fit);
+document.getElementById("relayout").addEventListener("click", () => {
+  for (const node of nodes) {
+    node.x = (Math.random() - 0.5) * 900;
+    node.y = (Math.random() - 0.5) * 700;
+    node.vx = 0; node.vy = 0;
+  }
+  alpha = 1; simulate = true; view.fitted = false; view.autoFitted = false;
+  toast("Layout opnieuw");
+});
+
+searchInput.addEventListener("input", draw);
+searchInput.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter") return;
+  const query = searchInput.value.trim().toLowerCase();
+  if (!query) return;
+  const hit = nodes.find((node) => node.id.toLowerCase().includes(query) ||
+                                 (node.label || "").toLowerCase().includes(query));
+  if (hit) focusNode(hit);
+  else toast("Niets gevonden voor “" + query + "”");
+});
+
+document.getElementById("refresh").addEventListener("click", async () => {
+  const button = document.getElementById("refresh");
+  button.disabled = true;
+  button.textContent = "⟳ Scannen…";
+  try {
+    const response = await fetch("api/refresh", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.ok) {
+      throw new Error(data.error || ("HTTP " + response.status));
+    }
+    const before = graph ? { nodes: graph.stats.nodes, edges: graph.stats.edges } : null;
+    await load();
+    staleEl.textContent = "bijgewerkt " + new Date().toLocaleTimeString();
+    staleEl.style.color = "var(--muted)";
+    if (before) {
+      const deltaNodes = data.stats.nodes - before.nodes;
+      const deltaEdges = data.stats.edges - before.edges;
+      const sign = (value) => (value > 0 ? "+" + value : String(value));
+      toast(`${data.stats.nodes} knopen (${sign(deltaNodes)}), ` +
+            `${data.stats.edges} randen (${sign(deltaEdges)}) in ${data.seconds}s`);
+    } else {
+      toast(`Graph ververst: ${data.stats.nodes} knopen, ${data.stats.edges} randen`);
+    }
+    if (data.warnings?.length) toast(data.warnings[0]);
+  } catch (error) {
+    toast("Verversen lukt niet: " + error.message +
+          " — draait de viewer via serve.py?");
+  } finally {
+    button.disabled = false;
+    button.textContent = "⟳ Refresh";
+  }
+});
+
+window.addEventListener("resize", resize);
+
+// -- loop -------------------------------------------------------------------
+function frame() {
+  if (simulate) {
+    for (let i = 0; i < 3; i += 1) tick();
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+
+load().catch(() => {});
+resize();
+frame();
+</script>
+</body>
+</html>

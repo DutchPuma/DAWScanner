@@ -1,0 +1,419 @@
+{
+  "_comment": "Handmatig en bedoeld om aan te vullen: één object per architectuurbeslissing. De generator laat dit bestand staan bij een refresh, maakt er een node van (decision:Dxx), legt randen naar de genoemde modules en waarschuwt als een module niet meer bestaat. Velden: id, title, status, rationale (waarom), invariants (wat je niet mag breken), modules, sources.",
+  "decisions": [
+    {
+      "id": "D01",
+      "title": "Geen framework en geen buildstap",
+      "status": "actief",
+      "rationale": "De app moet zonder installatie draaien: Python 3.10+ en een browser. Een framework of bundler voegt een toolchain en versiepinning toe aan iets wat in de kern één proces met een JSON-API is. server.py is daarom een kleine dispatcher op padsegmenten en web/ is HTML/CSS/JS die de browser direct laadt.",
+      "invariants": [
+        "server.py blijft op `http.server`; geen Flask/FastAPI/Django in requirements.txt.",
+        "web/ heeft geen buildstap: index.html laadt themes.js, app.js en session.js direct.",
+        "Een nieuwe route is een tak in `Handler.do_GET`/`do_POST`/`do_PATCH`/`do_DELETE`/`do_PUT` plus een methode op `App` — geen decorator of route-tabel.",
+        "De enige runtime-dependencies zijn pywebview en pillow (voor het eigen venster); de engine heeft een eigen requirements-bestand."
+      ],
+      "modules": [
+        "server.py",
+        "resources.py",
+        "web/app.js",
+        "web/index.html"
+      ],
+      "sources": [
+        "README.md › Hoe het werkt",
+        "requirements.txt"
+      ]
+    },
+    {
+      "id": "D02",
+      "title": "Eén SQLite-bestand is de bron van waarheid",
+      "status": "actief",
+      "rationale": "De index moet een scan en een herstart overleven, door twee processen tegelijk gelezen kunnen worden en zonder de app leesbaar blijven. Eén bestand (`index.db`) met een vast schema en migraties betekent dat het scanproces en de server elkaars werk zien zonder IPC. Geen ORM: schema en queries staan naast elkaar in indexer.py.",
+      "invariants": [
+        "Het schema staat in `SCHEMA` in indexer.py; een wijziging hoort ook in `_migrate()` en moet op een bestaande index werken.",
+        "Elke verbinding loopt via `indexer.connect()`/`indexer.session()`; geen eigen `sqlite3.connect` in andere modules.",
+        "Schrijven gebeurt in korte transacties, zodat het scanproces en de server elkaar niet blokkeren.",
+        "Een nieuwe tabel of kolom betekent ook: tests in tests/test_indexer.py en de knowledge graph verversen."
+      ],
+      "modules": [
+        "indexer.py",
+        "backup.py",
+        "cleanup.py"
+      ],
+      "sources": [
+        "README.md › Hoe het werkt",
+        "indexer.py › SCHEMA"
+      ]
+    },
+    {
+      "id": "D03",
+      "title": "Scannen draait in een eigen proces",
+      "status": "actief",
+      "rationale": "Een scan over een netwerkshare duurt lang en mag niet stoppen als de browser of de server stopt. De UI start daarom via `ScanManager` een los Python-proces met een eigen sessie; dat proces schrijft voortgang naar `<index.db>.scan.json` en de server leest alleen dat bestand.",
+      "invariants": [
+        "Geen scanwerk in een HTTP-verzoek: alleen starten, stoppen en status lezen.",
+        "Voortgang is een bestand (status + log), geen gedeeld geheugen en geen socket.",
+        "Het scanproces importeert indexer en nooit server.py.",
+        "Stoppen is beleefd: het huidige bestand of de huidige map wordt afgerond; pas als het proces niet reageert wordt het beëindigd."
+      ],
+      "modules": [
+        "scan_manager.py",
+        "indexer.py",
+        "server.py"
+      ],
+      "sources": [
+        "README.md › Scannen op de achtergrond",
+        "scan_manager.py (docstring)"
+      ]
+    },
+    {
+      "id": "D04",
+      "title": "De UI praat alleen via HTTP JSON met de server",
+      "status": "actief",
+      "rationale": "web/ is één pagina zonder gedeelde state met Python. Alles wat de UI weet komt uit `/api/...`, alles wat ze verandert gaat als JSON terug. Daardoor kan dezelfde UI in een browser, in een eigen venster en op een andere computer (Studio) werken.",
+      "invariants": [
+        "Geen server-side templates en geen Python-data die in HTML geïnjecteerd wordt.",
+        "De UI gebruikt de `api()`-helper in web/app.js (zet Content-Type, geeft fouten als Error door).",
+        "Een nieuwe UI-actie hoort bij een endpoint; bestaat dat endpoint niet, dan komt het eerst in server.py.",
+        "Een nieuw endpoint is pas af als web/app.js (of session.js) het ook aanroept, of als bewust genoteerd is dat het voor externe tools is."
+      ],
+      "modules": [
+        "web/app.js",
+        "server.py"
+      ],
+      "sources": [
+        "README.md › Hoe het werkt",
+        "web/app.js › api()"
+      ]
+    },
+    {
+      "id": "D05",
+      "title": "Loopback en same-origin in plaats van authenticatie",
+      "status": "actief",
+      "rationale": "Er is geen login. De server bindt op 127.0.0.1 en elke route die schrijft of een lokaal programma start, controleert `_same_origin()` (Origin/Referer tegen Host). Zo kan een andere website in je browser de API niet misbruiken. Acties die alleen op deze machine kunnen — bestandskiezer, project openen, WeTransfer, geluidsinstellingen — eisen daarnaast `is_loopback()`.",
+      "invariants": [
+        "Elke nieuwe schrijvende route roept `_same_origin()` aan; picker/launch-routes ook `is_loopback()`.",
+        "Uploads dragen de eigen kop `X-Scanner-Upload`, die een vreemde site niet zonder CORS-preflight kan meesturen.",
+        "De standaard bind is 127.0.0.1; de README waarschuwt expliciet tegen het openzetten op het netwerk.",
+        "Authenticatie toevoegen betekent deze beslissing herzien en de graph bijwerken — niet stil een check toevoegen of weghalen."
+      ],
+      "modules": [
+        "server.py",
+        "web/app.js"
+      ],
+      "sources": [
+        "README.md › Beperkingen",
+        "server.py › Handler._refuse_request/_same_origin"
+      ]
+    },
+    {
+      "id": "D06",
+      "title": "Niets wordt stilzwijgend gewijzigd of verwijderd",
+      "status": "actief",
+      "rationale": "De app beheert iemands projecten en samples. Opruimen gaat via een prullenbak met manifest (terug te zetten), een render is een koppeling naar een pad en geen kopie, exporteren kopieert alleen, en een ontbrekend bestand wordt gemeld in plaats van de hele actie te laten mislukken.",
+      "invariants": [
+        "Geen `os.remove`/`os.rename` op gebruikersbestanden buiten cleanup.move_to_trash/restore/purge.",
+        "Een gekoppelde render blijft een pad; verdwijnt het bestand, dan meldt de app dat en kun je opnieuw koppelen.",
+        "De prullenbak overschrijft nooit: een bestaand doel krijgt een nieuwe naam.",
+        "Definitief verwijderen is altijd een aparte, expliciete stap (purge/empty), nooit het gevolg van een andere actie."
+      ],
+      "modules": [
+        "cleanup.py",
+        "delivery.py",
+        "inbox.py",
+        "indexer.py"
+      ],
+      "sources": [
+        "README.md › Functies (Modus X)",
+        "cleanup.py (docstring)"
+      ]
+    },
+    {
+      "id": "D07",
+      "title": "FLP en Logic worden zelf gelezen, best effort",
+      "status": "actief",
+      "rationale": "FL Studio en Logic zijn niet nodig en niet scriptbaar. flp_parse.py leest de chunks en de eventstream van het binaire FLP-formaat, logic_parse.py de plists en de tempo-map van een bundel. Het formaat is reverse engineered, dus onbekende events worden genegeerd en een leesfout blijft zichtbaar in de lijst.",
+      "invariants": [
+        "Nooit schrijven in een .flp of .logicx.",
+        "Onbekende of nieuwe events overslaan, nooit laten crashen; een onleesbaar bestand blijft zichtbaar met een foutbadge.",
+        "`parse_flp()` levert metadata, `parse_flp_song()` de structuur voor de speler; die twee blijven gescheiden.",
+        "De engine leest FLP's via pyflp (eigen pad), niet via flp_parse."
+      ],
+      "modules": [
+        "flp_parse.py",
+        "logic_parse.py",
+        "logic_arrange.py",
+        "audio_meta.py"
+      ],
+      "sources": [
+        "README.md › Beperkingen",
+        "README.md › Hoe het werkt"
+      ]
+    },
+    {
+      "id": "D08",
+      "title": "Renders in een eigen proces, één tegelijk",
+      "status": "actief",
+      "rationale": "Een VST of plugin kan crashen of blijven hangen. Elke render start daarom een apart proces (`python -m engine.cli`), zodat alleen dat proces omvalt. De wachtrij doet er één tegelijk, omdat numpy en de plugins al alle kernen gebruiken.",
+      "invariants": [
+        "Geen plugin of engine-import in het serverproces.",
+        "De wachtrij (`render_jobs.RenderQueue`) is de enige plek die engine-processen start.",
+        "Een render is klaar of mislukt; een half geschreven bestand wordt niet als render gekoppeld.",
+        "De engine-requirements staan apart in requirements-engine.txt."
+      ],
+      "modules": [
+        "render_jobs.py",
+        "engine/cli.py",
+        "engine/render.py",
+        "server.py"
+      ],
+      "sources": [
+        "render_jobs.py (docstring)",
+        "README.md › Een .dmg voor macOS en een .exe voor Windows"
+      ]
+    },
+    {
+      "id": "D09",
+      "title": "De engine is optioneel en geïsoleerd",
+      "status": "actief",
+      "rationale": "De engine heeft numpy, pyflp, pedalboard en soundfile nodig; de app zelf niet. Daarom is engine/ een pakket met een eigen requirements-bestand dat alleen door engine.cli geïmporteerd wordt. Wie de engine niet installeert houdt een werkende app; `render_jobs.engine_problem` vertelt wat er ontbreekt.",
+      "invariants": [
+        "Geen `import engine…` in server.py of een andere rootmodule; alleen render_jobs start het als proces.",
+        "pyflp blijft vastgepind op 2.2.1, want engine/pyflp_compat.py patcht interne klassen.",
+        "engine/model.py is het contract tussen importer, render, effects en export.",
+        "Een ontbrekende engine is een nette melding (knop uit, reden erbij), geen crash."
+      ],
+      "modules": [
+        "engine/__init__.py",
+        "engine/model.py",
+        "engine/importer.py",
+        "engine/pyflp_compat.py",
+        "engine/effects.py"
+      ],
+      "sources": [
+        "engine/__init__.py (docstring)",
+        "requirements-engine.txt"
+      ]
+    },
+    {
+      "id": "D10",
+      "title": "De projectspeler is een schets, geen mixdown",
+      "status": "actief",
+      "rationale": "De browser speelt alleen wat zonder plugins kan klinken: sampler- en audio-clip-kanalen. Synths, VST's, mixer-effects en automation blijven stil, en noten worden niet geloopt. Dat is een bewuste grens: een echte mixdown vraagt de engine of FL Studio zelf.",
+      "invariants": [
+        "player.py levert alleen data (noten, clips, mixerstanden) en mixt niets.",
+        "De browser mixt met Web Audio en schedule't met een kleine lookahead; samples komen met Range-support uit de server.",
+        "Stilte of ontbrekende samples worden gemeld in de UI, niet verzwegen.",
+        "De caches in player.py zijn sleutel op pad+grootte+mtime; wijzig die sleutel niet zonder de UI-flow te controleren."
+      ],
+      "modules": [
+        "player.py",
+        "flp_parse.py",
+        "web/app.js"
+      ],
+      "sources": [
+        "README.md › Beperkingen",
+        "player.py (docstring)"
+      ]
+    },
+    {
+      "id": "D11",
+      "title": "De index is incrementeel op pad, grootte en mtime",
+      "status": "actief",
+      "rationale": "Een share kan tienduizenden bestanden bevatten. Ongewijzigde bestanden (zelfde pad, grootte en mtime) worden niet opnieuw geparseerd, en duplicaten worden alleen gehasht als twee bestanden dezelfde grootte hebben. Zo blijft een tweede scan over dezelfde share snel.",
+      "invariants": [
+        "De cachesleutel is (pad, size, mtime); verander hem niet zonder de bestaande index te migreren.",
+        "Hashen is duur: alleen bij gelijke grootte, en het resultaat blijft in de projects-tabel (hash/dedupe_key).",
+        "Een afgebroken of mislukte scan laat bestaande rijen staan; er wordt nooit 'opgeruimd' op grond van een halve scan.",
+        "Samples worden per project opgeslagen met status ok/missing/factory; die drie waarden zijn de basis van de filters."
+      ],
+      "modules": [
+        "indexer.py",
+        "scan_manager.py"
+      ],
+      "sources": [
+        "README.md › Functies (Incrementele scan)",
+        "README.md › Hoe het werkt"
+      ]
+    },
+    {
+      "id": "D14",
+      "title": "Alles blijft lokaal; delen is een link of een bestand",
+      "status": "actief",
+      "rationale": "Er is geen account en geen upload naar een dienst. WeTransfer heeft geen openbare API, dus de app opent de site en zet de mail op het klembord. Een gedeeld project is een zip die je zelf verstuurt of in de ontvangstmap laat uitpakken. Een zip van vreemde komaf wordt als onbetrouwbaar behandeld.",
+      "invariants": [
+        "Geen netwerkverzoek met projectinhoud naar een derde partij.",
+        "De zip wordt eerst gepland en gecontroleerd (past hij in de exportmap?), daarna pas geschreven.",
+        "`inbox.receive` controleert elke naam uit een vreemde zip: geen absolute paden, geen `..`, geen symlinks, plafond op aantal en grootte, en nooit overschrijven.",
+        "Een render die niet meer bestaat wordt gemeld; er wordt niet stilzwijgend een andere render gekozen."
+      ],
+      "modules": [
+        "delivery.py",
+        "inbox.py",
+        "server.py"
+      ],
+      "sources": [
+        "README.md › Beperkingen",
+        "delivery.py (docstring)",
+        "inbox.py (docstring)"
+      ]
+    },
+    {
+      "id": "D15",
+      "title": "Eén bron, drie verpakkingen",
+      "status": "actief",
+      "rationale": "Dezelfde code draait uit de bronmap, uit een zelfuitpakkend .run-bestand (Linux) of uit een .app/.exe (macOS/Windows). resources.py bepaalt waar de bestanden staan. In een pakket start het programma zichzelf opnieuw met `--worker` of `--render`, omdat de losse scripts daar niet meer bestaan.",
+      "invariants": [
+        "Elke module die eigen bestanden leest, gebruikt resources.resource()/base_dir(), geen `__file__`.",
+        "In een pakket: `sys.executable` met `--worker`/`--render` in plaats van een scriptpad (zie scan_manager.worker_command en render_jobs.engine_command).",
+        "De webmap wordt mee verpakt en via `web_dir` geserveerd.",
+        "`--worker` en `--render` worden in server.py vóór main() afgehandeld."
+      ],
+      "modules": [
+        "resources.py",
+        "scan_manager.py",
+        "render_jobs.py",
+        "mkapp.py",
+        "mkbundle.py",
+        "window.py"
+      ],
+      "sources": [
+        "README.md › Mappen wrappen tot een installatiebestand",
+        "scan_manager.py › worker_command"
+      ]
+    },
+    {
+      "id": "D16",
+      "title": "Tests bouwen hun eigen projecten en servers",
+      "status": "actief",
+      "rationale": "De suite moet overal kunnen draaien zonder echte FLP-bestanden, shares of netwerk. Daarom bouwt tests/flp_builder.py synthetische maar structureel geldige FLP-bestanden, en start tests/test_server.py een echte server op poort 0 met een tijdelijke database.",
+      "invariants": [
+        "Geen test die afhankelijk is van bestanden buiten de repo; een echte map komt alleen via FLP_TEST_DIR.",
+        "HTTP-gedrag wordt getest via een echte server op 127.0.0.1:0, niet via een nagebootste handler.",
+        "Een nieuwe module of route krijgt een test in het bijbehorende testbestand; de knowledge graph laat zien welke modules nog geen test hebben."
+      ],
+      "modules": [
+        "tests/flp_builder.py",
+        "tests/logic_builder.py",
+        "tests/test_server.py",
+        "tests/test_indexer.py"
+      ],
+      "sources": [
+        "README.md › Tests",
+        "tests/test_server.py › create_server"
+      ]
+    },
+    {
+      "id": "D17",
+      "title": "Verzenden over Tailscale loopt als achtergrondtaak met voortgang en stopknop",
+      "status": "actief",
+      "rationale": "Een zip van een paar GB over Tailscale duurt lang. Zolang het verzoek bleef hangen, wist de gebruiker niet of er iets gebeurde en kon hij niet stoppen; ook de kaart zei 'connected' zolang er een code bewaard was, ook als de andere computer dicht was. Daarom start POST /api/peers/send met async=1 een taak in een thread, houdt App.peer_jobs de stand bij (sent/total, state) en levert GET /api/peers/send/<id> die stand op. Stoppen gaat met POST /api/peers/send/<id>/cancel: peers.send krijgt een threading.Event en controleert die tussen twee blokken van 1 MiB. GET /api/peers/reachable pingt de andere Scanner kort (2,5 s) en onthoudt het antwoord tien seconden, zodat pollen niet steeds een time-out afwacht.",
+      "invariants": [
+        "Het gewone POST /api/peers/send zonder async blijft synchroon werken en houdt zijn antwoord.",
+        "Er loopt hoogstens één verzending tegelijk; een tweede krijgt een 400 met uitleg.",
+        "Een geannuleerde verzending eindigt als state 'cancelled', nooit als 'done'.",
+        "peers.send controleert de stopvlag vóór elk blok, zodat er niets half wordt doorgestuurd zonder dat de andere kant het merkt."
+      ],
+      "modules": [
+        "server.py",
+        "peers.py",
+        "web/app.js"
+      ],
+      "sources": [
+        "tests/test_peers.py"
+      ]
+    },
+    {
+      "id": "D18",
+      "title": "De zelfuitpakkende installer werkt ook zonder GNU-realpath en sha256sum",
+      "status": "actief",
+      "rationale": "Het .run-pakket dat mkbundle.py maakt, draaide alleen op Linux: het eiste realpath -m en sha256sum. Op macOS bestaat realpath wel maar zonder -m, waardoor het script met een usage-regel stopte voordat er iets geinstalleerd was; sha256sum ontbreekt er helemaal. Nu controleert het script of realpath -m echt werkt, lost het pad anders zelf op (absoluut maken en . en .. opruimen) en gebruikt het shasum -a 256 als sha256sum ontbreekt. Zo zijn de tests van de installer ook op macOS zinvol in plaats van overgeslagen.",
+      "invariants": [
+        "Het installatiepad wordt altijd absoluut en zonder . of .. gebruikt, ook zonder GNU-realpath.",
+        "De payloadcontrole blijft verplicht: zonder werkende sha256-sum stopt de installer met uitleg.",
+        "Geen enkele stap mag stil doorgaan met een leeg pad als een hulpprogramma ontbreekt."
+      ],
+      "modules": [
+        "mkbundle.py"
+      ],
+      "sources": [
+        "tests/test_mkbundle.py"
+      ]
+    },
+    {
+      "id": "D19",
+      "title": "Tailscale-detectie hangt niet aan de CLI en een hik stopt de ontvanger niet",
+      "status": "actief",
+      "rationale": "In het gebouwde .app-pakket zei de kaart 'Tailscale is not running on this computer' terwijl Tailscale liep: de Mac-CLI antwoordt daar met 'The Tailscale GUI failed to start' omdat hij via XPC met de GUI praat en vanuit een PyInstaller-bundel een andere omgeving krijgt. detect() valt nu terug op de route: een UDP-socket naar 100.100.100.100 verzendt niets maar laat de kernel het bronadres kiezen, en dat is het 100.x-adres. Daarnaast stopte de ontvanger bij één mislukte meting, waardoor de kaart knipperde tussen aan en uit en een verzending halverwege wegviel; nu pas na drie mislukte metingen achter elkaar.",
+      "invariants": [
+        "Alleen een adres binnen 100.64.0.0/10 geldt als Tailscale; een wifi-adres wordt geweigerd.",
+        "De ontvanger stopt pas na MISSES_BEFORE_STOP mislukte metingen achter elkaar.",
+        "available in /api/peers volgt de luisteraar, niet de laatste meting."
+      ],
+      "modules": [
+        "peers.py"
+      ],
+      "sources": [
+        "tests/test_peers.py"
+      ]
+    },
+    {
+      "id": "D20",
+      "title": "Albummateriaal is een verwijzing en het whiteboard blijft lokaal",
+      "status": "actief",
+      "rationale": "Een album is meer dan een tracklist: je wilt er een hoes bij, video's, notities en een whiteboard om ideeën uit te werken. De hoes en de video's blijven op schijf staan en alleen het pad komt in music_album_assets, net als bij een track; notities en tekenwerk horen bij het album zelf (music_album_notes, music_album_boards) en verdwijnen mee als je het album weghaalt, zonder ooit een bestand op schijf aan te raken. Wat de browser naar het bord stuurt wordt opnieuw opgebouwd en op MUSIC_BOARD_MAX gehouden, zodat een kapotte of enorme tekening de index niet vult. Zoeken op audionaam doorzoekt music_tracks én audio_files en vergelijkt paden als echte paden, zodat een bestand dat al een track is niet twee keer in de lijst staat.",
+      "invariants": [
+        "Een hoes of video wordt nooit gekopieerd of verplaatst; alleen het pad wordt bewaard.",
+        "Eén hoes per album: een nieuwe hoes vervangt de verwijzing, niet het bestand.",
+        "Notities en het whiteboard gaan niet mee in de album-zip en blijven in de eigen index.",
+        "Het bord wordt bij het opslaan gevalideerd en is hooguit MUSIC_BOARD_MAX groot.",
+        "Zoeken op naam dedupliceert op realpath tussen muziekkraam en audio-index."
+      ],
+      "modules": [
+        "indexer.py",
+        "server.py"
+      ],
+      "sources": [
+        "tests/test_music.py"
+      ]
+    },
+    {
+      "id": "D21",
+      "title": "De index-back-up opent zijn eigen SQLite-verbindingen",
+      "status": "actief",
+      "rationale": "Een back-up gaat via de SQLite-back-up-API: één bronverbinding en één doelverbinding. indexer.connect() zet WAL, busy_timeout en foreign_keys aan; die standen horen niet in de kopie, want die moet één bestand blijven dat je zo kunt verplaatsen. Daarom opent backup.py zijn eigen verbindingen — bewust, en alleen daar.",
+      "invariants": [
+        "Alleen backup.py opent sqlite3.connect buiten indexer.connect(); schrijven op de index gaat altijd via indexer.",
+        "De kopie wordt met PRAGMA quick_check gecontroleerd voordat hij de vorige vervangt.",
+        "De kopie bevat geen WAL: één bestand, zonder -wal en -shm ernaast."
+      ],
+      "modules": [
+        "backup.py",
+        "indexer.py"
+      ],
+      "sources": [
+        "README.md › Back-up en onderhoud",
+        "backup.py (docstring)"
+      ]
+    },
+    {
+      "id": "D22",
+      "title": "De analyse van ongebruikte audio draait in een thread van de server",
+      "status": "actief",
+      "rationale": "De analyse leest alle arrangementen van de geïndexeerde FLP's, maar schrijft alleen naar cleanup_items en meta; het resultaat overleeft een herstart. Een eigen proces zou een nieuwe worker-modus en statusbestand vragen voor een pagina die je op aanvraag opent, terwijl de analyse zelf geen plugin of engine nodig heeft en niets van de gebruiker aanraakt. Daarom draait hij in een thread, buiten het HTTP-verzoek.",
+      "invariants": [
+        "Alleen de analyse zelf draait in een thread; verplaatsen, terugzetten en verwijderen blijven expliciete verzoeken.",
+        "De thread schrijft uitsluitend naar cleanup_items en meta, nooit naar bestanden van de gebruiker.",
+        "Het resultaat staat in de index, dus een herstart verliest de analyse niet.",
+        "De server blijft ondertussen verzoeken beantwoorden; er wordt geen engine of plugin in het serverproces geladen."
+      ],
+      "modules": [
+        "cleanup.py",
+        "server.py"
+      ],
+      "sources": [
+        "README.md › Modus X",
+        "knowledge-graph/KNOWLEDGE_GRAPH.md › stromen"
+      ]
+    }
+  ]
+}

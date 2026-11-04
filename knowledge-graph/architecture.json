@@ -1,0 +1,226 @@
+{
+ "_comment": "Handmatig. De generator leest dit bestand bij elke refresh en laat het staan. Voeg hier subsystemen, processen en stromen toe; de graph controleert of de genoemde modules nog bestaan.",
+ "subsystems": [
+  {
+   "id": "server",
+   "label": "HTTP-server en API",
+   "summary": "De enige ingang van buiten: een ThreadingHTTPServer die /api/... als JSON afhandelt, web/ als statische bestanden serveert en audio met Range-support streamt. Elke route is een tak in Handler.do_GET/do_POST/do_PATCH/do_DELETE/do_PUT en een methode op App; App is de enige plek waar de domeinmodules samenkomen."
+  },
+  {
+   "id": "ui",
+   "label": "Web-UI",
+   "summary": "Eén pagina zonder buildstap: index.html, style.css, app.js, themes.js, guide.js en de vertaling nl.js. Praat uitsluitend via HTTP JSON met de server en mixt samples zelf met Web Audio. app.js is het grootste bestand van het project; het bevat ook de FLP-speler, de relaxmodus en de muziekalbums."
+  },
+  {
+   "id": "index",
+   "label": "Index en database",
+   "summary": "Het SQLite-bestand is de bron van waarheid: schema, migraties, de scanner, alle queries, labels, lijsten, contacten en back-ups. Zowel de server als het scanproces praten hierlangs, nooit met elkaar."
+  },
+  {
+   "id": "parse",
+   "label": "FLP- en Logic-parsers",
+   "summary": "Lezen projectbestanden zonder FL Studio of Logic: het binaire FLP-formaat en de plists/bundel van Logic. Geven metadata en (voor de speler) noten, kanalen en arrangement. Geen schrijfacties, onbekende data wordt overgeslagen."
+  },
+  {
+   "id": "player",
+   "label": "Projectspeler",
+   "summary": "Zet een geparseerd project om in iets wat de browser kan afspelen: ticks naar seconden, kanalen aan samples koppelen, mixerstanden doorgeven. Levert alleen data; het mixen gebeurt in de browser."
+  },
+  {
+   "id": "jobs",
+   "label": "Achtergrondprocessen",
+   "summary": "Lang werk buiten het HTTP-verzoek: de scanner in een eigen proces met een statusbestand, en de renderwachtrij die per render een eigen proces start. De server start en volgt, doet zelf niets zwaars."
+  },
+  {
+   "id": "delivery",
+   "label": "Verzenden en ontvangen",
+   "summary": "Een project klaarzetten als één zip (project, render, samples), een ontvangen zip veilig uitpakken, en op één pagina tonen wat je ontving en welke zips je zelf maakte. Leest alleen; niets wordt verplaatst of overschreven."
+  },
+  {
+   "id": "cleanup",
+   "label": "Opruimen (modus X)",
+   "summary": "Ongebruikte audio vinden door alle arrangementen van alle geïndexeerde FLP's te lezen, en die naar een prullenbak met manifest verplaatsen. Terugzetten kan altijd; definitief verwijderen is een aparte stap."
+  },
+  {
+   "id": "engine",
+   "label": "Render-engine",
+   "summary": "Offline mixen van een FLP of Logic-project naar wav, met mixer, effecten en VST3. Optioneel: heeft numpy, pyflp, pedalboard en soundfile nodig en wordt alleen in het renderproces geïmporteerd."
+  },
+  {
+   "id": "packaging",
+   "label": "Verpakken en starten",
+   "summary": "Dezelfde bron als losse map, als zelfuitpakkend .run-bestand of als .app/.exe. resources.py bepaalt waar de app zijn bestanden vindt; in een pakket start het programma zichzelf opnieuw met --worker of --render."
+  },
+  {
+   "id": "platform",
+   "label": "Platform en toegang",
+   "summary": "Wat per besturingssysteem verschilt: het eigen venster (pywebview, WebView2 op Windows), schijfrechten en systeemmappen, en de mapbrowser met netwerkshares."
+  },
+  {
+   "id": "docs",
+   "label": "Documentatie",
+   "summary": "README.md is de gebruikershandleiding én de architectuutekst; ROADMAP.md houdt bij wat er nog moet. Beide zijn handgeschreven: de knowledge graph vult ze aan, niet vervangt ze."
+  },
+  {
+   "id": "tests",
+   "label": "Tests",
+   "summary": "Unittests die hun eigen FLP's bouwen (tests/flp_builder.py) en echte servers op een tijdelijke poort starten, zodat er geen projectbestanden of netwerk nodig zijn."
+  },
+  {
+   "id": "music",
+   "label": "Muziekalbums",
+   "summary": "Een album is een geordende lijst audiobestanden (mp3, wav, aiff, flac…) in de index, met titel, artiest en bericht. De bestanden blijven staan waar ze staan; een album gaat als één zip met een manifest naar de exportmap en een ontvangen album wordt veilig uitgepakt in de ontvangstmap. Dezelfde track kan in meerdere albums zitten."
+  }
+ ],
+ "processes": [
+  {
+   "id": "app",
+   "label": "De app (server + venster)",
+   "summary": "Het enige proces dat de gebruiker start. Serveert de UI op 127.0.0.1:8765 en opent een browser of een eigen venster. Start zo nodig het scan- en renderproces, maar doet zelf geen lang werk.",
+   "command": "python3 server.py --open          # of ./run.sh, of de verpakte app",
+   "notes": "In een pakket start hetzelfde uitvoerbare bestand zichzelf opnieuw met `--worker` (scan) of `--render` (engine); de losse scripts bestaan daar niet meer.",
+   "modules": [
+    "server.py",
+    "resources.py",
+    "window.py",
+    "webview2.py"
+   ]
+  },
+  {
+   "id": "scan-worker",
+   "label": "Scanproces",
+   "summary": "Loopt los van de server, in een eigen sessie. Schrijft voortgang naar `<index.db>.scan.json` en resultaten rechtstreeks in de SQLite-index; de server leest alleen dat statusbestand. Daarom overleeft een scan het sluiten van de browser.",
+   "command": "python3 scan_manager.py --worker --db <index.db> [--sizes|--audio|--compact|--queries]",
+   "notes": "Stoppen gaat beleefd: het huidige bestand of de huidige map wordt afgerond. Reageert het proces niet, dan wordt het na een paar seconden beëindigd en blijft de index intact.",
+   "modules": [
+    "scan_manager.py",
+    "indexer.py"
+   ]
+  },
+  {
+   "id": "render-worker",
+   "label": "Renderproces",
+   "summary": "Eén FLP of Logic-project naar één wav. Draait in een eigen proces zodat een crashende VST alleen dat proces meeneemt. De wachtrij start er één tegelijk.",
+   "command": "python3 -m engine.cli --flp <project.flp> --out <render.wav> --samples <samples.json>",
+   "notes": "Het resultaat komt in `<indexmap>/renders` en wordt aan het project gekoppeld, tenzij je zelf al een render had gekoppeld.",
+   "modules": [
+    "render_jobs.py",
+    "engine/cli.py",
+    "engine/importer.py",
+    "engine/render.py",
+    "engine/export.py"
+   ]
+  },
+  {
+   "id": "browser-ui",
+   "label": "De UI in de browser",
+   "summary": "Draait in de browser of in het eigen venster en is de enige plek waar audio klinkt: samples komen met Range-support uit de server en worden met Web Audio gemixed.",
+   "command": "http://127.0.0.1:8765/",
+   "notes": "Geen buildstap: index.html laadt themes.js, nl.js, i18n.js en app.js direct.",
+   "modules": [
+    "web/index.html",
+    "web/app.js",
+    "web/themes.js",
+    "web/style.css"
+   ]
+  },
+  {
+   "id": "tests",
+   "label": "De testsuite",
+   "summary": "Start servers op poort 0 en bouwt synthetische FLP-bestanden, dus zonder echte projecten of netwerk.",
+   "command": "python3 -m unittest discover -s tests",
+   "notes": "Met FLP_TEST_DIR wijst een extra test de parsers aan echte .flp-bestanden.",
+   "modules": [
+    "tests/test_server.py",
+    "tests/test_indexer.py",
+    "tests/flp_builder.py"
+   ]
+  }
+ ],
+ "flows": [
+  {
+   "id": "scan",
+   "label": "Een scan starten en volgen",
+   "summary": "De UI vraagt om een scan, de server start een proces en leest daarna alleen een statusbestand. De index wordt door het scanproces gevuld.",
+   "steps": [
+    "`web/app.js` roept `POST /api/scan`.",
+    "`Handler.do_POST` → `App.scanner.start()` (`scan_manager.ScanManager`).",
+    "`scan_manager` start `scan_manager.py --worker --db <index.db>` als los proces met een eigen sessie.",
+    "Het worker-proces leest mappen, parseert per nieuw of gewijzigd bestand via `flp_parse.parse_flp` of `logic_parse.read_logic_project`, en schrijft naar de SQLite-index via `indexer`.",
+    "Voortgang gaat naar `<index.db>.scan.json`; de server leest dat bestand en geeft het door via `GET /api/state`.",
+    "`web/app.js` pollt `/api/state` en werkt de lijst en de scanbalk bij; nieuwe treffers staan er al in vóór hun metadata gelezen is."
+   ]
+  },
+  {
+   "id": "player",
+   "label": "Een project beluisteren in de browser",
+   "summary": "De server levert noten en clips als data, de browser mixt. Samples worden per stuk opgevraagd met Range-support.",
+   "steps": [
+    "`web/app.js` roept `GET /api/projects/<id>/player`.",
+    "`App.player_payload` → `player.build_payload` (met cache op pad+grootte+mtime).",
+    "`player` gebruikt `flp_parse.parse_flp_song` voor noten, kanalen en arrangement, en `indexer` voor de samples.",
+    "De browser vraagt elk sample op via `GET /api/projects/<id>/sample/<channel>`; de server streamt het met Range-support (en haalt bij sommige packs de Ogg-wrapper eraf).",
+    "`web/app.js` mixt met Web Audio en schedule't met een kleine lookahead; niets van dit alles raakt een plugin aan."
+   ]
+  },
+  {
+   "id": "render",
+   "label": "Een render maken met de engine",
+   "summary": "De UI vraagt een render aan, de wachtrij start een eigen proces, en het resultaat wordt als render gekoppeld.",
+   "steps": [
+    "`web/app.js` roept `POST /api/projects/<id>/render-audio`.",
+    "`Handler.do_POST` → `App.render_project` → `render_jobs.RenderQueue.add` (202 = in de wachtrij).",
+    "De wachtrij schrijft de samples naar een tijdelijk JSON-bestand en start `python -m engine.cli` (of de verpakte app met `--render`).",
+    "`engine/cli` → `importer.load_song` (pyflp) → `render.Renderer` (numpy/pedalboard) → `export.write_plan` schrijft de wav.",
+    "De wachtrij ziet het proces eindigen, koppelt de wav aan het project (`indexer.set_render_link`) en de UI ziet het resultaat via `GET /api/renders`."
+   ]
+  },
+  {
+   "id": "delivery",
+   "label": "Een project versturen en ontvangen",
+   "summary": "Eén zip met project, render en samples; de ontvanger pakt hem uit in de ontvangstmap.",
+   "steps": [
+    "`POST /api/projects/<id>/export` → `App.export_project` → `delivery.build`.",
+    "`delivery.plan` bepaalt wat meegaat (project of Logic-bundel, render, gebruikte samples) en controleert of de zip in de exportmap past.",
+    "De zip komt in de exportmap; WeTransfer is alleen een link plus de mail op het klembord (`POST /api/wetransfer`).",
+    "De ontvanger laat `inbox.receive` de zip uitpakken: elke naam wordt gecontroleerd (geen absolute paden, geen `..`, geen symlinks) en er wordt nooit overschreven."
+   ]
+  },
+  {
+   "id": "cleanup",
+   "label": "Ongebruikte audio opruimen (modus X)",
+   "summary": "Alle arrangementen lezen, kandidaten vinden, en pas na een expliciete stap definitief verwijderen.",
+   "steps": [
+    "`POST /api/cleanup/scan` → `App.start_cleanup`; de analyse draait in een thread in het serverproces.",
+    "`cleanup.find_unused` leest per project de arrangementen (`flp_parse`) en vergeet niets wat elders gebruikt wordt.",
+    "Het resultaat gaat naar de tabellen `cleanup_items` en `meta`, zodat het een herstart overleeft.",
+    "`POST /api/cleanup/trash` → `cleanup.move_to_trash` verplaatst naar `<indexmap>/trash/<datum>/` met een `manifest.json`.",
+    "Terugzetten (`/api/cleanup/restore`) of definitief verwijderen (`/api/cleanup/purge`, `/api/cleanup/empty`) zijn aparte, expliciete stappen."
+   ]
+  },
+  {
+   "id": "startup",
+   "label": "Starten (bron, .run of .app/.exe)",
+   "summary": "Eén ingang die zich aanpast aan hoe de app is verpakt.",
+   "steps": [
+    "`run.sh` of het uitvoerbare bestand start `server.py`; `resources.py` bepaalt waar de webmap en de modules staan.",
+    "`server.main` kiest een poort (8765, anders de volgende vrije), hergebruikt een draaiend exemplaar als dat er is, en start `ScannerServer`.",
+    "De UI gaat open in een venster (`window.show`, pywebview/WebView2) of in de browser.",
+    "In een pakket start hetzelfde bestand zichzelf opnieuw met `--worker` of `--render`; daarom staan die opties vooraan in `server.py`."
+   ]
+  },
+  {
+   "id": "music",
+   "label": "Een muziekalbum samenstellen, beluisteren en delen",
+   "summary": "Eigen bounces en ontvangen nummers in een tracklist, met een eigen speler en één zip per album.",
+   "steps": [
+    "`web/app.js` toont de pagina Music albums; `GET /api/music?album=<id>` geeft de albums, de gekozen album en de muziekkraam.",
+    "`POST /api/music/albums` maakt een album; `POST /api/music/albums/<id>/tracks` zet bestaande tracks erin en `.../pick` opent de native meerbestandskiezer en zet de gekozen bestanden erachter.",
+    "`indexer.music_add_track` bewaart pad, duur en formaat; `audio_meta.measure` leest alleen de kop. De volgorde staat in `music_album_tracks`.",
+    "De browser speelt `GET /api/music/tracks/<id>/audio` met Range-support en volgt de lijst; de compacte speler heeft een sleepbare balk.",
+    "`POST /api/music/albums/<id>/export` → `albums.build` schrijft één zip met audio en `scanner-album.json` in de exportmap.",
+    "`POST /api/music/import` → `albums.receive` pakt de zip veilig uit in `<inbox>/Albums` en zet hem met `indexer.create_music_album` in de index."
+   ]
+  }
+ ]
+}
