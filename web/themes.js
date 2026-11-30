@@ -9,15 +9,17 @@
  * de eerste tekening, zodat je geen flits van het standaardthema ziet.
  */
 (function () {
-  const ACTIVE_KEY = "scanner.theme";
-  const CUSTOM_KEY = "scanner.themes";
-  const SURFACE_KEY = "scanner.surface";
-  // Keuzes van voor de naamswijziging (DAWScanner) één keer overnemen.
+  const ACTIVE_KEY = "dawscanner.theme";
+  const CUSTOM_KEY = "dawscanner.themes";
+  const SURFACE_KEY = "dawscanner.surface";
+  // Keuzes van vóór de naamswijziging één keer overnemen: het thema stond
+  // eerder onder scanner.* (en daarvoor onder scanur.*).
   try {
     for (const key of [ACTIVE_KEY, CUSTOM_KEY, SURFACE_KEY]) {
-      const legacy = key.replace(/^scanner\./, "dawscanner.");
+      const legacy = key.replace(/^dawscanner\./, "scanner.");
       if (window.localStorage.getItem(key) === null && window.localStorage.getItem(legacy) !== null) {
         window.localStorage.setItem(key, window.localStorage.getItem(legacy));
+        window.localStorage.removeItem(legacy);
       }
     }
   } catch (error) {

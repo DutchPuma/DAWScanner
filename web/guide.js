@@ -712,7 +712,7 @@ function showTourStep(index, settled) {
     button.addEventListener("click", () => item.run(index));
     actions.appendChild(button);
   }
-  if (window.scannerI18n) window.scannerI18n.translate(layer);
+  if (window.dawscannerI18n) window.dawscannerI18n.translate(layer);
 
   guidePosition(index);
 }
@@ -818,7 +818,7 @@ function guideEmptyButton(view) {
   button.className = "btn btn-ghost btn-mini";
   button.dataset.pageTour = view;
   button.textContent = "Walk through this page";
-  if (window.scannerI18n) window.scannerI18n.translate(button);
+  if (window.dawscannerI18n) window.dawscannerI18n.translate(button);
   return button;
 }
 
@@ -997,7 +997,7 @@ function manualSnippet(html) {
 }
 
 function manualTranslate(text, markup) {
-  const i18n = window.scannerI18n;
+  const i18n = window.dawscannerI18n;
   if (!i18n) return text;
   return markup ? (i18n.html ? i18n.html(text) : text) : i18n.t(text);
 }
@@ -1048,7 +1048,7 @@ function renderManual() {
   });
   if (!shown) parts.push('<p class="hint">Nothing in the manual matches this search.</p>');
   list.innerHTML = parts.join("");
-  if (window.scannerI18n) window.scannerI18n.translate(list);
+  if (window.dawscannerI18n) window.dawscannerI18n.translate(list);
 }
 
 /* Het eerste project uit de lijst in het projectpaneel, alleen om te bekijken:
@@ -1125,7 +1125,7 @@ function guideManualStar() {
   star.setAttribute("aria-pressed", String(on));
   star.title = on ? "Remove from favorites" : "Add to favorites";
   star.setAttribute("aria-label", star.title);
-  if (window.scannerI18n) window.scannerI18n.translate(star);
+  if (window.dawscannerI18n) window.dawscannerI18n.translate(star);
 }
 
 /* Spring vanuit de lijst naar één stap. */
@@ -1238,7 +1238,7 @@ function showInfo(key, anchor, view) {
     });
     pop.appendChild(walk);
   }
-  if (window.scannerI18n) window.scannerI18n.translate(pop);
+  if (window.dawscannerI18n) window.dawscannerI18n.translate(pop);
   pop.hidden = false;
   const rect = anchor.getBoundingClientRect();
   const width = Math.min(340, window.innerWidth - 32);
@@ -1265,7 +1265,7 @@ function showShortcuts() {
       </div>`;
     document.body.appendChild(dialog);
     dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close());
-    if (window.scannerI18n) window.scannerI18n.translate(dialog);
+    if (window.dawscannerI18n) window.dawscannerI18n.translate(dialog);
   }
   if (!dialog.open) dialog.showModal();
 }

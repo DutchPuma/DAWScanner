@@ -1078,7 +1078,7 @@ async function loadLabels() {
 /* Vertaal tekst die in een onvertaald stuk staat (labelchips, het pad): de
    vertaler slaat die delen bewust over, omdat er namen van de gebruiker in staan. */
 function tr(text) {
-  return (window.scannerI18n && window.scannerI18n.t(text)) || text;
+  return (window.dawscannerI18n && window.dawscannerI18n.t(text)) || text;
 }
 
 function labelChip(label, count, active) {
@@ -5373,7 +5373,7 @@ function fillSettingsForm() {
   els.shareEditInput.value = state.shareAllowEdit ? "1" : "0";
   els.shareNameInput.value = state.shareName || "";
   els.sendEmailInput.value = state.sendEmail || "";
-  els.languageInput.value = state.language || (window.scannerI18n ? window.scannerI18n.lang : "en");
+  els.languageInput.value = state.language || (window.dawscannerI18n ? window.dawscannerI18n.lang : "en");
   loadInstalledPlugins(false);
   renderIndexInfo();
   els.settingsError.hidden = true;
@@ -9674,7 +9674,7 @@ function updateTracksButton() {
   const button = dialog.querySelector("[data-tracks-go]");
   button.disabled = !count;
   button.textContent = count === 1 ? "Render 1 track" : `Render ${count} tracks`;
-  if (window.scannerI18n) window.scannerI18n.translate(button);
+  if (window.dawscannerI18n) window.dawscannerI18n.translate(button);
 }
 
 async function openTracksDialog(project) {
@@ -9685,7 +9685,7 @@ async function openTracksDialog(project) {
   const error = dialog.querySelector("[data-tracks-error]");
   error.hidden = true;
   list.innerHTML = '<li class="muted">Reading the mixer…</li>';
-  if (window.scannerI18n) window.scannerI18n.translate(dialog);
+  if (window.dawscannerI18n) window.dawscannerI18n.translate(dialog);
   if (!dialog.open) dialog.showModal();
   try {
     const data = await api(`/api/projects/${project.id}/tracks`);
@@ -9716,7 +9716,7 @@ async function openTracksDialog(project) {
     error.hidden = false;
   }
   updateTracksButton();
-  if (window.scannerI18n) window.scannerI18n.translate(dialog);
+  if (window.dawscannerI18n) window.dawscannerI18n.translate(dialog);
 }
 
 async function startTracksRender() {
@@ -9807,7 +9807,7 @@ function renderStudioAutosaves() {
   button.title = hide
     ? "Autosaves (Backup folders and “(autosaved …)” files) are left out of this list; switch on to see them"
     : "Autosaves are shown; switch off to keep them out of this list";
-  if (window.scannerI18n) window.scannerI18n.translate(button);
+  if (window.dawscannerI18n) window.dawscannerI18n.translate(button);
 }
 
 function loadStudio() {
@@ -9854,7 +9854,7 @@ async function studioLoadMore() {
         : `<button type="button" class="btn btn-ghost btn-mini" data-render-more>${esc(tr("Show more"))}</button>`;
     }
     renderStudioSelectAll();
-    if (window.scannerI18n) window.scannerI18n.translate(studioEl("renderPickCard"));
+    if (window.dawscannerI18n) window.dawscannerI18n.translate(studioEl("renderPickCard"));
   } catch (error) {
     if (more) more.innerHTML = `<p class="hint">${esc(error.message)}</p>`;
   } finally {
@@ -9932,7 +9932,7 @@ function renderStudioSelectAll() {
     float.hidden = !size || studio.panelInView;
     studioEl("renderFloatText").textContent = count.textContent;
   }
-  if (window.scannerI18n) window.scannerI18n.translate(box.closest(".studio-selectbar"));
+  if (window.dawscannerI18n) window.dawscannerI18n.translate(box.closest(".studio-selectbar"));
 }
 
 /* Alles wat bij de zoekopdracht en filter past, ook wat nog niet geladen is. */
@@ -10192,7 +10192,7 @@ function renderStudioTracksBox() {
   // "Altijd weglaten" (bijv. de beat op spoor 1) hoort bij losse sporen, niet bij een instrumental.
   const skipRow = box.querySelector(".render-skip");
   if (skipRow) skipRow.hidden = Boolean(studioMix());
-  if (window.scannerI18n) window.scannerI18n.translate(box);
+  if (window.dawscannerI18n) window.dawscannerI18n.translate(box);
 }
 
 async function saveRenderSkip(text) {
@@ -10389,7 +10389,7 @@ function updateStudioGo() {
   button.textContent = label;
   button.disabled = !ready;
   if (hint) hint.textContent = note;
-  if (window.scannerI18n) window.scannerI18n.translate(button.closest(".studio-go"));
+  if (window.dawscannerI18n) window.dawscannerI18n.translate(button.closest(".studio-go"));
 }
 
 async function studioGo() {
@@ -10456,7 +10456,7 @@ function renderStudioDest() {
   studioEl("renderDestHint").textContent = own
     ? "A copy of every finished render lands here with a readable name, like “Song - raw.wav”. Nothing is overwritten."
     : "Choose a folder to get every finished render there too, with a readable name.";
-  if (window.scannerI18n) window.scannerI18n.translate(studioEl("renderDestBox"));
+  if (window.dawscannerI18n) window.dawscannerI18n.translate(studioEl("renderDestBox"));
 }
 
 async function setRenderDest(folder) {
@@ -10522,7 +10522,7 @@ function renderStudioQueue(status) {
       pill.textContent = tr(job.text);
     }
   }
-  if (window.scannerI18n) window.scannerI18n.translate(studioEl("renderQueueCard"));
+  if (window.dawscannerI18n) window.dawscannerI18n.translate(studioEl("renderQueueCard"));
 }
 
 /* Het getal achter Renderstudio in het menu: wat er nu loopt of wacht. */
@@ -16629,7 +16629,7 @@ els.pluginsRefreshBtn.addEventListener("click", () => loadInstalledPlugins(true)
 els.languageInput.addEventListener("change", async () => {
   const lang = els.languageInput.value === "nl" ? "nl" : "en";
   state.language = lang;
-  if (window.scannerI18n) window.scannerI18n.setLanguage(lang);
+  if (window.dawscannerI18n) window.dawscannerI18n.setLanguage(lang);
   try {
     await api("/api/settings", { method: "PUT", body: { language: lang } });
   } catch (error) {
@@ -16992,7 +16992,7 @@ function openRowMenu(x, y, item) {
   const el = rowMenu.el;
   rowMenu.item = item;
   el.innerHTML = rowMenuHtml(item);
-  if (window.scannerI18n) window.scannerI18n.translate(el);
+  if (window.dawscannerI18n) window.dawscannerI18n.translate(el);
   el.hidden = false;
   el.style.left = "0px";
   el.style.top = "0px";

@@ -241,7 +241,7 @@
     document.documentElement.lang = next;
   }
 
-  window.scannerI18n = {
+  window.dawscannerI18n = {
     setLanguage,
     get lang() { return state.lang; },
     translate: (root) => translateTree(root),
