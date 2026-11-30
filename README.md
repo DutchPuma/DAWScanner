@@ -86,13 +86,15 @@ your folders ──► scan_manager (own process) ──► indexer ──► in
 
 ### Download
 
-Builds are produced with `Build DAWScanner.command` and land in `dist/`:
+**[Download the latest release →](https://github.com/DutchPuma/DAWScanner/releases/latest)**
 
-- macOS (Apple Silicon) — `.dmg`
-- Windows (x64) — `.exe`
-- Linux (amd64) — `.deb`
+- macOS (Apple Silicon) — `DAWScanner-macOS-arm64.dmg`
+- Windows (x64) — `DAWScanner-64bit.exe`
+- Linux (amd64, Debian/Ubuntu/Mint) — `dawscanner_<version>_amd64.deb`
 
-Release artifacts are attached to GitHub Releases; the three formats are built from the same source tree.
+The macOS build is ad-hoc signed: on a Mac other than the one it was built on, right-click the app and choose **Open** the first time, or run `xattr -dr com.apple.quarantine "/Applications/DAWScanner.app"`.
+
+Builds are produced with `Build DAWScanner.command` (macOS), `python3.12 mkapp.py --target windows` on Windows, and `./packaging/deb/build.sh` (Linux, in Docker on amd64). All three land in `dist/` and come from the same source tree.
 
 ### From source
 
