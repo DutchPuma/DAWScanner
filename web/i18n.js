@@ -236,7 +236,7 @@
       state.lang = "nl";
       if (window.SCANNER_NL) load(window.SCANNER_NL);
       translateTree(document.body);
-      document.title = "Scanner";
+      document.title = "DAWScanner";
     }
     document.documentElement.lang = next;
   }

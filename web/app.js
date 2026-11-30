@@ -1,4 +1,4 @@
-/* Scanner frontend - no build step, no dependencies. */
+/* DAWScanner frontend - no build step, no dependencies. */
 "use strict";
 
 const PAGE_SIZE = 50;
@@ -87,7 +87,7 @@ const state = {
   // Staat het contactenboekje in de peer-kaart open? De kaart wordt bij elke
   // verversing opnieuw getekend, dus die stand moet buiten de DOM leven.
   peerBookOpen: false,
-  // Laatste antwoord per contact: antwoordt die Scanner nu of niet.
+  // Laatste antwoord per contact: antwoordt die DAWScanner nu of niet.
   sendReach: {},
   sendProbe: 0,
   // Ontvangen projecten: hoe ze gegroepeerd staan, wat je zocht, en welke
@@ -881,7 +881,7 @@ async function api(path, options = {}) {
     response = await fetch(path, init);
   } catch (cause) {
     // De server is niet bereikbaar (app gestopt, andere poort, verbinding weg).
-    const error = new Error("No connection with Scanner — is the app still running?");
+    const error = new Error("No connection with DAWScanner — is the app still running?");
     error.network = true;
     error.path = path;
     error.cause = cause;
@@ -1407,16 +1407,16 @@ function deliverSectionHtml(project) {
   // bij dit project kent. Alleen als er niets te horen is blijft de knop uit.
   const canShareLive = connected && Boolean(render || samples);
   const liveHint = !connected
-    ? "Connect a Scanner under Direct via Tailscale first."
+    ? "Connect a DAWScanner under Direct via Tailscale first."
     : render
-      ? "No zip: the other side streams this render while Scanner is open."
+      ? "No zip: the other side streams this render while DAWScanner is open."
       : samples
         ? "No render next to it: the other side listens to the samples the index found (up to 24)."
         : "Nothing to listen to: no render next to this project and no samples the index still has.";
   return `
     <div class="section deliver-block">
       <h3>Send this project</h3>
-      <p class="drawer-empty">Tick what goes in the zip, then send it through WeTransfer. Someone with Scanner opens it with <b>⇣ Open a received zip…</b> on <b>Shared projects</b> and gets the project with its samples linked.</p>
+      <p class="drawer-empty">Tick what goes in the zip, then send it through WeTransfer. Someone with DAWScanner opens it with <b>⇣ Open a received zip…</b> on <b>Shared projects</b> and gets the project with its samples linked.</p>
       <div class="zip-choice">
         <label class="check"><input type="checkbox" data-zip-content="project" ${choice.project ? "checked" : ""}><span>The project file <small class="muted">(.${extension})</small></span></label>
         <label class="check"><input type="checkbox" data-zip-content="render" ${choice.render && render ? "checked" : ""} ${render ? "" : "disabled"}><span>The render <small class="muted">${render ? ".mp3/.wav" : "(none next to this project)"}</small></span></label>
@@ -1457,7 +1457,7 @@ function refreshDeliverBlock() {
   if (holder.firstElementChild) current.replaceWith(holder.firstElementChild);
 }
 
-/* Live delen vanaf het project zelf: de andere Scanner hoort de renders
+/* Live delen vanaf het project zelf: de andere DAWScanner hoort de renders
    meteen, zonder zip en zonder dat er iets wordt opgeslagen. */
 async function shareProjectLive(button) {
   const project = state.drawerProject;
@@ -1468,7 +1468,7 @@ async function shareProjectLive(button) {
   try {
     await api("/api/live/share", { method: "POST", body: { path: project.path } });
     await refreshLive(true);
-    toast("Shared live. The other Scanner can listen now, without a zip.");
+    toast("Shared live. The other DAWScanner can listen now, without a zip.");
   } catch (error) {
     toast(error.message, "error");
   } finally {
@@ -1516,7 +1516,7 @@ async function makeZip(button) {
   }
 }
 
-/* WeTransfer heeft geen bruikbare API meer: Scanner maakt de zip (als die er
+/* WeTransfer heeft geen bruikbare API meer: DAWScanner maakt de zip (als die er
    nog niet is) en vraagt eerst naar het adres van de ontvanger. Dat adres gaat
    meteen naar WeTransfer's "Email to", en de zip staat in de Finder klaar om
    in de pagina te slepen. */
@@ -2158,7 +2158,7 @@ async function startAudioScan() {
 
 /* -------------------------------------------------------------- sounds */
 
-const SOUNDS_HINT = "Make a folder in your library whose name starts with a ? — for example ?kick or ?808 bass. The text after the question mark is the search term; Scanner looks for it in every indexed mp3 and wav file. Then click Find new folders.";
+const SOUNDS_HINT = "Make a folder in your library whose name starts with a ? — for example ?kick or ?808 bass. The text after the question mark is the search term; DAWScanner looks for it in every indexed mp3 and wav file. Then click Find new folders.";
 
 async function loadSounds() {
   try {
@@ -3982,7 +3982,7 @@ function notifyRendersDone(status) {
     ? `${done} rendered · ${failed} failed`
     : `${done} ${done === 1 ? "render is" : "renders are"} ready`;
   try {
-    new Notification("Scanner", { body, tag: "scanner-renders" });
+    new Notification("DAWScanner", { body, tag: "scanner-renders" });
   } catch {
     // Meldingen kunnen geweigerd worden; de balk in de app blijft de bron.
   }
@@ -3998,12 +3998,12 @@ function initMediaSession() {
     if (state.drawerProject) return baseTitle(state.drawerProject);
     const relax = document.getElementById("relaxTitle");
     const text = relax && relax.textContent.trim();
-    return text || "Scanner";
+    return text || "DAWScanner";
   };
   const publish = () => {
     try {
       navigator.mediaSession.metadata = new MediaMetadata({
-        title: title(), artist: "Scanner", album: "Scanner",
+        title: title(), artist: "DAWScanner", album: "DAWScanner",
       });
       navigator.mediaSession.playbackState = current && !current.paused ? "playing" : "paused";
     } catch {
@@ -4574,7 +4574,7 @@ function renderEmpty() {
   let html;
   if (!state.roots.length) {
     html = `<strong>No project folders yet</strong>
-      <p>Tell Scanner where your FL Studio and Logic projects are — a folder on this computer, an external disk or a network share.</p>
+      <p>Tell DAWScanner where your FL Studio and Logic projects are — a folder on this computer, an external disk or a network share.</p>
       <button class="btn btn-primary" data-action="open-settings">Choose folders</button>`;
   } else if (state.view === "favorites" && !state.q && !state.category && !state.plugin) {
     html = `<strong>No favorites yet</strong><p>Click the ★ in front of a project to keep it here.</p>`;
@@ -5228,7 +5228,7 @@ function trackMusicMeta(track) {
   return bits.join(" · ");
 }
 
-/* Toonsoort: wat Scanner uit de render haalde of wat je zelf koos; bij Logic
+/* Toonsoort: wat DAWScanner uit de render haalde of wat je zelf koos; bij Logic
    ook wat in het project zelf staat. "C# minor" toont als "C#m". */
 function projectKey(item) {
   if (!item) return "";
@@ -5241,7 +5241,7 @@ const KEY_MAJORS = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", 
 const KEY_MINORS = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "G#", "A", "Bb", "B"];
 
 /* In het projectpaneel: de toonsoort, met een keuzelijst om hem zelf te zetten.
-   "Auto" laat Scanner hem uit de render halen; een eigen keuze blijft staan. */
+   "Auto" laat DAWScanner hem uit de render halen; een eigen keuze blijft staan. */
 function keySelectHtml(project) {
   const manual = project.key_checked !== null && project.key_checked !== undefined && project.key_checked < 0;
   const found = projectKey(project);
@@ -5391,7 +5391,7 @@ function compactMessage(scan) {
 const themeDraft = { hue: 32, mode: "dark" };
 
 function themeVars(theme) {
-  return window.ScannerThemes.varsFor(theme);
+  return window.DAWScannerThemes.varsFor(theme);
 }
 
 function renderThemePreview() {
@@ -5407,13 +5407,13 @@ function renderThemePreview() {
 }
 
 function renderThemes() {
-  const themes = window.ScannerThemes.list();
-  const active = window.ScannerThemes.current();
-  const customCount = themes.length - window.ScannerThemes.BUILTIN.length;
+  const themes = window.DAWScannerThemes.list();
+  const active = window.DAWScannerThemes.current();
+  const customCount = themes.length - window.DAWScannerThemes.BUILTIN.length;
   els.themeGrid.innerHTML = themes.map((theme, index) => {
     const vars = themeVars(theme);
     const isActive = active.id === theme.id;
-    const isCustom = index >= window.ScannerThemes.BUILTIN.length;
+    const isCustom = index >= window.DAWScannerThemes.BUILTIN.length;
     return `<article class="theme-card${isActive ? " active" : ""}" data-theme-id="${esc(theme.id)}">
       <div class="theme-swatch" style="background:${vars["--bg"]};border-color:${vars["--line"]}">
         <span style="background:${vars["--panel-2"]}"></span>
@@ -5441,18 +5441,18 @@ function updateThemeCount(customCount) {
 }
 
 function themeCustomCount() {
-  if (!window.ScannerThemes) return 0;
-  return window.ScannerThemes.list().length - window.ScannerThemes.BUILTIN.length;
+  if (!window.DAWScannerThemes) return 0;
+  return window.DAWScannerThemes.list().length - window.DAWScannerThemes.BUILTIN.length;
 }
 
 function saveThemeDraft() {
-  if (!window.ScannerThemes) return;
-  const theme = window.ScannerThemes.saveCustom({
+  if (!window.DAWScannerThemes) return;
+  const theme = window.DAWScannerThemes.saveCustom({
     name: els.themeName.value || `Own theme ${themeDraft.hue}°`,
     hue: themeDraft.hue,
     mode: themeDraft.mode,
   });
-  window.ScannerThemes.apply(theme);
+  window.DAWScannerThemes.apply(theme);
   els.themeName.value = "";
   renderThemes();
   els.themeSavedNote.hidden = false;
@@ -5460,8 +5460,8 @@ function saveThemeDraft() {
 }
 
 function renderSurfaces() {
-  const list = window.ScannerThemes.SURFACES;
-  const active = window.ScannerThemes.surface();
+  const list = window.DAWScannerThemes.SURFACES;
+  const active = window.DAWScannerThemes.surface();
   els.surfaceModes.innerHTML = list.map((item) => `
     <button type="button" class="surface-chip${item.id === active ? " active" : ""}" data-surface-id="${esc(item.id)}" aria-pressed="${item.id === active}" title="${esc(item.hint)}">
       <span class="surface-demo" data-demo="${esc(item.id)}" aria-hidden="true"></span>
@@ -5472,8 +5472,8 @@ function renderSurfaces() {
 }
 
 function openThemes() {
-  if (!window.ScannerThemes) return;
-  const active = window.ScannerThemes.current();
+  if (!window.DAWScannerThemes) return;
+  const active = window.DAWScannerThemes.current();
   themeDraft.hue = Number(active.hue);
   themeDraft.mode = active.mode;
   els.themeName.value = "";
@@ -5483,9 +5483,9 @@ function openThemes() {
 }
 
 function useTheme(id) {
-  const theme = window.ScannerThemes.list().find((item) => item.id === id);
+  const theme = window.DAWScannerThemes.list().find((item) => item.id === id);
   if (!theme) return;
-  window.ScannerThemes.apply(theme);
+  window.DAWScannerThemes.apply(theme);
   renderThemes();
 }
 
@@ -5528,7 +5528,7 @@ function focusSettingsField(id) {
 function setSetupMode(enabled) {
   state.setupMode = Boolean(enabled);
   els.settingsDialog.classList.toggle("setup", state.setupMode);
-  els.settingsTitle.textContent = state.setupMode ? "Welcome to Scanner" : "Settings";
+  els.settingsTitle.textContent = state.setupMode ? "Welcome to DAWScanner" : "Settings";
   els.setupIntro.hidden = !state.setupMode;
   if (state.setupMode) selectSettingsTab("folders");
   updateSettingsAction();
@@ -5640,7 +5640,7 @@ function renderAccess(data) {
   // groen vinkje.
   const systemActions = (system && system.actions) || [];
   // De lijst met mappen vult zichzelf alleen met apps die macOS al iets
-  // gevraagd heeft; deze knop laat die vraag stellen, zodat Scanner er ook
+  // gevraagd heeft; deze knop laat die vraag stellen, zodat DAWScanner er ook
   // echt in komt te staan in plaats van alleen in Volledige schijftoegang.
   const askButton = systemActions.length
     ? `<button type="button" class="btn btn-ghost btn-mini" data-access-ask-macos title="Asks macOS about Desktop, Documents and Downloads">Ask macOS…</button>`
@@ -5692,7 +5692,7 @@ async function askAccessFromMac() {
     toast(
       refused
         ? "macOS asked. Some folders were refused — check System Settings."
-        : "macOS asked. Scanner now appears under Files and Folders."
+        : "macOS asked. DAWScanner now appears under Files and Folders."
     );
     loadAccess();
   } catch (error) {
@@ -5708,7 +5708,7 @@ async function openAccessSystem(item) {
     // zelf toe. Eén zin voor beide zou precies het misverstand terugbrengen.
     toast(
       item === "macos-allfiles"
-        ? "Full Disk Access is open — add Scanner with + if it is not in the list."
+        ? "Full Disk Access is open — add DAWScanner with + if it is not in the list."
         : "Files and Folders is open."
     );
   } catch (error) {
@@ -6399,7 +6399,7 @@ function musicMaterialsHtml(album) {
       <section class="music-material">
         <div class="music-material-head">
           <h3>Notes <span class="count">${noteCount || ""}</span></h3>
-          <span class="hint">Only for you: these stay in Scanner and do not travel with the zip.</span>
+          <span class="hint">Only for you: these stay in DAWScanner and do not travel with the zip.</span>
         </div>
         <div class="music-note-compose">
           <textarea id="musicNoteInput" rows="2" maxlength="2000" placeholder="What needs to change, which take wins, the deadline…"></textarea>
@@ -8035,8 +8035,8 @@ function peerCardHtml(status) {
         <code class="peer-code" title="Your code">${esc(status.code)}</code>
         <button type="button" class="btn btn-ghost btn-mini" data-peer-copy>Copy code</button>
       </div>
-      <p class="hint">Send this code to the other producer through a message you already have. They paste it under Direct via Tailscale on their computer. Scanner listens only while it is open.</p>`
-    : `<p class="hint">${esc(status.reason || "Tailscale is not running on this computer")}. Turn Tailscale on and reopen this page; Scanner starts listening by itself.</p>`;
+      <p class="hint">Send this code to the other producer through a message you already have. They paste it under Direct via Tailscale on their computer. DAWScanner listens only while it is open.</p>`
+    : `<p class="hint">${esc(status.reason || "Tailscale is not running on this computer")}. Turn Tailscale on and reopen this page; DAWScanner starts listening by itself.</p>`;
   const linked = peer
     ? `<p class="peer-linked">Connected to <b>${esc(peer.name)}</b> <span class="muted">${esc(peer.host || "")}</span>${peerReachHtml()} <button type="button" class="link-btn" data-peer-forget>Forget</button></p>`
     : "";
@@ -8157,7 +8157,7 @@ function peerJobHtml() {
 }
 
 /* Live luisteren: geen zip, wel de renders van de ander horen zolang die
-   Scanner open heeft. Wat je zelf deelt staat erboven, met een stopknop. */
+   DAWScanner open heeft. Wat je zelf deelt staat erboven, met een stopknop. */
 function peerLiveHtml() {
   const live = state.live;
   if (!live) return "";
@@ -8220,7 +8220,7 @@ function liveAudio() {
     if (!state.livePlaying) return;
     state.livePlaying = "";
     renderPeerCards();
-    toast("Could not play that track. Is Scanner still open there, and reachable?", "error");
+    toast("Could not play that track. Is DAWScanner still open there, and reachable?", "error");
   });
   state.liveAudio = audio;
   return audio;
@@ -8285,7 +8285,7 @@ function renderPeerCards() {
       <button type="button" class="btn btn-ghost btn-mini" data-peer-manage>${esc(tr("Manage on Shared projects →"))}</button>
     </div>` : "";
   }
-  // Hun bibliotheek heeft pas zin als er een andere Scanner verbonden is; zonder
+  // Hun bibliotheek heeft pas zin als er een andere DAWScanner verbonden is; zonder
   // verbinding stond er een actieve knop en een leeg kader.
   const library = document.getElementById("peerLibrary");
   if (library) library.hidden = !(state.peers && state.peers.peer);
@@ -8373,7 +8373,7 @@ async function connectPeer(card) {
   try {
     const data = await api("/api/peers/connect", { method: "POST", body: { code } });
     applyPeers(data);
-    toast(`Connected to ${data.peer ? data.peer.name : "the other Scanner"}.`);
+    toast(`Connected to ${data.peer ? data.peer.name : "the other DAWScanner"}.`);
   } catch (error) {
     peerError(card, error.message);
   } finally {
@@ -8398,7 +8398,7 @@ async function connectContact(button) {
   button.textContent = "Connecting…";
   try {
     applyPeers(await api("/api/peers/contacts/connect", { method: "POST", body: { id } }));
-    toast(`Connected to ${state.peers && state.peers.peer ? state.peers.peer.name : "the other Scanner"}.`);
+    toast(`Connected to ${state.peers && state.peers.peer ? state.peers.peer.name : "the other DAWScanner"}.`);
   } catch (error) {
     toast(error.message, "error");
     button.disabled = false;
@@ -8532,7 +8532,7 @@ function orderedContacts(list) {
     || String(a.name).localeCompare(String(b.name)));
 }
 
-/* Een rondje per contact: antwoordt die Scanner nu? Grijs zolang we het niet
+/* Een rondje per contact: antwoordt die DAWScanner nu? Grijs zolang we het niet
    weten, groen als hij antwoordt, rood als hij dicht is (met de reden erbij). */
 function sendReachHtml(contact) {
   if (!contact.peer) {
@@ -8540,12 +8540,12 @@ function sendReachHtml(contact) {
   }
   const seen = state.sendReach[contact.id];
   if (!seen) {
-    return '<span class="peer-dot unknown" title="Checking whether that Scanner answers…"></span>';
+    return '<span class="peer-dot unknown" title="Checking whether that DAWScanner answers…"></span>';
   }
   if (seen.reachable) {
-    return '<span class="peer-dot ok" title="That Scanner answers"></span>';
+    return '<span class="peer-dot ok" title="That DAWScanner answers"></span>';
   }
-  return `<span class="peer-dot bad" title="${esc(seen.reason || "That Scanner does not answer right now")}"></span>`;
+  return `<span class="peer-dot bad" title="${esc(seen.reason || "That DAWScanner does not answer right now")}"></span>`;
 }
 
 function sendListHtml() {
@@ -8556,7 +8556,7 @@ function sendListHtml() {
   if (peer && !contacts.some((contact) => contact.peer === current)) {
     rows.push(`<li class="peer-contact current">
       <span class="peer-dot ok" title="Connected right now"></span>
-      <span class="peer-contact-name">${esc(peer.name || "the connected Scanner")}</span>
+      <span class="peer-contact-name">${esc(peer.name || "the connected DAWScanner")}</span>
       <span class="peer-contact-addr">${esc(peer.host || "")}</span>
       <span class="peer-here">Connected</span>
       <button type="button" class="btn btn-ghost btn-mini" data-send-peer>Send</button>
@@ -9156,7 +9156,7 @@ function renderShared(data) {
   } else if (status === "missing") {
     els.sharedSentHint.textContent = `The export folder ${data.export_dir} does not exist (any more). Choose another one in Settings → Sharing.`;
   } else if (status === "timeout" || status === "error" || status === "busy") {
-    els.sharedSentHint.textContent = `The export folder ${data.export_dir} cannot be read right now. Give Scanner access to it, or reconnect the disk.`;
+    els.sharedSentHint.textContent = `The export folder ${data.export_dir} cannot be read right now. Give DAWScanner access to it, or reconnect the disk.`;
   } else {
     els.sharedSentHint.textContent = `These zips are in ${data.export_dir}. WeTransfer does the sending; this list is what you made.`;
   }
@@ -9643,7 +9643,7 @@ function tracksDialogEl() {
       <fieldset class="tracks-mode">
         <legend>How</legend>
         <label class="check"><input type="radio" name="tracksMode" value="raw" checked>
-          <span><b>Raw</b> — without any effect: no plugins like Auto-Tune, no FL effects or EQ. Fast, made by Scanner.</span></label>
+          <span><b>Raw</b> — without any effect: no plugins like Auto-Tune, no FL effects or EQ. Fast, made by DAWScanner.</span></label>
         <label class="check" data-tracks-fl><input type="radio" name="tracksMode" value="fx">
           <span><b>With all effects</b> — FL Studio renders each track itself, exactly as in FL. FL opens once per track; close FL first.</span></label>
       </fieldset>
@@ -9770,9 +9770,9 @@ const studio = {
 };
 
 const STUDIO_OPTIONS = [
-  { id: "raw", title: "Whole song · raw", text: "Only what was recorded and played: no plugins, no FL effects or EQ, every insert straight to the master. Made by Scanner, in the background.", kinds: ["flp", "logic"] },
+  { id: "raw", title: "Whole song · raw", text: "Only what was recorded and played: no plugins, no FL effects or EQ, every insert straight to the master. Made by DAWScanner, in the background.", kinds: ["flp", "logic"] },
   { id: "full", title: "Whole song · with effects", text: "FL Studio renders the song itself, with every effect and plugin, exactly as in FL. FL opens and closes by itself; close it first.", kinds: ["flp"], fl: true },
-  { id: "tracks", title: "Separate tracks · raw", text: "Every mixer track solo as its own wav, without any effect. Made by Scanner; quick.", kinds: ["flp"] },
+  { id: "tracks", title: "Separate tracks · raw", text: "Every mixer track solo as its own wav, without any effect. Made by DAWScanner; quick.", kinds: ["flp"] },
   { id: "tracksfx", title: "Separate tracks · with effects", text: "Every mixer track solo as its own wav, with all its effects. FL Studio renders each track itself; close FL first.", kinds: ["flp"], fl: true },
   { id: "instrumental", title: "Instrumental · with effects", text: "The song without the vocals, as one wav — for a rapper or singer. Vocal tracks are found by name (vocal, vox, adlib, bgv…); check them per project. FL Studio renders it.", kinds: ["flp"], fl: true },
   { id: "acapella", title: "Acapella · with effects", text: "Only the vocals, with their effects, as one wav. Vocal tracks are found by name; tick the right ones per project. FL Studio renders it.", kinds: ["flp"], fl: true },
@@ -10404,7 +10404,7 @@ async function studioGo() {
       const effects = option === "tracksfx";
       const mix = studioMix();
       const plan = studioTrackPlan().filter((item) => typeof item.tracks === "string" || item.tracks.length);
-      if (plan.length > 25 && !confirm(`Render the tracks of ${plan.length} projects? Scanner does them one by one in the background; you can stop whenever you want.`)) return;
+      if (plan.length > 25 && !confirm(`Render the tracks of ${plan.length} projects? DAWScanner does them one by one in the background; you can stop whenever you want.`)) return;
       stopStudioPreview();
       for (const item of plan) {
         engine.status = await api(`/api/projects/${item.id}/render-audio`, {
@@ -10419,7 +10419,7 @@ async function studioGo() {
         : `The tracks of ${plan.length} project${plan.length === 1 ? "" : "s"} are queued — you can keep working.`);
     } else {
       const ids = studioTargets(option).map((entry) => entry.id);
-      if (ids.length > 25 && !confirm(`Render ${ids.length} projects? Scanner does them one by one in the background; you can stop whenever you want.`)) return;
+      if (ids.length > 25 && !confirm(`Render ${ids.length} projects? DAWScanner does them one by one in the background; you can stop whenever you want.`)) return;
       if (option === "stems") {
         for (const id of ids) {
           engine.status = await api(`/api/projects/${id}/stems`, { method: "POST", body: {} });
@@ -10449,7 +10449,7 @@ function renderStudioDest() {
   const own = state.renderDest || "";
   // Lange paden: het eind telt (de map zelf), het begin mag weg.
   const parts = own.split(/[\\/]/).filter(Boolean);
-  path.textContent = own ? (parts.length > 3 ? `…/${parts.slice(-3).join("/")}` : own) : tr("Scanner's own render folder");
+  path.textContent = own ? (parts.length > 3 ? `…/${parts.slice(-3).join("/")}` : own) : tr("DAWScanner's own render folder");
   path.title = own || state.renderDir || "";
   path.classList.toggle("muted", !own);
   studioEl("renderDestReset").hidden = !own;
@@ -10464,7 +10464,7 @@ async function setRenderDest(folder) {
     await api("/api/settings", { method: "PUT", body: { render_dest: folder || "" } });
     state.renderDest = folder || "";
     renderStudioDest();
-    toast(folder ? `Renders go to ${folder}` : "Renders stay in Scanner's own folder.");
+    toast(folder ? `Renders go to ${folder}` : "Renders stay in DAWScanner's own folder.");
   } catch (error) {
     toast(error.message, "error");
   }
@@ -11022,7 +11022,7 @@ function renderDrawer(project) {
   if (project.author) badges.push(`<span class="badge plain">${esc(project.author)}</span>`);
   if (project.shared) {
     const who = project.shared.from ? `from ${project.shared.from}` : "shared with you";
-    badges.push(`<span class="badge accent" title="${esc(project.shared.message || "Opened from a Scanner zip")}">⇣ ${esc(who)}</span>`);
+    badges.push(`<span class="badge accent" title="${esc(project.shared.message || "Opened from a DAWScanner zip")}">⇣ ${esc(who)}</span>`);
   }
   if (project.genre) badges.push(`<span class="badge plain">${esc(project.genre)}</span>`);
 
@@ -11049,7 +11049,7 @@ function renderDrawer(project) {
     && /[\\/]renders[\\/]\d+-[0-9a-f]{10}\.wav$/i.test(project.linked_render));
   const audio = `
     <div class="section audio-block">
-      <h3>Render ${engineMade ? '<span class="badge accent">made by Scanner</span>' : project.linked_render ? '<span class="badge plain">linked</span>' : ""}</h3>
+      <h3>Render ${engineMade ? '<span class="badge accent">made by DAWScanner</span>' : project.linked_render ? '<span class="badge plain">linked</span>' : ""}</h3>
       ${project.preview_url
         ? `<audio controls preload="none" src="${esc(project.preview_url)}"></audio>
            <p class="render-file" title="${esc(project.linked_render || project.preview || "")}">${engineMade ? renderMadeText(project.render_info, isLogic) : esc(project.render_name || "")}</p>
@@ -11233,7 +11233,7 @@ async function showArtist(name) {
         <input type="checkbox" data-artist-suggest="${item.id}"${index < 8 ? " checked" : ""}>
         <span><b>${esc(item.title)}</b> <span class="muted small">${esc(item.why || [item.bpm ? `${fmtBpm(item.bpm)} BPM` : "", shortKey(item.key)].filter(Boolean).join(" · "))}</span></span>
       </label></li>`).join("")
-    : `<li class="drawer-empty">${esc(tr(data.taste.based_on ? "Nothing new fits yet: render more beats, or find their keys on Insights." : "Once they pick a beat, Scanner suggests more like it."))}</li>`;
+    : `<li class="drawer-empty">${esc(tr(data.taste.based_on ? "Nothing new fits yet: render more beats, or find their keys on Insights." : "Once they pick a beat, DAWScanner suggests more like it."))}</li>`;
   box.innerHTML = `<div class="artist-head">
       <h3>${esc(data.name)}</h3>
       <p class="muted">${data.sent} ${esc(tr("sent"))} · ${data.want} ${esc(tr("want"))} · ${data.maybe} ${esc(tr("maybe"))} · ${data.pass} ${esc(tr("pass"))}</p>
@@ -11295,7 +11295,7 @@ document.getElementById("artistDialog")?.addEventListener("click", (event) => {
 
 /* ------------------------------------------- feedback van een artiest */
 /* Een artiest kiest beats op de luisterpagina in het beatpack en stuurt een
-   code terug ("SCANNER-FEEDBACK:…"). Plak die waar dan ook in Scanner (ook in
+   code terug ("SCANNER-FEEDBACK:…"). Plak die waar dan ook in DAWScanner (ook in
    het zoekveld): de oordelen worden tags, de notities momenten met zijn naam. */
 const FEEDBACK_PREFIX = "SCANNER-FEEDBACK:";
 
@@ -11341,7 +11341,7 @@ async function importFeedbackFromClipboard() {
   } catch {
     /* geen toegang tot het klembord: dan plakken met ⌘V */
   }
-  toast("Copy the artist's message, then paste it anywhere in Scanner (⌘V / Ctrl V).");
+  toast("Copy the artist's message, then paste it anywhere in DAWScanner (⌘V / Ctrl V).");
 }
 
 /* ------------------------------------------------ credits per nummer */
@@ -14208,7 +14208,7 @@ async function loadSynced() {
     els.syncedEmpty.hidden = items.length > 0;
     els.syncedEmpty.textContent = items.length ? "" : (data.query
       ? "No synced projects with that name."
-      : "Nothing synced yet. Browse another Scanner's library on Shared projects and add what you want.");
+      : "Nothing synced yet. Browse another DAWScanner's library on Shared projects and add what you want.");
     els.syncedList.innerHTML = items.map((item) => `<li class="peer-project">
       <div class="peer-project-main">
         <strong>${esc(item.title || item.name || "Project")}</strong>
@@ -14230,7 +14230,7 @@ async function loadSynced() {
 }
 
 async function loadPeerCatalog() {
-  els.peerList.innerHTML = '<li class="muted small">Asking the other Scanner…</li>';
+  els.peerList.innerHTML = '<li class="muted small">Asking the other DAWScanner…</li>';
   try {
     const data = await api("/api/peers/catalog");
     state.peerCatalog = data.projects || [];
@@ -14263,8 +14263,8 @@ function renderPeerCatalog() {
   els.peerEmpty.hidden = items.length > 0;
   if (!items.length) {
     els.peerEmpty.textContent = (state.peerCatalog || []).length
-      ? "No projects with that name on the other Scanner."
-      : "Nothing to show yet. Connect a Scanner and press Browse their library.";
+      ? "No projects with that name on the other DAWScanner."
+      : "Nothing to show yet. Connect a DAWScanner and press Browse their library.";
   }
   els.peerList.innerHTML = items.map((item) => `<li class="peer-project${item.synced ? " is-synced" : ""}" title="${esc(item.name || "")}">
     <label class="peer-pick">
@@ -16134,7 +16134,7 @@ els.drawerBody.addEventListener("change", async (event) => {
         renderRows();
         setRowCursorById(id);
       }
-      toast(result.key ? `Key: ${shortKey(result.key)}` : "Key: Scanner finds it in the render again.");
+      toast(result.key ? `Key: ${shortKey(result.key)}` : "Key: DAWScanner finds it in the render again.");
     } catch (error) {
       toast(error.message, "error");
     }
@@ -16503,10 +16503,10 @@ els.themesDialog.addEventListener("submit", (event) => {
 els.surfaceModes.addEventListener("click", (event) => {
   const chip = event.target.closest("[data-surface-id]");
   if (!chip) return;
-  const id = window.ScannerThemes.setSurface(chip.dataset.surfaceId);
+  const id = window.DAWScannerThemes.setSurface(chip.dataset.surfaceId);
   renderSurfaces();
   renderThemePreview();
-  const match = window.ScannerThemes.SURFACES.find((item) => item.id === id);
+  const match = window.DAWScannerThemes.SURFACES.find((item) => item.id === id);
   toast(`Surface: ${match ? match.name : id}.`);
 });
 els.themeGrid.addEventListener("click", (event) => {
@@ -16517,7 +16517,7 @@ els.themeGrid.addEventListener("click", (event) => {
   }
   const remove = event.target.closest("[data-theme-remove]");
   if (remove) {
-    window.ScannerThemes.removeCustom(remove.dataset.themeRemove);
+    window.DAWScannerThemes.removeCustom(remove.dataset.themeRemove);
     renderThemes();
   }
 });

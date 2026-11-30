@@ -1,8 +1,8 @@
-# Scanur
+# DAWScanner
 
 **A local-first library for your FL Studio and Logic projects.**
 
-Point it at the folders where your projects live. Scanur reads the project files themselves — the `.flp` binary and Logic's `.logicx` bundles — and gives you a searchable, playable, organised overview of everything you ever made, without opening your DAW.
+Point it at the folders where your projects live. DAWScanner reads the project files themselves — the `.flp` binary and Logic's `.logicx` bundles — and gives you a searchable, playable, organised overview of everything you ever made, without opening your DAW.
 
 ![The library](docs/screenshots/library.png)
 
@@ -28,9 +28,9 @@ Your DAW's browser shows a file tree. It cannot answer the questions that actual
 
 The information is already inside each project file. Nothing reads it.
 
-## What Scanur does
+## What DAWScanner does
 
-Scanur parses the project files directly, builds a SQLite index, and serves a local web UI on `127.0.0.1`. No account, no cloud, no analytics, no runtime dependencies.
+DAWScanner parses the project files directly, builds a SQLite index, and serves a local web UI on `127.0.0.1`. No account, no cloud, no analytics, no runtime dependencies.
 
 | | |
 |---|---|
@@ -39,7 +39,7 @@ Scanur parses the project files directly, builds a SQLite index, and serves a lo
 | **Render studio** | Batch render whole songs, single tracks, or stems — raw or through the project's effects — for another DAW, driven through FL Studio. Your project files are never modified. |
 | **Clean up** | Missing samples with relinking, duplicate `.flp` files, unused audio, and audio-by-length for finding the one-shots you never named. |
 | **Release** | A release agenda, beatpacks with a feedback link you can send to artists, and a contact list. |
-| **Sharing** | Send a project and its render to another machine running Scanur, without uploading anything to a service. |
+| **Sharing** | Send a project and its render to another machine running DAWScanner, without uploading anything to a service. |
 
 ### Screenshots
 
@@ -98,7 +98,7 @@ Release artifacts are attached to GitHub Releases; the three formats are built f
 
 ```bash
 git clone <this repo>
-cd Scanur
+cd DAWScanner
 python3.12 server.py --open      # macOS may ship 3.9 as python3; the app needs 3.10+
 ```
 

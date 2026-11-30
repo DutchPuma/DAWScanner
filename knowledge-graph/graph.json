@@ -1,6 +1,6 @@
 {
  "meta": {
-  "generated_at": "2026-11-30T14:40:09",
+  "generated_at": "2026-11-30T14:49:14",
   "root": "Scanur",
   "tool": "scan_graph.py",
   "version": "1",
@@ -10718,7 +10718,7 @@
    "path": "README.md",
    "subsystem": "docs",
    "lines": 136,
-   "title": "Scanur",
+   "title": "DAWScanner",
    "doc": "handgeschreven; de graph vult dit aan"
   },
   {

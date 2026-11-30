@@ -18,7 +18,7 @@ const GUIDE = {
   },
   library: {
     title: "Library",
-    text: "Everything Scanner found in your project folders. <b>All projects</b> is the full list, <b>Favorites</b> the ones you starred, <b>Folders</b> shows which folders take the most space, and <b>Albums</b> lets you listen to a folder track by track. <b>Lists &amp; filters</b> folds open collections, your own lists, categories, plugins and BPM.",
+    text: "Everything DAWScanner found in your project folders. <b>All projects</b> is the full list, <b>Favorites</b> the ones you starred, <b>Folders</b> shows which folders take the most space, and <b>Albums</b> lets you listen to a folder track by track. <b>Lists &amp; filters</b> folds open collections, your own lists, categories, plugins and BPM.",
   },
   list: {
     title: "Your projects",
@@ -38,15 +38,15 @@ const GUIDE = {
   },
   local: {
     title: "Your files stay yours",
-    text: "Scanner only <b>reads</b> your projects and audio, and keeps what it learns in one index file on this computer. No account, no cloud, no telemetry: nothing is uploaded. Sharing happens only when you say so — a zip you hand over yourself, or a line straight to the other Scanner over Tailscale. Nothing is moved or copied unless you ask for it.",
+    text: "DAWScanner only <b>reads</b> your projects and audio, and keeps what it learns in one index file on this computer. No account, no cloud, no telemetry: nothing is uploaded. Sharing happens only when you say so — a zip you hand over yourself, or a line straight to the other DAWScanner over Tailscale. Nothing is moved or copied unless you ask for it.",
   },
   scan: {
     title: "Scan",
-    text: "Scanner looks through your folders again and picks up new and changed projects. The first scan of a big share takes a while; it runs in its own process, so you can keep working and it even continues when you close this window. A share that is not mounted is reported at the top with <b>Reconnect</b>. Scanning also starts by itself after you change folders in Settings.",
+    text: "DAWScanner looks through your folders again and picks up new and changed projects. The first scan of a big share takes a while; it runs in its own process, so you can keep working and it even continues when you close this window. A share that is not mounted is reported at the top with <b>Reconnect</b>. Scanning also starts by itself after you change folders in Settings.",
   },
   shared: {
     title: "Shared projects",
-    text: "Two directions in one place. <b>Received</b>: projects other producers sent you as a Scanner zip — unpacked into your inbox folder, with who sent it and their note. <b>Sent</b>: the zips you made in your export folder, ready to drag into WeTransfer. Open a zip you got with <b>⇣ Open a received zip…</b>: it is unpacked, indexed, and its samples are linked. A project from another computer points at folders you do not have, so add one line per difference under Settings → <b>Folders</b> — something like <code>D:\Samples = /mnt/laptop2/Samples</code>. Whatever is still missing turns up under <b>Missing samples</b>, where you can point at the folder that does have it.",
+    text: "Two directions in one place. <b>Received</b>: projects other producers sent you as a DAWScanner zip — unpacked into your inbox folder, with who sent it and their note. <b>Sent</b>: the zips you made in your export folder, ready to drag into WeTransfer. Open a zip you got with <b>⇣ Open a received zip…</b>: it is unpacked, indexed, and its samples are linked. A project from another computer points at folders you do not have, so add one line per difference under Settings → <b>Folders</b> — something like <code>D:\Samples = /mnt/laptop2/Samples</code>. Whatever is still missing turns up under <b>Missing samples</b>, where you can point at the folder that does have it.",
   },
   together: {
     title: "Sharing without a cloud",
@@ -74,15 +74,15 @@ const GUIDE = {
   },
   synced: {
     title: "Synced",
-    text: "The projects you picked from another Scanner's library. Nothing is copied: only the details came over, and they stay in this separate list until you remove them.",
+    text: "The projects you picked from another DAWScanner's library. Nothing is copied: only the details came over, and they stay in this separate list until you remove them.",
   },
   missing: {
     title: "Missing samples",
-    text: "Projects whose samples Scanner cannot find, with the names it looked for. Point at the folder that does have them under Settings → <b>Folders</b>, or fix them one by one; <b>Fix samples…</b> does it for the whole list at once.",
+    text: "Projects whose samples DAWScanner cannot find, with the names it looked for. Point at the folder that does have them under Settings → <b>Folders</b>, or fix them one by one; <b>Fix samples…</b> does it for the whole list at once.",
   },
   duplicates: {
     title: "Duplicate files",
-    text: "The same file in more than one place, grouped so you can see which copy to keep. Scanner only shows them — deleting stays your call.",
+    text: "The same file in more than one place, grouped so you can see which copy to keep. DAWScanner only shows them — deleting stays your call.",
   },
   unused: {
     title: "Unused audio",
@@ -90,7 +90,7 @@ const GUIDE = {
   },
   audio: {
     title: "Audio by length",
-    text: "Every mp3 and wav Scanner found, longest first. <b>Scan audio</b> reads the lengths in the background; the slider hides short files, so finished tracks and bounces stand out.",
+    text: "Every mp3 and wav DAWScanner found, longest first. <b>Scan audio</b> reads the lengths in the background; the slider hides short files, so finished tracks and bounces stand out.",
   },
   sounds: {
     title: "Sound search",
@@ -106,7 +106,7 @@ const GUIDE = {
   },
   distribution: {
     title: "Distribution",
-    text: "Pick the tracks, then the distributor and the release date — <b>DistroKid</b>, <b>TuneCore</b>, <b>Amuse</b>, <b>Ditto Music</b> or <b>Bandcamp</b>. Scanner counts back from that distributor's lead time to the upload deadline, shows its audio and cover rules and its upload page, and warns about tracks without a render. <b>Export and continue</b> writes the release folder with the catalogue, a BumaStemra sheet and your metadata, copies the renders if you tick that, and opens the upload page. The status <b>Planned</b>, <b>Uploaded</b> or <b>Released</b> on the release card keeps the agenda honest.",
+    text: "Pick the tracks, then the distributor and the release date — <b>DistroKid</b>, <b>TuneCore</b>, <b>Amuse</b>, <b>Ditto Music</b> or <b>Bandcamp</b>. DAWScanner counts back from that distributor's lead time to the upload deadline, shows its audio and cover rules and its upload page, and warns about tracks without a render. <b>Export and continue</b> writes the release folder with the catalogue, a BumaStemra sheet and your metadata, copies the renders if you tick that, and opens the upload page. The status <b>Planned</b>, <b>Uploaded</b> or <b>Released</b> on the release card keeps the agenda honest.",
   },
   quick: {
     title: "Fast in the list",
@@ -118,7 +118,7 @@ const GUIDE = {
   },
   keys: {
     title: "Key",
-    text: "The <b>Key</b> column shows the key Scanner hears in the render (“Am”, “F#m”, “Eb”). It only shows one when it is fairly sure. Search with <b>key:Am</b>, set it yourself in a project's panel, and use <b>Find keys</b> on Insights for every render at once. Bounces in Music and music you received get a BPM and key too, and a project without its own tempo shows the one from its render, like <b>~141</b>.",
+    text: "The <b>Key</b> column shows the key DAWScanner hears in the render (“Am”, “F#m”, “Eb”). It only shows one when it is fairly sure. Search with <b>key:Am</b>, set it yourself in a project's panel, and use <b>Find keys</b> on Insights for every render at once. Bounces in Music and music you received get a BPM and key too, and a project without its own tempo shows the one from its render, like <b>~141</b>.",
   },
   projectCredits: {
     title: "Credits",
@@ -134,7 +134,7 @@ const GUIDE = {
   },
   renderCheck: {
     title: "Every render is checked",
-    text: "When a render is done, Scanner listens to it: silent, clipping or only a few seconds long gives a warning in the queue and in the project. A plugin that freezes (Auto-Tune often does) is skipped instead of blocking the render; Settings → Plugins lists those.",
+    text: "When a render is done, DAWScanner listens to it: silent, clipping or only a few seconds long gives a warning in the queue and in the project. A plugin that freezes (Auto-Tune often does) is skipped instead of blocking the render; Settings → Plugins lists those.",
   },
   beatpack: {
     title: "Beatpack & listening page",
@@ -142,7 +142,7 @@ const GUIDE = {
   },
   feedbackImport: {
     title: "An artist's picks",
-    text: "Got the artist's message with the picks? Copy it and paste it anywhere in Scanner (⌘V). Their picks become tags like “Puma: want”, their notes become moments with their name, and the list shows what they want.",
+    text: "Got the artist's message with the picks? Copy it and paste it anywhere in DAWScanner (⌘V). Their picks become tags like “Puma: want”, their notes become moments with their name, and the list shows what they want.",
   },
   samplesAuto: {
     title: "Find missing samples",
@@ -154,7 +154,7 @@ const GUIDE = {
   },
   send: {
     title: "Sending a project",
-    text: "The <b>✈</b> on every row — lit up here — sends that project straight to a contact's Scanner over Tailscale: pick the contact, tick what goes along (the project file, the render, the samples) and it is on its way, no browser in between. For WeTransfer you go through the project itself; the next card shows where.",
+    text: "The <b>✈</b> on every row — lit up here — sends that project straight to a contact's DAWScanner over Tailscale: pick the contact, tick what goes along (the project file, the render, the samples) and it is on its way, no browser in between. For WeTransfer you go through the project itself; the next card shows where.",
   },
   music: {
     title: "Music albums",
@@ -162,7 +162,7 @@ const GUIDE = {
   },
   cleanup: {
     title: "Clean up",
-    text: "<b>Missing samples</b>: projects whose samples Scanner cannot find, with a way to link them. <b>Duplicate files</b>: the same file in more places. <b>Unused audio</b>: audio clips that are on no timeline. <b>Audio by length</b> and <b>Sound search</b> help you find bounces and sounds.",
+    text: "<b>Missing samples</b>: projects whose samples DAWScanner cannot find, with a way to link them. <b>Duplicate files</b>: the same file in more places. <b>Unused audio</b>: audio clips that are on no timeline. <b>Audio by length</b> and <b>Sound search</b> help you find bounces and sounds.",
   },
   settings: {
     title: "Settings",
@@ -190,7 +190,7 @@ const GUIDE = {
   },
   sharedPeer: {
     title: "Their library",
-    text: "<b>Browse their library</b> asks the connected Scanner for its project list; tick what you want and use <b>Add selected</b> or <b>Add all</b>. Only details come over — no files and no paths — and the field above it filters their list.",
+    text: "<b>Browse their library</b> asks the connected DAWScanner for its project list; tick what you want and use <b>Add selected</b> or <b>Add all</b>. Only details come over — no files and no paths — and the field above it filters their list.",
   },
   sharedViews: {
     title: "Rows, cards or compact",
@@ -202,7 +202,7 @@ const GUIDE = {
   },
   sharedSent: {
     title: "What you sent",
-    text: "Every zip you handed over, with <b>Tailscale</b> to send it straight to the other Scanner instead of through WeTransfer.",
+    text: "Every zip you handed over, with <b>Tailscale</b> to send it straight to the other DAWScanner instead of through WeTransfer.",
   },
   musicHeader: {
     title: "Three ways in",
@@ -242,7 +242,7 @@ const GUIDE = {
   },
   projectNotes: {
     title: "Notes and tags",
-    text: "<b>Your notes</b> is for what you want to remember: a lyric idea, who it is for, what still needs fixing. <b>Tags</b> are your own words, separated by commas. Both stay in Scanner; the project file itself is not touched.",
+    text: "<b>Your notes</b> is for what you want to remember: a lyric idea, who it is for, what still needs fixing. <b>Tags</b> are your own words, separated by commas. Both stay in DAWScanner; the project file itself is not touched.",
   },
   projectPlay: {
     title: "Play the project itself",
@@ -250,7 +250,7 @@ const GUIDE = {
   },
   projectRender: {
     title: "The render",
-    text: "A render is the whole song as one audio file. Scanner plays the one next to the project, or one it made itself. <b>Raw render</b> makes one with only what was recorded and played — no plugins, no FL effects or EQ, every insert straight to the master. <b>Full via FL Studio</b> lets FL render it with every effect, exactly as in FL. <b>Link a render…</b> picks a file of your own. With a render you also get <b>A/B</b> to compare versions and the <b>waveform</b>.",
+    text: "A render is the whole song as one audio file. DAWScanner plays the one next to the project, or one it made itself. <b>Raw render</b> makes one with only what was recorded and played — no plugins, no FL effects or EQ, every insert straight to the master. <b>Full via FL Studio</b> lets FL render it with every effect, exactly as in FL. <b>Link a render…</b> picks a file of your own. With a render you also get <b>A/B</b> to compare versions and the <b>waveform</b>.",
   },
   tracks: {
     title: "Separate tracks",
@@ -270,11 +270,11 @@ const GUIDE = {
   },
   renderMenu: {
     title: "Render many at once",
-    text: "<b>Render…</b> above the list makes audio for many projects in one go: <b>Projects without audio</b>, <b>Everything in this list again</b>, <b>The selected projects</b>, or the selected ones <b>full via FL Studio</b>. Scanner's own renders are raw; with FL Studio every effect is in, and FL opens and closes by itself for each project.",
+    text: "<b>Render…</b> above the list makes audio for many projects in one go: <b>Projects without audio</b>, <b>Everything in this list again</b>, <b>The selected projects</b>, or the selected ones <b>full via FL Studio</b>. DAWScanner's own renders are raw; with FL Studio every effect is in, and FL opens and closes by itself for each project.",
   },
   renderHow: {
     title: "Raw or full",
-    text: "Two kinds of render. <b>Raw</b> is made by Scanner itself, in the background: only what was recorded and played, every insert straight to the master — handy for raw vocals or to hear a project quickly. <b>Full</b> goes through FL Studio and sounds exactly like FL, effects and plugins included; FL has to be closed when it starts. Logic Pro cannot render from the command line, so for Logic Scanner mixes the audio regions itself, with or without plugins. Your project file never changes: Scanner always renders from a copy.",
+    text: "Two kinds of render. <b>Raw</b> is made by DAWScanner itself, in the background: only what was recorded and played, every insert straight to the master — handy for raw vocals or to hear a project quickly. <b>Full</b> goes through FL Studio and sounds exactly like FL, effects and plugins included; FL has to be closed when it starts. Logic Pro cannot render from the command line, so for Logic DAWScanner mixes the audio regions itself, with or without plugins. Your project file never changes: DAWScanner always renders from a copy.",
   },
   renderQueue: {
     title: "Queue",
@@ -282,7 +282,7 @@ const GUIDE = {
   },
   review: {
     title: "Review",
-    text: "<b>Review this list</b> (or <b>Review</b> in the menu) goes through the list one project at a time. Listen, press <b>1–9</b> for the label with that number, or <b>→</b> to skip; <b>Esc</b> stops. Scanner also asks for a new look at projects you keep opening, or that you have not judged for two months.",
+    text: "<b>Review this list</b> (or <b>Review</b> in the menu) goes through the list one project at a time. Listen, press <b>1–9</b> for the label with that number, or <b>→</b> to skip; <b>Esc</b> stops. DAWScanner also asks for a new look at projects you keep opening, or that you have not judged for two months.",
   },
   players: {
     title: "Two players",
@@ -290,7 +290,7 @@ const GUIDE = {
   },
   setFolders: {
     title: "Folders",
-    text: "<b>Project folders</b>: where your FL Studio and Logic projects live, one per line — a local folder or a mounted share. <b>Sample libraries</b> help Scanner recognise missing samples. <b>Path mappings</b> translate the paths of another computer, such as a Windows drive, to folders on this one. <b>Access</b> shows whether the app can reach all of it, with <b>Check again</b>. After saving, the scan starts by itself.",
+    text: "<b>Project folders</b>: where your FL Studio and Logic projects live, one per line — a local folder or a mounted share. <b>Sample libraries</b> help DAWScanner recognise missing samples. <b>Path mappings</b> translate the paths of another computer, such as a Windows drive, to folders on this one. <b>Access</b> shows whether the app can reach all of it, with <b>Check again</b>. After saving, the scan starts by itself.",
   },
   setScanning: {
     title: "Scanning",
@@ -298,7 +298,7 @@ const GUIDE = {
   },
   setSharing: {
     title: "Sharing",
-    text: "<b>Export folder</b> is where zips land. <b>Your name</b> goes into every zip, so the other Scanner shows who sent it. <b>Email to</b> is the address your zips usually go to — the WeTransfer window gets it filled in. <b>Music you share</b> decides whether others may change the tracklist of an album you send, and <b>Contact cards…</b> keeps the people you send to.",
+    text: "<b>Export folder</b> is where zips land. <b>Your name</b> goes into every zip, so the other DAWScanner shows who sent it. <b>Email to</b> is the address your zips usually go to — the WeTransfer window gets it filled in. <b>Music you share</b> decides whether others may change the tracklist of an album you send, and <b>Contact cards…</b> keeps the people you send to.",
   },
   setPlugins: {
     title: "Plugins",
@@ -310,19 +310,19 @@ const GUIDE = {
   },
   setBackups: {
     title: "Backups and support",
-    text: "Your labels, favorites, reviews and notes live only in Scanner's index file. A copy is made once a week; <b>Back up now</b> makes one straight away, <b>Make a backup</b> saves a file you can keep elsewhere and <b>Restore…</b> puts one back. <b>Compact the index</b> wins back space, <b>Sound settings</b> picks your speakers, and <b>Save support report</b> collects what is needed when something goes wrong.",
+    text: "Your labels, favorites, reviews and notes live only in DAWScanner's index file. A copy is made once a week; <b>Back up now</b> makes one straight away, <b>Make a backup</b> saves a file you can keep elsewhere and <b>Restore…</b> puts one back. <b>Compact the index</b> wins back space, <b>Sound settings</b> picks your speakers, and <b>Save support report</b> collects what is needed when something goes wrong.",
   },
   selectionManual: {
     title: "Selecting projects",
     text: "Tick the box in front of a project to select it — hold <b>Shift</b> for a whole range, or use the box in the table header for the whole page. A bar then appears for all of them at once: give a <b>label</b>, <b>★ Favorite</b>, <b>Render</b>, or <b>Release…</b> to plan a release with them. <b>✕</b> clears the selection.",
   },
   onboarding: {
-    title: "Welcome to Scanner",
-    text: "Scanner is set up and is reading your folders now. Want a short tour past every page? Everything is also in the <b>manual</b>, under Settings → <b>Manual</b>: every step there is clickable and shows you the spot in the app, and ☆ keeps the steps you need often at the top.",
+    title: "Welcome to DAWScanner",
+    text: "DAWScanner is set up and is reading your folders now. Want a short tour past every page? Everything is also in the <b>manual</b>, under Settings → <b>Manual</b>: every step there is clickable and shows you the spot in the app, and ☆ keeps the steps you need often at the top.",
   },
   sendWeTransfer: {
     title: "WeTransfer",
-    text: "In a project, the tab <b>Send &amp; share</b> holds <b>Send with WeTransfer</b> — lit up here. Scanner makes the zip, opens WeTransfer in your browser, fills in the address under <b>Email to</b> and selects the zip in the Finder, so you only drag it onto the page. <b>Make ZIP</b> only makes the zip, and <b>Share live</b> lets the other producer listen while you are both online.",
+    text: "In a project, the tab <b>Send &amp; share</b> holds <b>Send with WeTransfer</b> — lit up here. DAWScanner makes the zip, opens WeTransfer in your browser, fills in the address under <b>Email to</b> and selects the zip in the Finder, so you only drag it onto the page. <b>Make ZIP</b> only makes the zip, and <b>Share live</b> lets the other producer listen while you are both online.",
   },
   renderStudio: {
     title: "Render studio",
@@ -334,7 +334,7 @@ const GUIDE = {
   },
   renderOptions: {
     title: "2 · What you want",
-    text: "Choose one box; it counts for every project you ticked. <b>Whole song · raw</b>: only what was recorded and played, made by Scanner. <b>Whole song · with effects</b>: FL Studio renders it itself, exactly as in FL. <b>Logic · with plugins</b> for Logic projects. <b>Separate tracks · raw</b> and <b>Separate tracks · with effects</b>: every mixer track solo as its own wav — for one FL project you pick the tracks, for more every track that plays. <b>Stems for another DAW</b>: a wet and a dry FLAC per insert. A box that does not fit your choice says why.",
+    text: "Choose one box; it counts for every project you ticked. <b>Whole song · raw</b>: only what was recorded and played, made by DAWScanner. <b>Whole song · with effects</b>: FL Studio renders it itself, exactly as in FL. <b>Logic · with plugins</b> for Logic projects. <b>Separate tracks · raw</b> and <b>Separate tracks · with effects</b>: every mixer track solo as its own wav — for one FL project you pick the tracks, for more every track that plays. <b>Stems for another DAW</b>: a wet and a dry FLAC per insert. A box that does not fit your choice says why.",
   },
   renderTracksPage: {
     title: "Separate tracks, solo",
@@ -342,13 +342,13 @@ const GUIDE = {
   },
   renderDest: {
     title: "3 · Save to",
-    text: "Choose the folder where your renders should land: <b>Choose a folder…</b>. Every finished render is then copied there with a readable name, like <b>Song - raw.wav</b>; separate tracks and stems get a folder of their own. Nothing is ever overwritten. <b>Open</b> shows the folder, and <b>✕</b> stops the copies. Scanner keeps its own copy too, for the player.",
+    text: "Choose the folder where your renders should land: <b>Choose a folder…</b>. Every finished render is then copied there with a readable name, like <b>Song - raw.wav</b>; separate tracks and stems get a folder of their own. Nothing is ever overwritten. <b>Open</b> shows the folder, and <b>✕</b> stops the copies. DAWScanner keeps its own copy too, for the player.",
   },
 };
 
 const TOUR = [
-  { center: true, title: "Welcome to Scanner",
-    text: "Scanner finds every FL Studio and Logic project on your disks and puts them in one place: listen, judge, clean up, plan and send. This tour walks past every page and shows what each one is for. Skip ahead whenever you like; you can take it again from Settings." },
+  { center: true, title: "Welcome to DAWScanner",
+    text: "DAWScanner finds every FL Studio and Logic project on your disks and puts them in one place: listen, judge, clean up, plan and send. This tour walks past every page and shows what each one is for. Skip ahead whenever you like; you can take it again from Settings." },
   { center: true, key: "local" },
   { target: '[data-help="library"]', key: "library" },
   { target: ".sidebar", key: "infoDots", pulseInfo: true },
@@ -426,17 +426,17 @@ const PAGE_LABELS = {
 /* Per pagina één uitgebreide intro: die staat in de ⓘ van de pagina en opent
    de paginarondleiding van die pagina. */
 const PAGE_INTROS = {
-  "all": "Everything Scanner found, one row per project with name, BPM, plugins, label, samples, size and date. In the top bar: <b>Scan</b>, <b>Settings</b>, the search field with <b>✕</b> to clear it, and <b>Sort</b>. Above the list: <b>Fix samples…</b> when samples are missing, <b>Render…</b> (opens the render studio with your selection, or with the projects without audio), <b>Review this list</b>, <b>Hide autosaves</b>, <b>Group by category</b>, <b>Collapse all</b> and <b>Columns</b>. Each row has a checkbox, a star, <b>▶</b> to play (the render, or the project itself) and <b>↗</b> to open it; double-click opens it too and a right-click shows every action. Tick rows and a bar appears with <b>★ Favorite</b>, <b>Render</b>, <b>Release…</b> and <b>✕</b>; the pager below the list moves between pages, and Review has its own card with <b>List</b> and <b>✕</b>.",
+  "all": "Everything DAWScanner found, one row per project with name, BPM, plugins, label, samples, size and date. In the top bar: <b>Scan</b>, <b>Settings</b>, the search field with <b>✕</b> to clear it, and <b>Sort</b>. Above the list: <b>Fix samples…</b> when samples are missing, <b>Render…</b> (opens the render studio with your selection, or with the projects without audio), <b>Review this list</b>, <b>Hide autosaves</b>, <b>Group by category</b>, <b>Collapse all</b> and <b>Columns</b>. Each row has a checkbox, a star, <b>▶</b> to play (the render, or the project itself) and <b>↗</b> to open it; double-click opens it too and a right-click shows every action. Tick rows and a bar appears with <b>★ Favorite</b>, <b>Render</b>, <b>Release…</b> and <b>✕</b>; the pager below the list moves between pages, and Review has its own card with <b>List</b> and <b>✕</b>.",
   "favorites": "Only the projects you starred, in the same table — so the same buttons: <b>Scan</b>, <b>Settings</b>, the search field with <b>✕</b>, <b>Sort</b>, <b>Fix samples…</b> when something is missing, <b>Render…</b>, <b>Review this list</b>, <b>Hide autosaves</b>, <b>Group by category</b>, <b>Collapse all</b>, <b>Columns</b>, the star and play buttons on each row, the selection bar with <b>★ Favorite</b>, <b>Render</b>, <b>Release…</b> and <b>✕</b>, and the pager. <b>Review</b> and <b>Shuffle</b> in the sidebar start from this list too.",
   "folders": "Every project folder as a card, biggest first, with the number of projects and how much audio it holds. Buttons: <b>Sort</b> (size, audio size, projects, recent, name), <b>Measure sizes</b> to read every file again, <b>← All projects</b> to go back, and the pager to move through the folders. Click a card to see only that folder's projects.",
   "albums": "Every project folder as an album, with how many tracks it has and how many are still unjudged. Buttons: <b>Sort</b> (recent, name, tracks, unjudged), <b>Search album…</b>, <b>← All projects</b>, <b>Review</b> on a card to judge its tracks in name order, and the pager below the list.",
   "insights": "The numbers behind the library: totals, how much has a render, how projects spread over BPM and months, which labels and tags you use and which samples are missing. Two buttons: <b>Refresh</b> to recalculate after a scan, and <b>← All projects</b> to go back.",
   "relax": "Shuffle plays one random project at a time — only ones with sound. Buttons: <b>Start shuffle</b> and <b>Next automatically</b> before it starts; while it plays <b>Next →</b>, <b>Stop</b>, <b>Open in FL Studio</b>, <b>Tailscale share</b>, <b>★ Favorite</b>, the <b>List</b> menu and <b>Continue automatically</b>; the equalizer has <b>Bands</b>, <b>Bass boost</b>, <b>Flat</b> and <b>Gain</b>; <b>← All projects</b> goes back. <b>Space</b> plays, <b>→</b> skips, <b>F</b> stars and <b>Esc</b> stops.",
-  "shared": "Two directions. Buttons: <b>Export folder</b> and <b>⇣ Open a received zip…</b> at the top; <b>Browse their library</b>, <b>Add selected</b> and <b>Add all</b> for the other Scanner's projects; <b>Rows</b>, <b>Cards</b>, <b>Compact</b>, <b>Smaller cards</b> and <b>Collapse groups</b> to change the view; the filter chips <b>All</b>, <b>Only FL</b>, <b>Only Logic</b>, <b>New</b>, <b>With a note</b> and <b>Unopened</b>; and with a selection the bar with <b>Label</b>, <b>Apply</b>, <b>Reveal</b> and <b>Clear</b>. Received and Sent each list their own items.",
+  "shared": "Two directions. Buttons: <b>Export folder</b> and <b>⇣ Open a received zip…</b> at the top; <b>Browse their library</b>, <b>Add selected</b> and <b>Add all</b> for the other DAWScanner's projects; <b>Rows</b>, <b>Cards</b>, <b>Compact</b>, <b>Smaller cards</b> and <b>Collapse groups</b> to change the view; the filter chips <b>All</b>, <b>Only FL</b>, <b>Only Logic</b>, <b>New</b>, <b>With a note</b> and <b>Unopened</b>; and with a selection the bar with <b>Label</b>, <b>Apply</b>, <b>Reveal</b> and <b>Clear</b>. Received and Sent each list their own items.",
   "music": "An album is your own tracklist. Buttons: <b>⇧ Share a selection…</b>, <b>⇣ Open received…</b> and <b>+ New album</b>; the tabs <b>Your albums</b> and <b>Shared with you</b>; inside an album <b>▶ Play</b>, <b>Let them edit</b>, <b>Make zip</b>, <b>Edit</b>, <b>Delete</b>, <b>+ Add music…</b>, <b>From library</b>, <b>+ Cover…</b>, <b>Add note</b>, <b>+ Video…</b>, <b>Open whiteboard</b> and per track <b>↑</b>, <b>↓</b> and <b>✕</b>; the player bar has <b>⏮</b>, <b>▶</b>, <b>⏭</b>, the seek bar and <b>✕</b>.",
   "releases": "Everything you plan to put out. Buttons: <b>+ Plan a release</b> (it needs a selection from the list), <b>← All projects</b>, <b>‹</b> and <b>›</b> for the month, <b>Today</b>, the chips on the calendar, and on every release card the status menu (<b>Planned</b>, <b>Uploaded</b>, <b>Released</b>) and <b>Export</b>. In the dialog: <b>Export and continue</b> writes the release folder and opens the distributor's upload page, <b>Save</b> keeps the plan and <b>Cancel</b> closes it.",
-  "synced": "Projects you picked from another Scanner's library. Buttons: <b>Search synced projects…</b>, <b>Browse their library…</b> to add more, <b>Remove all</b> to clear the list, and <b>← All projects</b>. Nothing on the other computer changes.",
-  "missing": "The list, filtered to projects whose samples Scanner cannot find, grouped by file name. The usual list buttons are here too — <b>Scan</b>, search, <b>Sort</b>, <b>Render…</b>, <b>Review this list</b>, <b>Columns</b> and the pager. For the samples themselves: <b>Fix samples…</b> opens the dialog, <b>Choose folder…</b> (or <b>Change folder…</b>) links one name, and <b>Link a library…</b> fixes every missing name in one folder at once.",
+  "synced": "Projects you picked from another DAWScanner's library. Buttons: <b>Search synced projects…</b>, <b>Browse their library…</b> to add more, <b>Remove all</b> to clear the list, and <b>← All projects</b>. Nothing on the other computer changes.",
+  "missing": "The list, filtered to projects whose samples DAWScanner cannot find, grouped by file name. The usual list buttons are here too — <b>Scan</b>, search, <b>Sort</b>, <b>Render…</b>, <b>Review this list</b>, <b>Columns</b> and the pager. For the samples themselves: <b>Fix samples…</b> opens the dialog, <b>Choose folder…</b> (or <b>Change folder…</b>) links one name, and <b>Link a library…</b> fixes every missing name in one folder at once.",
   "duplicates": "The same file in more than one place, grouped by content. Buttons: <b>← All projects</b>, <b>Move copies to trash</b> per group (with a manifest so you can put them back), and the pager to walk through the groups.",
   "cleanup": "Audio that sits in no timeline. Buttons: <b>Analyze</b> to read your <code>.flp</code> files, <b>← All projects</b>, the search field, <b>At least</b> (size), <b>Sort</b>, <b>Group per project</b>, <b>Select all shown</b> (or <b>Clear selection</b>) and <b>Move to trash</b>; in the trash <b>Empty the trash</b>, and per file <b>▶</b>, <b>Restore</b>, <b>Delete</b> or per batch <b>Restore all</b> / <b>Delete all</b>.",
   "audio": "Every mp3 and wav, longest first. Buttons: <b>Scan audio</b> to read the lengths, <b>← All projects</b>, the <b>Minimum length</b> slider, <b>▶</b> on a row to play it, and the pager below the list.",
@@ -855,7 +855,7 @@ function initEmptyPageTours() {
 
 /* ------------------------------------------------------------ handleiding */
 
-/* De handleiding: elke stap van Scanner, per hoofdstuk, in Instellingen →
+/* De handleiding: elke stap van DAWScanner, per hoofdstuk, in Instellingen →
    Handleiding. Een klik op een stap laat hem zien in de app zelf (dezelfde
    kaart als de rondleiding), met Volgende en Terug door de rest van het
    hoofdstuk. De rondleiding bij de eerste start blijft zoals hij is.

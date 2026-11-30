@@ -1,6 +1,6 @@
 # Knowledge graph — Scanur
 
-> Automatisch gegenereerd uit de code op **2026-11-30 14:40:09** door `knowledge-graph/scan_graph.py`.
+> Automatisch gegenereerd uit de code op **2026-11-30 14:49:14** door `knowledge-graph/scan_graph.py`.
 > Verversen: `python3 knowledge-graph/scan_graph.py` of de **Refresh**-knop in de viewer.
 > Handgeschreven en dus bewaard bij een refresh: `knowledge-graph/decisions.json` en `knowledge-graph/architecture.json`.
 

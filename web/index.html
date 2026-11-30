@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Scanner</title>
+<title>DAWScanner</title>
 <script>
   // Zet de interfacekeuze al vóór de eerste tekening, zodat "Fixed" niet eerst
   // nog even scrollend opflakkert.
@@ -19,7 +19,7 @@
 <header class="topbar">
   <button type="button" class="brand" id="homeBtn" title="Back to all projects" aria-label="Back to all projects">
     <span class="brand-mark">FL</span>
-    <span class="brand-text"><b>Scanner</b></span>
+    <span class="brand-text"><b>DAWScanner</b></span>
   </button>
   <button type="button" class="btn btn-ghost topbar-menu" id="menuBtn" aria-expanded="false" aria-controls="sidebar" title="Show or hide the menu">
     <span class="topbar-menu-ico" aria-hidden="true">☰</span>
@@ -101,7 +101,7 @@
     <nav class="side-nav" aria-label="Main">
       <div class="side-section" data-help="library">
         <h3 class="side-heading">Library</h3>
-        <button class="side-item active" data-view="all" title="Every FL Studio and Logic project Scanner found">
+        <button class="side-item active" data-view="all" title="Every FL Studio and Logic project DAWScanner found">
           <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9h17M3.5 14h17M9 4v16"/></svg></span><span>All projects</span><span class="count" id="countAll">0</span>
         </button>
         <button class="side-item" data-view="favorites" title="Projects you starred">
@@ -167,7 +167,7 @@
         <button type="button" class="side-item" id="reviewNav" title="Go through the projects in the list one by one and give each a label">
           <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>Review</span>
         </button>
-        <button class="side-item" data-view="relax" title="Scanner plays your projects in random order">
+        <button class="side-item" data-view="relax" title="DAWScanner plays your projects in random order">
           <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4l3 3-3 3M19 7H8.5a4.5 4.5 0 0 0 0 9H9M8 20l-3-3 3-3M5 17h10.5a4.5 4.5 0 0 0 0-9H15"/></svg></span><span>Shuffle</span>
         </button>
       </div>
@@ -182,13 +182,13 @@
         <button class="side-item" data-view="releases" title="Plan releases, tracks and upload deadlines">
           <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><span>Release agenda</span><span class="count" id="countReleases"></span>
         </button>
-        <button class="side-item" data-view="synced" title="Projects you picked from the other Scanner's library — a list of its own">
+        <button class="side-item" data-view="synced" title="Projects you picked from the other DAWScanner's library — a list of its own">
           <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-4.5M4 13a8 8 0 0 0 14.5 4.5M5 3v4h4M19 21v-4h-4"/></svg></span><span>Synced</span><span class="count" id="countSynced"></span>
         </button>
       </div>
       <div class="side-section" data-help="cleanup">
         <h3 class="side-heading">Clean up</h3>
-        <button class="side-item" data-view="missing" title="Projects with samples Scanner cannot find">
+        <button class="side-item" data-view="missing" title="Projects with samples DAWScanner cannot find">
           <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke-dasharray="3 2.6"/><path d="M12 8v5M12 16v.5"/></svg></span><span>Missing samples</span><span class="count" id="countMissing">0</span>
         </button>
         <button class="side-item" data-view="duplicates" title="The same file in more than one place">
@@ -375,7 +375,7 @@
         <div class="scan-track"><i id="cleanupFill"></i></div>
         <span class="muted" id="cleanupPhase"></span>
       </div>
-      <p class="folder-hint" id="cleanupHint">Not analyzed yet. Click <strong>Analyze</strong>; Scanner reads your <code>.flp</code> files and looks for audio clips that sit in no arrangement. Nothing moves until you send a selection to the trash yourself.</p>
+      <p class="folder-hint" id="cleanupHint">Not analyzed yet. Click <strong>Analyze</strong>; DAWScanner reads your <code>.flp</code> files and looks for audio clips that sit in no arrangement. Nothing moves until you send a selection to the trash yourself.</p>
       <div class="cleanup-stats" id="cleanupStats" hidden></div>
 
       <div class="cleanup-toolbar" id="cleanupToolbar" hidden>
@@ -580,23 +580,23 @@
         <div>
           <div class="eyebrow">Send &amp; receive</div>
           <h1>Shared projects</h1>
-          <p class="muted">Projects other producers sent you, and the zips you made to send back. Hand a zip over through WeTransfer, or send it straight to the other Scanner over Tailscale — nothing goes through a cloud. A received zip is unpacked into your inbox folder and lands in the library with its samples linked.</p>
+          <p class="muted">Projects other producers sent you, and the zips you made to send back. Hand a zip over through WeTransfer, or send it straight to the other DAWScanner over Tailscale — nothing goes through a cloud. A received zip is unpacked into your inbox folder and lands in the library with its samples linked.</p>
         </div>
         <div class="folder-actions">
           <button type="button" class="btn btn-ghost" id="sharedExportFolder" title="Open the folder where the zips you made are kept">Export folder</button>
-          <button type="button" class="btn btn-primary" id="receiveBtn" title="Open a project someone sent you as a Scanner zip (for example through WeTransfer)">⇣ Open a received zip…</button>
+          <button type="button" class="btn btn-primary" id="receiveBtn" title="Open a project someone sent you as a DAWScanner zip (for example through WeTransfer)">⇣ Open a received zip…</button>
         </div>
       </div>
       <div class="peer-card" id="sharedPeer"></div>
-      <section class="peer-library" id="peerLibrary" aria-label="The other Scanner's library">
+      <section class="peer-library" id="peerLibrary" aria-label="The other DAWScanner's library">
         <div class="peer-library-head">
           <div>
             <h3 class="page-sub">Their library</h3>
-            <p class="hint" id="peerLibraryHint">Browse the connected Scanner's projects and pick what goes into your own synced list. Only the details come over — no files and no paths.</p>
+            <p class="hint" id="peerLibraryHint">Browse the connected DAWScanner's projects and pick what goes into your own synced list. Only the details come over — no files and no paths.</p>
           </div>
           <div class="folder-actions">
             <input type="search" id="peerSearch" class="album-search" placeholder="Filter their projects…" aria-label="Filter their library" autocomplete="off">
-            <button type="button" class="btn btn-primary btn-mini" id="peerBrowseBtn" title="Ask the connected Scanner for their project list">Browse their library</button>
+            <button type="button" class="btn btn-primary btn-mini" id="peerBrowseBtn" title="Ask the connected DAWScanner for their project list">Browse their library</button>
           </div>
         </div>
         <div class="peer-library-actions">
@@ -605,7 +605,7 @@
           <span id="peerSelectionCount" class="muted small"></span>
         </div>
         <ul id="peerList" class="page-list"></ul>
-        <p class="hint" id="peerEmpty" hidden>Nothing to show yet. Connect a Scanner and press Browse their library.</p>
+        <p class="hint" id="peerEmpty" hidden>Nothing to show yet. Connect a DAWScanner and press Browse their library.</p>
       </section>
 
       <h3 class="page-sub">Received <span class="count" id="countReceived"></span></h3>
@@ -675,7 +675,7 @@
         <div>
           <div class="eyebrow">Share &amp; receive</div>
           <h1>Synced projects</h1>
-          <p class="muted">Projects you picked from another Scanner's library. They stay in this list — separate from your own projects — until you remove them. Nothing is copied: only the details came over.</p>
+          <p class="muted">Projects you picked from another DAWScanner's library. They stay in this list — separate from your own projects — until you remove them. Nothing is copied: only the details came over.</p>
         </div>
         <div class="folder-actions">
           <input type="search" id="syncedSearch" class="album-search" placeholder="Search synced projects…" aria-label="Search synced projects" autocomplete="off">
@@ -684,7 +684,7 @@
       </div>
       <div class="synced-actions">
         <button type="button" class="btn btn-ghost btn-mini" id="syncedBrowse">Browse their library…</button>
-        <button type="button" class="btn btn-ghost btn-mini" id="syncedRemoveAll" title="Remove everything synced from this Scanner">Remove all</button>
+        <button type="button" class="btn btn-ghost btn-mini" id="syncedRemoveAll" title="Remove everything synced from this DAWScanner">Remove all</button>
       </div>
       <ul id="syncedList" class="page-list"></ul>
       <p class="hint" id="syncedEmpty" hidden></p>
@@ -695,7 +695,7 @@
         <div>
           <div class="eyebrow">Render</div>
           <h1>Render studio</h1>
-          <p class="muted">Tick the projects on the left, choose what you want on the right, and press Render. Scanner works through them one by one in the background — you can keep working. Your project files never change.</p>
+          <p class="muted">Tick the projects on the left, choose what you want on the right, and press Render. DAWScanner works through them one by one in the background — you can keep working. Your project files never change.</p>
         </div>
         <div class="folder-actions">
           <button type="button" class="btn btn-ghost" id="renderBack">← All projects</button>
@@ -775,7 +775,7 @@
               <span class="studio-dest-path" id="renderDestPath"></span>
               <button type="button" class="btn btn-ghost btn-mini" id="renderDestPick">Choose a folder…</button>
               <button type="button" class="btn btn-ghost btn-mini" id="renderDestOpen" title="Open the folder where your renders land">Open</button>
-              <button type="button" class="icon-btn studio-dest-reset" id="renderDestReset" hidden title="Only Scanner's own folder" aria-label="Only Scanner's own folder">✕</button>
+              <button type="button" class="icon-btn studio-dest-reset" id="renderDestReset" hidden title="Only DAWScanner's own folder" aria-label="Only DAWScanner's own folder">✕</button>
             </div>
             <p class="hint" id="renderDestHint"></p>
           </section>
@@ -824,7 +824,7 @@
         <div>
           <div class="eyebrow">Release planning</div>
           <h1>Release agenda</h1>
-          <p class="muted">Plan singles, EPs and albums with the tracks you want to put out: finished bounces from your music library and projects that are still in the making. Give each track its phase, note who writes on it and what share they have, and Scanner keeps the upload deadline in view. A release can be saved long before anything is exported.</p>
+          <p class="muted">Plan singles, EPs and albums with the tracks you want to put out: finished bounces from your music library and projects that are still in the making. Give each track its phase, note who writes on it and what share they have, and DAWScanner keeps the upload deadline in view. A release can be saved long before anything is exported.</p>
         </div>
         <div class="folder-actions">
           <button type="button" class="btn btn-primary" id="releaseNew" title="Tick the finished tracks in the list first, then plan them here">+ Plan a release</button>
@@ -850,7 +850,7 @@
         <div>
           <div class="eyebrow">Share &amp; receive</div>
           <h1>Music albums</h1>
-          <p class="muted">Make an album from your own bounces and demos — mp3, wav, aiff, flac — put them in order, and send the whole thing as one zip. Hand that zip over through WeTransfer, or send it straight to the other Scanner over Tailscale. Music another producer sends you lands under <b>Shared with you</b>: listen first, then put those songs in an album together. Nothing is uploaded: everything becomes a zip in your export folder.</p>
+          <p class="muted">Make an album from your own bounces and demos — mp3, wav, aiff, flac — put them in order, and send the whole thing as one zip. Hand that zip over through WeTransfer, or send it straight to the other DAWScanner over Tailscale. Music another producer sends you lands under <b>Shared with you</b>: listen first, then put those songs in an album together. Nothing is uploaded: everything becomes a zip in your export folder.</p>
         </div>
         <div class="folder-actions">
           <button type="button" class="btn btn-ghost" id="musicShareBtn" title="Pick songs and put them in one zip for someone else">⇧ Share a selection…</button>
@@ -974,7 +974,7 @@
           <label for="rootsInput">Project folders</label>
           <span class="field-actions">
             <button type="button" class="btn btn-ghost btn-mini" data-pick="rootsInput">File manager…</button>
-            <button type="button" class="btn btn-ghost btn-mini" data-browse="rootsInput" title="Browse inside Scanner">Browse…</button>
+            <button type="button" class="btn btn-ghost btn-mini" data-browse="rootsInput" title="Browse inside DAWScanner">Browse…</button>
           </span>
         </div>
         <small>One path per line. A mounted share or a local folder, for example <code>/mnt/share/FL Projects</code>.</small>
@@ -985,7 +985,7 @@
           <label for="sampleRootsInput">Sample libraries <em class="muted">(optional)</em></label>
           <span class="field-actions">
             <button type="button" class="btn btn-ghost btn-mini" data-pick="sampleRootsInput">File manager…</button>
-            <button type="button" class="btn btn-ghost btn-mini" data-browse="sampleRootsInput" title="Browse inside Scanner">Browse…</button>
+            <button type="button" class="btn btn-ghost btn-mini" data-browse="sampleRootsInput" title="Browse inside DAWScanner">Browse…</button>
           </span>
         </div>
         <small>Extra folders with samples, so missing samples are recognised. Basename matching.</small>
@@ -1021,7 +1021,7 @@
           <label for="exportDirInput">Export folder <em class="muted">(for zips)</em></label>
           <span class="field-actions">
             <button type="button" class="btn btn-ghost btn-mini" data-pick="exportDirInput">File manager…</button>
-            <button type="button" class="btn btn-ghost btn-mini" data-browse="exportDirInput" title="Browse inside Scanner">Browse…</button>
+            <button type="button" class="btn btn-ghost btn-mini" data-browse="exportDirInput" title="Browse inside DAWScanner">Browse…</button>
           </span>
         </div>
         <small>Where the zip of a project lands, ready to drag into WeTransfer. Leave it empty to keep the zip button off.</small>
@@ -1031,14 +1031,14 @@
         <div class="field-head">
           <label for="shareNameInput">Your name <em class="muted">(in projects you share)</em></label>
         </div>
-        <small>Goes into every zip you make, so the other Scanner shows who sent it.</small>
+        <small>Goes into every zip you make, so the other DAWScanner shows who sent it.</small>
         <input id="shareNameInput" type="text" maxlength="80" spellcheck="false" placeholder="e.g. Puma">
       </div>
       <div class="field setup-optional">
         <div class="field-head">
           <label for="sendEmailInput">Email to</label>
         </div>
-        <small>The address your zips usually go to. The WeTransfer window fills it in and Scanner puts it in “Email to” for you; change it there when a zip goes somewhere else.</small>
+        <small>The address your zips usually go to. The WeTransfer window fills it in and DAWScanner puts it in “Email to” for you; change it there when a zip goes somewhere else.</small>
         <input id="sendEmailInput" type="email" maxlength="120" spellcheck="false" autocomplete="email" placeholder="you@example.com">
       </div>
       <div class="field setup-optional">
@@ -1087,8 +1087,8 @@
         </div>
         <div class="path-actions">
           <button type="button" class="btn btn-ghost btn-mini" id="themesBtn" title="Choose or make a theme">◐ Themes…</button>
-          <button type="button" class="btn btn-ghost btn-mini" id="manualOpenBtn" title="Every step of Scanner, clickable, with your favorites">📖 Manual</button>
-          <button type="button" class="btn btn-ghost btn-mini" id="tourAgainBtn" title="The short tour of Scanner from the first start">Show the tour again</button>
+          <button type="button" class="btn btn-ghost btn-mini" id="manualOpenBtn" title="Every step of DAWScanner, clickable, with your favorites">📖 Manual</button>
+          <button type="button" class="btn btn-ghost btn-mini" id="tourAgainBtn" title="The short tour of DAWScanner from the first start">Show the tour again</button>
           <button type="button" class="btn btn-ghost btn-mini" id="shortcutsBtn" title="All keyboard shortcuts (?)">Keyboard shortcuts</button>
         </div>
       </div>
@@ -1113,7 +1113,7 @@
             <button type="button" class="btn btn-ghost btn-mini" id="slowPluginsForgetAll" title="Give every plugin on this list another chance in the next render">Try all again</button>
           </span>
         </div>
-        <small>These plugins froze or were too slow in an earlier render (Auto-Tune often does), so Scanner renders without them instead of getting stuck. A render with effects via FL Studio still uses them.</small>
+        <small>These plugins froze or were too slow in an earlier render (Auto-Tune often does), so DAWScanner renders without them instead of getting stuck. A render with effects via FL Studio still uses them.</small>
         <ul id="slowPluginsList" class="slow-plugins"></ul>
       </div>
       </section>
@@ -1151,7 +1151,7 @@
             <button type="button" class="btn btn-ghost btn-mini" id="soundSettingsBtn" title="Open this computer's sound settings to pick an input or output">Sound settings</button>
           </span>
         </div>
-        <small>Choose which interface or speakers this computer uses, without leaving the Scanner.</small>
+        <small>Choose which interface or speakers this computer uses, without leaving the DAWScanner.</small>
       </div>
       <div class="field setup-optional">
         <div class="field-head">
@@ -1164,7 +1164,7 @@
       </div>
       </section>
       <section class="settings-pane" id="settingsPaneManual" data-settings-pane="manual" role="tabpanel" aria-labelledby="settingsTabManual" hidden>
-        <p class="hint">Everything Scanner can do, step by step. Click a step to see it in the app itself; ☆ puts it among your favorites at the top.</p>
+        <p class="hint">Everything DAWScanner can do, step by step. Click a step to see it in the app itself; ☆ puts it among your favorites at the top.</p>
         <input type="search" id="manualSearch" class="manual-search" placeholder="Search the manual…" aria-label="Search the manual" autocomplete="off">
         <div id="manualList" class="manual-list"></div>
       </section>
@@ -1351,7 +1351,7 @@
       <button type="button" class="icon-btn" id="wetransferClose" aria-label="Close">✕</button>
     </div>
     <div class="dialog-body">
-      <p class="hint">WeTransfer opens in your browser. Scanner puts this address in “Email to” when Safari or Chrome allows it and copies it to your clipboard; the zip is selected in the Finder, so you only have to drag it onto the page.</p>
+      <p class="hint">WeTransfer opens in your browser. DAWScanner puts this address in “Email to” when Safari or Chrome allows it and copies it to your clipboard; the zip is selected in the Finder, so you only have to drag it onto the page.</p>
       <label class="field"><span>Email to</span>
         <input id="wetransferEmail" type="email" maxlength="120" autocomplete="email" spellcheck="false" placeholder="name@example.com">
       </label>
@@ -1669,7 +1669,7 @@
       <button type="button" class="icon-btn" id="releaseClose" aria-label="Close">✕</button>
     </header>
     <div class="dialog-body">
-      <p class="hint">Pick a distributor and a release date. Scanner works out when the upload has to be in, shows that distributor's rules, and writes a release folder with the catalogue, a BumaStemra sheet and your metadata.</p>
+      <p class="hint">Pick a distributor and a release date. DAWScanner works out when the upload has to be in, shows that distributor's rules, and writes a release folder with the catalogue, a BumaStemra sheet and your metadata.</p>
       <div class="release-grid">
         <label class="field">
           <span>Release name</span>
@@ -1714,7 +1714,7 @@
       <div id="releaseRules" class="release-rules"></div>
       <div class="release-buma">
         <h3>BumaStemra</h3>
-        <p id="releaseBumaText" class="hint">Register each work in MijnBumaStemra, with every writer and share. Scanner puts a ready-to-fill sheet in the release folder.</p>
+        <p id="releaseBumaText" class="hint">Register each work in MijnBumaStemra, with every writer and share. DAWScanner puts a ready-to-fill sheet in the release folder.</p>
         <a id="releaseBumaLink" href="https://bumastemra.nl/faq/hoe-meld-ik-mijn-werken-aan/" target="_blank" rel="noreferrer">Open MijnBumaStemra</a>
       </div>
       <p class="form-error" id="releaseError" hidden></p>
