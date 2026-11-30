@@ -5,23 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DAWScanner</title>
 <script>
-  // Zet de interfacekeuze al vóór de eerste tekening, zodat "Fixed" niet eerst
-  // nog even scrollend opflakkert.
+  // Voorkeuren van vóór de naamswijziging één keer overnemen: de sleutels
+  // heetten flpScanner.* of scanner.*. Zo blijven kolommen, thema en
+  // spelerinstellingen van een bestaande installatie staan.
   try {
-    // Eenmalig: voorkeuren van vóór de naamswijziging overnemen — de sleutels
-    // heetten eerder flpScanner.*, zodat kolommen, thema en spelerinstellingen
-    // van bestaande installaties blijven staan.
-    for (var i = localStorage.length - 1; i >= 0; i--) {
-      var old = localStorage.key(i);
-      if (old && old.indexOf("flpScanner.") === 0) {
-        var moved = "dawscanner." + old.slice("flpScanner.".length);
-        if (localStorage.getItem(moved) === null) {
-          localStorage.setItem(moved, localStorage.getItem(old));
-        }
-        localStorage.removeItem(old);
+    for (const old of Object.keys(localStorage)) {
+      const prefix = ["flpScanner.", "scanner."].find((name) => old.startsWith(name));
+      if (!prefix) continue;
+      const moved = "dawscanner." + old.slice(prefix.length);
+      if (localStorage.getItem(moved) === null) {
+        localStorage.setItem(moved, localStorage.getItem(old));
       }
+      localStorage.removeItem(old);
     }
   } catch (error) { /* geen opslag: dan geen migratie */ }
+  // De interfacekeuze al vóór de eerste tekening zetten, zodat "Fixed" niet
+  // eerst nog even scrollend opflakkert.
   try {
     if (localStorage.getItem("dawscanner.layout") === "fixed") {
       document.documentElement.dataset.layout = "fixed";

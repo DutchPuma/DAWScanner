@@ -22,7 +22,7 @@ from urllib.parse import urlparse
 import resources
 
 TITLE = "DAWScanner"
-# De naam waaronder de app bij de systeemwereld bekendstaat: het programmanaam
+# De naam waaronder de app bij de systeemwereld bekendstaat: de programmanaam
 # voor WebKit (zijn opslag komt daarmee in ~/.local/share/dawscanner) en de
 # WM_CLASS die de .desktop met StartupWMClass verwacht.
 APP_ID = "dawscanner"
@@ -495,11 +495,11 @@ def allow_local_microphone() -> bool:
     except Exception:  # noqa: BLE001 - geen cocoa: dan ook geen venster hier
         return False
     base = cocoa.BrowserView.BrowserDelegate
-    if getattr(base, "scanner_microphone", False):
+    if getattr(base, "dawscanner_microphone", False):
         return True
 
     class DAWScannerBrowserDelegate(base):  # type: ignore[misc, valid-type]
-        scanner_microphone = True
+        dawscanner_microphone = True
 
         def webView_requestMediaCapturePermissionForOrigin_initiatedByFrame_type_decisionHandler_(
             self, webview, origin, frame, kind, handler
