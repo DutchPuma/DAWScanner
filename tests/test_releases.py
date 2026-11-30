@@ -376,8 +376,83 @@ class ReleaseAgendaTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body)["items"], [])
 
+    def test_a_release_shows_its_own_cover_or_the_album_cover(self):
+        render = os.path.join(self.tmp.name, "one.wav")
+        with open(render, "wb") as handle:
+            handle.write(b"RIFF-one")
+        art = os.path.join(self.tmp.name, "album.png")
+        with open(art, "wb") as handle:
+            handle.write(b"\x89PNG album")
+        own = os.path.join(self.tmp.name, "own.jpg")
+        with open(own, "wb") as handle:
+            handle.write(b"\xff\xd8 own")
+        one = self.project("One", render)
+        status, body = self.call("POST", "/api/release/agenda", {
+            "name": "Ready EP", "distributor": "amuse",
+            "release_date": "2027-06-01", "project_ids": [one],
+        })
+        saved = json.loads(body)
+        self.assertIsNone(saved["cover"])
+        self.assertNotIn("cover_path", saved)
+
+        # De render staat in een muziekalbum met een hoes: die wordt geleend.
+        with indexer.session(self.db) as conn:
+            now = 1.0
+            album = conn.execute(
+                "INSERT INTO music_albums(name, created_at, updated_at) VALUES('EP', ?, ?)",
+                (now, now)).lastrowid
+            track = conn.execute(
+                "INSERT INTO music_tracks(path, name, added_at) VALUES(?, 'one.wav', ?)",
+                (render, now)).lastrowid
+            conn.execute("INSERT INTO music_album_tracks VALUES(?, ?, 0)", (album, track))
+            conn.commit()
+            indexer.music_add_asset(conn, album, "cover", art)
+        items = json.loads(self.call("GET", "/api/release/agenda")[1])["items"]
+        cover = items[0]["cover"]
+        self.assertEqual(cover["source"], "album")
+        self.assertEqual(cover["album"], "EP")
+        status, data = self.call("GET", cover["url"])
+        self.assertEqual((status, data), (200, b"\x89PNG album"))
+
+        # Een eigen hoes gaat voor, en wissen valt terug op die van het album.
+        status, body = self.call("POST", f"/api/release/agenda/{saved['id']}/cover", {"path": own})
+        self.assertEqual(status, 200, body)
+        cover = json.loads(body)["release"]["cover"]
+        self.assertEqual(cover["source"], "release")
+        status, data = self.call("GET", cover["url"])
+        self.assertEqual((status, data), (200, b"\xff\xd8 own"))
+        status, body = self.call("POST", f"/api/release/agenda/{saved['id']}/cover", {"clear": True})
+        self.assertEqual(json.loads(body)["release"]["cover"]["source"], "album")
+        status, _ = self.call("GET", f"/api/release/agenda/{saved['id']}/cover")
+        self.assertEqual(status, 404)
+
+        status, body = self.call("POST", f"/api/release/agenda/{saved['id']}/cover", {"path": render})
+        self.assertEqual(status, 400, body)
+        status, _ = self.call("POST", "/api/release/agenda/9999/cover", {"path": own})
+        self.assertEqual(status, 404)
+        self.assertTrue(os.path.isfile(own))
+
 
 class ReleaseAgendaMigrationTests(unittest.TestCase):
+    def test_an_older_release_table_gets_the_cover_column(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = os.path.join(tmp, "older.db")
+            indexer.init_db(db)
+            with indexer.session(db) as conn:
+                conn.execute("DROP TABLE release_plan_tracks")
+                conn.execute("DROP TABLE release_plans")
+                conn.execute(
+                    "CREATE TABLE release_plans (id INTEGER PRIMARY KEY, name TEXT NOT NULL, "
+                    "distributor TEXT NOT NULL, release_date TEXT NOT NULL, "
+                    "status TEXT NOT NULL DEFAULT 'planned', created_at REAL NOT NULL, "
+                    "updated_at REAL NOT NULL)")
+                conn.commit()
+            indexer.init_db(db)
+            with indexer.session(db) as conn:
+                columns = {row["name"] for row in conn.execute(
+                    "PRAGMA table_info(release_plans)")}
+                self.assertIn("cover_path", columns)
+
     def test_an_older_index_gets_the_release_tables(self):
         with tempfile.TemporaryDirectory() as tmp:
             db = os.path.join(tmp, "older.db")
@@ -394,6 +469,184 @@ class ReleaseAgendaMigrationTests(unittest.TestCase):
                 columns = {row["name"] for row in conn.execute(
                     "PRAGMA table_info(release_plans)")}
                 self.assertTrue({"name", "distributor", "release_date", "status"} <= columns)
+
+
+class ReleaseTracksAndSplitsTests(unittest.TestCase):
+    """Een release mengt bounces en projecten, met een fase en splits per nummer."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.db = os.path.join(self.tmp.name, "i.db")
+        self.server = create_server("127.0.0.1", 0, self.db)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(lambda: (self.server.shutdown(), self.server.server_close()))
+
+    def call(self, method, path, body=None):
+        import http.client
+
+        conn = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=20)
+        payload = json.dumps(body).encode() if body is not None else None
+        headers = {"Content-Type": "application/json"} if payload else {}
+        conn.request(method, path, body=payload, headers=headers)
+        response = conn.getresponse()
+        data = response.read()
+        conn.close()
+        return response.status, data
+
+    def project(self, title):
+        with indexer.session(self.db) as conn:
+            cursor = conn.execute(
+                "INSERT INTO projects(path, kind, root, name, dir, size, mtime, title) "
+                "VALUES(?, 'flp', ?, ?, ?, 0, 0, ?)",
+                (os.path.join(self.tmp.name, f"{title}.flp"), self.tmp.name,
+                 f"{title}.flp", self.tmp.name, title),
+            )
+            conn.commit()
+            return cursor.lastrowid
+
+    def track(self, title):
+        path = os.path.join(self.tmp.name, f"{title}.wav")
+        with open(path, "wb") as handle:
+            handle.write(b"RIFF-test")
+        with indexer.session(self.db) as conn:
+            return indexer.music_add_track(conn, path)["id"]
+
+    def start(self, items, **extra):
+        body = {"name": "Later EP", "distributor": "amuse",
+                "release_date": "2027-06-01", "items": items}
+        body.update(extra)
+        status, data = self.call("POST", "/api/release/agenda", body)
+        self.assertEqual(status, 201, data)
+        return json.loads(data)
+
+    def test_a_release_holds_bounces_and_projects_with_their_phase(self):
+        sketch = self.project("Sketch")
+        bounce = self.track("Bounce")
+        saved = self.start([{"kind": "project", "project_id": sketch, "status": "mix"},
+                            {"kind": "audio", "track_id": bounce}],
+                           kind="ep", artist="Puma")
+        self.assertEqual(saved["kind"], "ep")
+        self.assertEqual(saved["artist"], "Puma")
+        self.assertEqual(saved["track_count"], 2)
+        self.assertEqual([item["kind"] for item in saved["items"]], ["project", "audio"])
+        self.assertEqual([item["status"] for item in saved["items"]], ["mix", "idea"])
+        self.assertTrue(saved["items"][1]["has_render"])
+        self.assertEqual(saved["tracks"][1]["id"], bounce)
+        self.assertEqual(saved["done"], 0)
+
+        item_id = saved["items"][0]["id"]
+        status, body = self.call("PATCH", f"/api/release/agenda/{saved['id']}/items/{item_id}",
+                                 {"status": "done"})
+        self.assertEqual(status, 200, body)
+        moved = json.loads(body)
+        self.assertEqual(moved["done"], 1)
+        self.assertEqual(moved["progress"], 50)
+
+        status, _ = self.call("PATCH", f"/api/release/agenda/{saved['id']}/items/{item_id}",
+                              {"status": "nope"})
+        self.assertEqual(status, 400)
+
+    def test_a_song_can_be_added_later_and_taken_off_again(self):
+        saved = self.start([{"kind": "project", "project_id": self.project("One")}])
+        bounce = self.track("Two")
+        status, body = self.call("POST", f"/api/release/agenda/{saved['id']}/items",
+                                 {"kind": "audio", "track_id": bounce})
+        self.assertEqual(status, 201, body)
+        added = json.loads(body)
+        self.assertEqual([item["kind"] for item in added["items"]], ["project", "audio"])
+        status, body = self.call("DELETE",
+                                 f"/api/release/agenda/{saved['id']}/items/{added['items'][1]['id']}")
+        self.assertEqual(status, 200, body)
+        self.assertEqual(json.loads(body)["track_count"], 1)
+        status, _ = self.call("POST", "/api/release/agenda/9999/items",
+                              {"kind": "audio", "track_id": bounce})
+        self.assertEqual(status, 404)
+
+    def test_project_credits_travel_to_a_release_and_back(self):
+        one = self.project("One")
+        status, body = self.call("POST", f"/api/projects/{one}/credits", {"credits": [
+            {"name": "Puma", "role": "composer", "share": 60},
+            {"name": "Nina", "role": "lyricist", "share": 30},
+        ]})
+        self.assertEqual(status, 200, body)
+        credits = json.loads(body)
+        self.assertEqual((credits["total"], credits["complete"]), (90, False))
+        status, _ = self.call("POST", f"/api/projects/{one}/credits", {"credits": [{"name": "", "share": 10}]})
+        self.assertEqual(status, 400)
+        # Op een release: de credits worden de splits van dat nummer.
+        saved = self.start([{"kind": "project", "project_id": one}])
+        self.assertEqual([(s["name"], s["share"]) for s in saved["items"][0]["splits"]],
+                         [("Puma", 60), ("Nina", 30)])
+        later = self.call("POST", f"/api/release/agenda/{saved['id']}/items", {"kind": "project", "project_id": one})
+        self.assertEqual(len(json.loads(later[1])["items"][1]["splits"]), 2)
+        # Andersom: splits bij een project zonder credits worden zijn credits.
+        two = self.project("Two")
+        saved = self.start([{"kind": "project", "project_id": two}])
+        path = f"/api/release/agenda/{saved['id']}/items/{saved['items'][0]['id']}/splits"
+        self.call("POST", path, {"splits": [{"name": "Mabuto", "role": "producer", "share": 100}]})
+        with indexer.session(self.db) as conn:
+            self.assertEqual(indexer.project_credits(conn, two)["credits"][0]["name"], "Mabuto")
+        # Het BumaStemra-werkblad vult schrijvers in die er al zijn.
+        import releases
+        lines = releases._track_line(1, {"title": "One", "credits": [
+            {"name": "Puma", "role": "composer", "share": 60}, {"name": "Mabuto", "role": "producer", "share": 40}]})
+        self.assertIn("writer: Puma", lines[1])
+        self.assertTrue(any("add up to 60%" in line for line in lines))
+
+    def test_splits_are_kept_per_track_and_warn_when_they_do_not_add_up(self):
+        with indexer.session(self.db) as conn:
+            indexer.create_contact(conn, {"name": "Nina"})
+            nina = conn.execute("SELECT id FROM contacts WHERE name = 'Nina'").fetchone()[0]
+        saved = self.start([{"kind": "project", "project_id": self.project("One")}])
+        item_id = saved["items"][0]["id"]
+        path = f"/api/release/agenda/{saved['id']}/items/{item_id}/splits"
+
+        status, body = self.call("POST", path, {"splits": [
+            {"name": "Nina", "role": "producer", "share": 50, "status": "approved"},
+            {"name": "Guest", "role": "composer", "share": 40, "status": "pending"},
+        ]})
+        self.assertEqual(status, 200, body)
+        updated = json.loads(body)
+        item = updated["items"][0]
+        self.assertEqual(item["share_total"], 90)
+        self.assertFalse(item["share_ok"])
+        self.assertIn("90", item["share_warning"])
+        # De naam uit het adresboek houdt de contactkaart gekoppeld.
+        self.assertEqual(item["splits"][0]["contact_id"], nina)
+        self.assertEqual(updated["collaborators"], 2)
+        self.assertEqual(updated["splits_pending"], 1)
+        self.assertEqual(updated["share_issues"], 1)
+
+        status, body = self.call("POST", path, {"splits": [
+            {"contact_id": nina, "role": "producer", "share": 100, "status": "approved"},
+        ]})
+        self.assertEqual(status, 200, body)
+        updated = json.loads(body)
+        self.assertTrue(updated["items"][0]["share_ok"])
+        self.assertEqual(updated["items"][0]["splits"][0]["name"], "Nina")
+        self.assertEqual(updated["share_issues"], 0)
+
+        status, _ = self.call("POST", path, {"splits": [{"name": "Nina", "share": 120}]})
+        self.assertEqual(status, 400)
+
+    def test_an_album_can_be_planned_as_a_release_and_stays_linked(self):
+        bounce = self.track("Song")
+        with indexer.session(self.db) as conn:
+            album = indexer.create_music_album(conn, {"name": "Night EP", "artist": "Puma"})
+            conn.execute("INSERT INTO music_album_tracks(album_id, track_id, position) "
+                         "VALUES(?, ?, 0)", (album["id"], bounce))
+            conn.commit()
+        status, body = self.call("POST", "/api/release/agenda", {
+            "name": "Night EP", "distributor": "distrokid", "release_date": "2027-06-01",
+            "album_id": album["id"],
+        })
+        self.assertEqual(status, 201, body)
+        saved = json.loads(body)
+        self.assertEqual(saved["album_id"], album["id"])
+        self.assertEqual(saved["track_count"], 1)
+        self.assertEqual(saved["items"][0]["kind"], "audio")
+        self.assertEqual(saved["items"][0]["title"], "Song")
 
 
 if __name__ == "__main__":

@@ -55,5 +55,21 @@ class NanClipTests(unittest.TestCase):
         self.assertEqual(clips[0].length, 16)
 
 
+@unittest.skipIf(importer is None, "pyflp is not installed")
+class LenientTextTests(unittest.TestCase):
+    """Een pluginnaam uit FL op Windows (cp1252) liet de render vallen."""
+
+    def test_a_windows_plugin_name_is_read(self):
+        import construct as c
+
+        from engine.pyflp_compat import lenient_decode
+
+        self.assertEqual(lenient_decode(b"Caf\xe9", "utf8"), "Café")
+        self.assertEqual(lenient_decode("Café".encode("utf8"), "utf8"), "Café")
+        self.assertTrue(lenient_decode(b"a\x00b", "utf-16-le").startswith("a"))
+        name = c.Struct("name" / c.GreedyString("utf8")).compile()
+        self.assertEqual(name.parse(b"Transient Shap\xe9r").name, "Transient Shapér")
+
+
 if __name__ == "__main__":
     unittest.main()

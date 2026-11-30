@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scanner</title>
+<script>
+  // Zet de interfacekeuze al vóór de eerste tekening, zodat "Fixed" niet eerst
+  // nog even scrollend opflakkert.
+  try {
+    if (localStorage.getItem("flpScanner.layout") === "fixed") {
+      document.documentElement.dataset.layout = "fixed";
+    }
+  } catch (error) { /* geen opslag: de standaard blijft scrollend */ }
+</script>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -11,6 +20,15 @@
   <button type="button" class="brand" id="homeBtn" title="Back to all projects" aria-label="Back to all projects">
     <span class="brand-mark">FL</span>
     <span class="brand-text"><b>Scanner</b></span>
+  </button>
+  <button type="button" class="btn btn-ghost topbar-menu" id="menuBtn" aria-expanded="false" aria-controls="sidebar" title="Show or hide the menu">
+    <span class="topbar-menu-ico" aria-hidden="true">☰</span>
+    <span class="topbar-menu-label">Menu</span>
+  </button>
+  <button type="button" class="btn btn-ghost topbar-contacts" id="contactBookBtn" title="Contact book: the producers you share with over Tailscale">
+    <svg class="topbar-contacts-ico" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M3 1.5h9.5A1.5 1.5 0 0 1 14 3v10a1.5 1.5 0 0 1-1.5 1.5H3V13H2v-1h1V8.5H2v-1h1V4H2V3h1zm1 1V13.5h8.5a.5.5 0 0 0 .5-.5V3a.5.5 0 0 0-.5-.5zm4.25 2.25a1.75 1.75 0 1 1 0 3.5 1.75 1.75 0 0 1 0-3.5M5.5 11.5c0-1.6 1.25-2.5 2.75-2.5S11 9.9 11 11.5z"/></svg>
+    <span class="topbar-contacts-label">Contacts</span>
+    <span class="count" id="contactBookCount" hidden></span>
   </button>
   <div class="search-wrap">
     <span class="search-icon" aria-hidden="true">⌕</span>
@@ -35,7 +53,7 @@
     </select>
   </label>
   <button id="scanBtn" class="btn btn-primary"><span class="scan-glyph" aria-hidden="true">◎</span> Scan</button>
-  <button id="settingsBtn" class="btn btn-ghost" title="Settings">Settings</button>
+  <button id="settingsBtn" class="btn btn-ghost" title="Settings" aria-label="Settings"><span class="settings-ico" aria-hidden="true">⚙</span><span class="settings-label">Settings</span></button>
 </header>
 
 <div id="scanbar" class="scanbar" hidden>
@@ -79,27 +97,27 @@
   <ul id="renderQueueList" class="renderqueue-list"></ul>
 </div>
 <div class="layout">
-  <aside class="sidebar">
+  <aside class="sidebar" id="sidebar">
     <nav class="side-nav" aria-label="Main">
       <div class="side-section" data-help="library">
         <h3 class="side-heading">Library</h3>
         <button class="side-item active" data-view="all" title="Every FL Studio and Logic project Scanner found">
-          <span class="side-ico">▦</span><span>All projects</span><span class="count" id="countAll">0</span>
+          <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9h17M3.5 14h17M9 4v16"/></svg></span><span>All projects</span><span class="count" id="countAll">0</span>
         </button>
         <button class="side-item" data-view="favorites" title="Projects you starred">
-          <span class="side-ico">★</span><span>Favorites</span><span class="count" id="countFav">0</span>
+          <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg></span><span>Favorites</span><span class="count" id="countFav">0</span>
         </button>
         <button class="side-item" data-view="folders" title="Your project folders, biggest first">
-          <span class="side-ico">▤</span><span>Folders</span><span class="count" id="countFolders"></span>
+          <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></span><span>Folders</span><span class="count" id="countFolders"></span>
         </button>
         <button class="side-item" data-view="albums" title="Listen to a project folder as an album and judge it track by track">
-          <span class="side-ico">▥</span><span>Albums</span><span class="count" id="countAlbums"></span>
+          <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/></svg></span><span>Albums</span><span class="count" id="countAlbums"></span>
         </button>
         <button class="side-item" data-view="insights" title="Numbers about your whole library: BPM, folders, labels, missing samples">
-          <span class="side-ico">◔</span><span>Insights</span>
+          <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg></span><span>Insights</span>
         </button>
         <button type="button" class="side-item filters-toggle" id="filtersToggle" aria-expanded="false" aria-controls="sideFilters" title="Collections, lists, categories, plugins and BPM">
-          <span class="side-ico">☰</span><span>Lists &amp; filters</span>
+          <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg></span><span>Lists &amp; filters</span>
         </button>
       </div>
     <div class="side-filters" id="sideFilters">
@@ -138,46 +156,52 @@
     </div>
 
     <nav class="side-nav" aria-label="Tools">
+      <div class="side-section" data-help="render">
+        <h3 class="side-heading">Render</h3>
+        <button class="side-item" data-view="render" title="Render a whole song, separate tracks solo or stems, raw or with effects — all in one place">
+          <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h2l2-6 3 12 3-9 2 5 2-2h2"/></svg></span><span>Render studio</span><span class="count" id="countRender"></span>
+        </button>
+      </div>
       <div class="side-section" data-help="listen">
         <h3 class="side-heading">Listen &amp; judge</h3>
         <button type="button" class="side-item" id="reviewNav" title="Go through the projects in the list one by one and give each a label">
-          <span class="side-ico">✓</span><span>Review</span>
+          <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>Review</span>
         </button>
         <button class="side-item" data-view="relax" title="Scanner plays your projects in random order">
-          <span class="side-ico">∞</span><span>Shuffle</span>
+          <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4l3 3-3 3M19 7H8.5a4.5 4.5 0 0 0 0 9H9M8 20l-3-3 3-3M5 17h10.5a4.5 4.5 0 0 0 0-9H15"/></svg></span><span>Shuffle</span>
         </button>
       </div>
       <div class="side-section" data-help="shared">
         <h3 class="side-heading">Share &amp; receive</h3>
         <button class="side-item" data-view="shared" title="Projects you received from others and the zips you made to send">
-          <span class="side-ico">⇄</span><span>Shared projects</span><span class="count" id="countShared"></span>
+          <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13M14 5l3 3-3 3M20 16H7M10 13l-3 3 3 3"/></svg></span><span>Shared projects</span><span class="count" id="countShared"></span>
         </button>
         <button class="side-item" data-view="music" title="Music albums made from your own bounces and music other producers sent you">
-          <span class="side-ico">♫</span><span>Music albums</span><span class="count" id="countMusic"></span>
+          <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></span><span>Music albums</span><span class="count" id="countMusic"></span>
         </button>
         <button class="side-item" data-view="releases" title="Plan releases, tracks and upload deadlines">
-          <span class="side-ico">▷</span><span>Release agenda</span><span class="count" id="countReleases"></span>
+          <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><span>Release agenda</span><span class="count" id="countReleases"></span>
         </button>
         <button class="side-item" data-view="synced" title="Projects you picked from the other Scanner's library — a list of its own">
-          <span class="side-ico">⇅</span><span>Synced</span><span class="count" id="countSynced"></span>
+          <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-4.5M4 13a8 8 0 0 0 14.5 4.5M5 3v4h4M19 21v-4h-4"/></svg></span><span>Synced</span><span class="count" id="countSynced"></span>
         </button>
       </div>
       <div class="side-section" data-help="cleanup">
         <h3 class="side-heading">Clean up</h3>
         <button class="side-item" data-view="missing" title="Projects with samples Scanner cannot find">
-          <span class="side-ico">◌</span><span>Missing samples</span><span class="count" id="countMissing">0</span>
+          <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke-dasharray="3 2.6"/><path d="M12 8v5M12 16v.5"/></svg></span><span>Missing samples</span><span class="count" id="countMissing">0</span>
         </button>
         <button class="side-item" data-view="duplicates" title="The same file in more than one place">
-          <span class="side-ico">⧉</span><span>Duplicate files</span><span class="count" id="countDup">0</span>
+          <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5a1.5 1.5 0 0 0-1.5-1.5h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg></span><span>Duplicate files</span><span class="count" id="countDup">0</span>
         </button>
         <button class="side-item" data-view="cleanup" title="Audio clips in your projects that are on no timeline">
-          <span class="side-ico">⌫</span><span>Unused audio</span>
+          <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg></span><span>Unused audio</span>
         </button>
         <button class="side-item" data-view="audio" title="Every mp3 and wav, longest first — finished tracks and bounces">
-          <span class="side-ico">♪</span><span>Audio by length</span><span class="count" id="countAudio"></span>
+          <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg></span><span>Audio by length</span><span class="count" id="countAudio"></span>
         </button>
         <button class="side-item" data-view="sounds" title="Search your audio files by name with folders that start with ?">
-          <span class="side-ico">?</span><span>Sound search</span><span class="count" id="countSounds"></span>
+          <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg></span><span>Sound search</span><span class="count" id="countSounds"></span>
         </button>
       </div>
     </nav>
@@ -200,15 +224,17 @@
         <div id="activeFilters" class="chips"></div>
         <button type="button" id="samplesBtn" class="btn btn-ghost btn-mini" hidden title="Link the files behind missing samples to a folder">Fix samples…</button>
         <div class="render-menu">
-          <button type="button" id="renderMissingBtn" class="btn btn-ghost btn-mini" aria-haspopup="true" aria-expanded="false" title="Make audio for the projects in this list, or for the ones you selected">Render…</button>
+          <button type="button" id="renderMissingBtn" class="btn btn-ghost btn-mini" aria-haspopup="true" aria-expanded="false" title="Open the render studio: with the projects you selected, or with every project that has no audio yet">Render…</button>
           <div id="renderMenu" class="render-menu-list" role="menu" aria-label="Render" hidden>
             <button type="button" role="menuitem" data-render-mode="missing">Projects without audio</button>
             <button type="button" role="menuitem" data-render-mode="all">Everything in this list again</button>
             <button type="button" role="menuitem" data-render-mode="selection">The selected projects</button>
+            <button type="button" role="menuitem" data-render-mode="fl-selection" title="FL Studio renders each project itself, with every effect and plugin. FL opens and closes for every project; keep it closed meanwhile.">The selected projects, full via FL Studio</button>
           </div>
         </div>
         <button type="button" id="reviewBtn" class="btn btn-ghost btn-mini" title="Go through the projects in this list one by one and give each a label">Review this list</button>
         <button type="button" id="autosaveBtn" class="btn btn-ghost btn-mini btn-toggle" aria-pressed="false" title="Keep projects from Backup folders and files with “(autosaved …)” out of the list">Hide autosaves</button>
+        <button type="button" id="versionsBtn" class="btn btn-ghost btn-mini btn-toggle" aria-pressed="true" title="One row per song: the newest save on top, the other versions and autosaves under the “versions” badge">Group versions</button>
         <button type="button" id="groupCatsBtn" class="btn btn-ghost btn-mini btn-toggle" aria-pressed="false" title="Group the list per category, with a header you can fold open or shut">Group by category</button>
         <button type="button" id="collapseCatsBtn" class="btn btn-ghost btn-mini" hidden title="Fold every category shut, or open them all again">Collapse all</button>
         <button type="button" id="columnsBtn" class="btn btn-ghost btn-mini" title="Show, hide and move columns">Columns</button>
@@ -236,7 +262,8 @@
       <strong id="bulkCount">0 selected</strong>
       <div id="bulkLabels" class="bulk-labels"></div>
       <button type="button" id="bulkFav" class="btn btn-ghost btn-mini" title="Mark the selection as favorite">★ Favorite</button>
-      <button type="button" id="bulkRender" class="btn btn-ghost btn-mini" title="Render the selected projects with the engine">Render</button>
+      <button type="button" id="bulkRender" class="btn btn-ghost btn-mini" title="Open the selected projects in the render studio: choose how and where, then render">Render…</button>
+      <button type="button" id="bulkBeatpack" class="btn btn-ghost btn-mini" title="Put the renders of the selection in one zip, with the BPM in every file name, ready to send to an artist">Beatpack</button>
       <button type="button" id="bulkRelease" class="btn btn-ghost btn-mini" title="Choose a distributor and a release date, then write the release folder and continue to that distributor">Release…</button>
       <button type="button" id="bulkClear" class="icon-btn" aria-label="Clear the selection" title="Clear the selection">✕</button>
     </div>
@@ -534,10 +561,11 @@
             </select>
           </label>
           <input id="albumSearch" class="album-search" type="search" placeholder="Search album…" aria-label="Search album" autocomplete="off">
+          <button type="button" class="btn btn-ghost btn-mini btn-toggle" id="albumSingles" aria-pressed="false" title="Also show folders with only one project">Single-project folders</button>
           <button type="button" class="btn btn-ghost" id="albumBack">← All projects</button>
         </div>
       </div>
-      <p class="folder-hint">Every project folder is an album. <strong>Review</strong> opens the tracks of that album in name order in the review card; you continue with the next track afterwards. Autosaves do not count and copies with the same content count as one track.</p>
+      <p class="folder-hint">Every project folder with two or more projects is an album. <strong>Review</strong> opens the tracks of that album in name order in the review card; you continue with the next track afterwards. Autosaves do not count and copies with the same content count as one track.</p>
       <div id="albumList" class="album-list"></div>
       <div id="albumEmpty" class="empty" hidden></div>
       <div class="pager" id="albumPager" hidden>
@@ -662,6 +690,118 @@
       <p class="hint" id="syncedEmpty" hidden></p>
     </section>
 
+    <section id="renderPage" class="tool-page render-page" hidden aria-label="Render studio">
+      <div class="dup-hero">
+        <div>
+          <div class="eyebrow">Render</div>
+          <h1>Render studio</h1>
+          <p class="muted">Tick the projects on the left, choose what you want on the right, and press Render. Scanner works through them one by one in the background — you can keep working. Your project files never change.</p>
+        </div>
+        <div class="folder-actions">
+          <button type="button" class="btn btn-ghost" id="renderBack">← All projects</button>
+        </div>
+      </div>
+      <div class="studio">
+        <div class="studio-left">
+          <section class="studio-browser" id="renderPickCard" aria-labelledby="renderPickTitle">
+            <div class="studio-head">
+              <h2 id="renderPickTitle"><span class="render-num">1</span> Choose projects</h2>
+              <span class="muted small" id="renderTotal"></span>
+            </div>
+            <div class="studio-tools">
+              <input type="search" id="renderSearch" class="render-search" placeholder="Search by name, plugin or tag…" aria-label="Search your projects" autocomplete="off">
+              <select id="renderSort" class="studio-sort" aria-label="Sort">
+                <option value="recent">Recently changed</option>
+                <option value="name">Name</option>
+                <option value="bpm">BPM</option>
+              </select>
+            </div>
+            <div class="studio-chips" id="renderFilters" role="group" aria-label="Show">
+              <button type="button" class="studio-chip active" data-render-filter="">All</button>
+              <button type="button" class="studio-chip" data-render-filter="flp">FL Studio</button>
+              <button type="button" class="studio-chip" data-render-filter="logic">Logic</button>
+              <button type="button" class="studio-chip" data-render-filter="noaudio">No audio yet</button>
+              <button type="button" class="studio-chip" data-render-filter="favorite">★ Favorites</button>
+              <span class="studio-spacer"></span>
+              <button type="button" id="renderAutosaves" class="btn btn-ghost btn-mini btn-toggle" aria-pressed="false" title="Keep projects from Backup folders and files with “(autosaved …)” out of this list"><span class="switch" aria-hidden="true"></span>Show autosaves</button>
+            </div>
+            <div class="studio-selectbar">
+              <label class="check"><input type="checkbox" id="renderSelectAll"> <span id="renderSelectAllLabel">Select all</span></label>
+              <span class="studio-spacer"></span>
+              <span class="small" id="renderSelectedCount"></span>
+              <button type="button" class="btn btn-ghost btn-mini" id="renderClear" hidden>Clear</button>
+            </div>
+            <div class="studio-list" id="renderListBox">
+              <ul id="renderResults" class="studio-results" aria-label="Projects"></ul>
+              <div id="renderMore" class="studio-more"></div>
+            </div>
+          </section>
+          <section class="studio-block studio-tracks-card" id="renderTracksCard" aria-labelledby="renderTracksTitle" hidden>
+            <div class="studio-head">
+              <h2 id="renderTracksTitle">Tracks per project</h2>
+              <span class="muted small" id="renderTracksSummary"></span>
+              <button type="button" class="btn btn-ghost btn-mini" data-ptrack-bulk="1">All on</button>
+              <button type="button" class="btn btn-ghost btn-mini" data-ptrack-bulk="0">All off</button>
+            </div>
+            <div id="renderTracksBox" class="render-tracks" hidden>
+              <p class="hint render-tracks-hint">Open a project to choose its tracks. ▶ plays one track on its own; ▶ Whole song plays everything and lights up each track while it sounds, so you hear which is which.</p>
+              <div id="renderPreview" class="studio-preview" hidden>
+                <div class="studio-preview-head">
+                  <span class="studio-preview-dot" aria-hidden="true"></span>
+                  <span class="studio-preview-what" id="renderPreviewWhat"></span>
+                  <button type="button" class="icon-btn" id="renderPreviewClose" title="Stop listening" aria-label="Stop listening">✕</button>
+                </div>
+                <div id="renderPreviewRoot" class="pp studio-preview-player"></div>
+              </div>
+              <ul id="renderProjectTracks" class="studio-ptracks"></ul>
+              <div class="render-skip">
+                <label for="renderSkipInput"><b>Always leave out</b></label>
+                <input id="renderSkipInput" class="render-skip-input" placeholder="e.g. 1" autocomplete="off" aria-describedby="renderSkipHint">
+                <span class="hint" id="renderSkipHint">Mixer track numbers, separated by commas — for example 1 if the beat is always on track 1. Counts for every project.</span>
+              </div>
+            </div>
+          </section>
+        </div>
+        <aside class="studio-panel" id="renderPanel" aria-label="Render choices">
+          <section id="renderWhatCard" class="studio-block" aria-labelledby="renderWhatTitle">
+            <h2 id="renderWhatTitle"><span class="render-num">2</span> What do you want?</h2>
+            <p class="small studio-picked" id="renderPicked"></p>
+            <div id="renderOptions" class="render-options" role="radiogroup" aria-label="What to render"></div>
+          </section>
+          <section id="renderDestBox" class="studio-block" aria-labelledby="renderDestTitle">
+            <h2 id="renderDestTitle"><span class="render-num">3</span> Save to</h2>
+            <div class="studio-dest">
+              <span class="studio-dest-icon" aria-hidden="true">📁</span>
+              <span class="studio-dest-path" id="renderDestPath"></span>
+              <button type="button" class="btn btn-ghost btn-mini" id="renderDestPick">Choose a folder…</button>
+              <button type="button" class="btn btn-ghost btn-mini" id="renderDestOpen" title="Open the folder where your renders land">Open</button>
+              <button type="button" class="icon-btn studio-dest-reset" id="renderDestReset" hidden title="Only Scanner's own folder" aria-label="Only Scanner's own folder">✕</button>
+            </div>
+            <p class="hint" id="renderDestHint"></p>
+          </section>
+          <section class="studio-block studio-go" id="renderGoBox">
+            <button type="button" class="btn btn-primary studio-go-btn" id="renderGo" disabled>Render</button>
+            <p class="muted small" id="renderGoHint"></p>
+            <p class="render-error" id="renderError" hidden></p>
+          </section>
+          <section class="studio-block" id="renderQueueCard" aria-labelledby="renderQueueCardTitle">
+            <div class="studio-head">
+              <h2 id="renderQueueCardTitle">Queue</h2>
+              <span class="render-go">
+                <button type="button" class="btn btn-ghost btn-mini" id="renderPageRetry" hidden>Retry failed</button>
+                <button type="button" class="btn btn-ghost btn-mini" id="renderPageStop" hidden>Stop</button>
+              </span>
+            </div>
+            <ul id="renderPageQueue" class="renderqueue-list render-page-queue"></ul>
+          </section>
+        </aside>
+      </div>
+      <div class="studio-float" id="renderFloat" hidden>
+        <span id="renderFloatText"></span>
+        <button type="button" class="btn btn-primary btn-mini" id="renderFloatGo">Next: what and where ↓</button>
+      </div>
+    </section>
+
     <section id="insightsPage" class="tool-page insights-page" hidden aria-label="Insights">
       <div class="dup-hero">
         <div>
@@ -670,6 +810,8 @@
           <p class="muted">What is in your library, how it spreads over BPM and months, which labels and tags you use, and which samples are missing.</p>
         </div>
         <div class="folder-actions">
+          <span class="muted small" id="keysStatus"></span>
+          <button type="button" class="btn btn-ghost" id="keysDetect" title="Find the key of every render that has none yet; runs in the background">Find keys</button>
           <button type="button" class="btn btn-ghost" id="insightsRefresh">Refresh</button>
           <button type="button" class="btn btn-ghost" id="insightsBack">← All projects</button>
         </div>
@@ -682,7 +824,7 @@
         <div>
           <div class="eyebrow">Release planning</div>
           <h1>Release agenda</h1>
-          <p class="muted">Plan a release with the tracks you want to put out, pick a distributor and a date, and Scanner keeps the upload deadline in view. A release can be saved before anything is exported.</p>
+          <p class="muted">Plan singles, EPs and albums with the tracks you want to put out: finished bounces from your music library and projects that are still in the making. Give each track its phase, note who writes on it and what share they have, and Scanner keeps the upload deadline in view. A release can be saved long before anything is exported.</p>
         </div>
         <div class="folder-actions">
           <button type="button" class="btn btn-primary" id="releaseNew" title="Tick the finished tracks in the list first, then plan them here">+ Plan a release</button>
@@ -791,9 +933,9 @@
 </div>
 
 <dialog id="commandPalette" class="palette" aria-label="Commands">
-  <input id="paletteInput" class="palette-input" type="search" placeholder="Type a command — view, scan, render, settings…" autocomplete="off" aria-label="Command">
+  <input id="paletteInput" class="palette-input" type="search" placeholder="Type a project name, or a command — scan, render, settings…" autocomplete="off" aria-label="Command">
   <ul id="paletteList" class="palette-list" role="listbox" aria-label="Commands"></ul>
-  <p class="palette-hint muted small"><kbd>↑</kbd><kbd>↓</kbd> choose · <kbd>Enter</kbd> run · <kbd>Esc</kbd> close</p>
+  <p class="palette-hint muted small"><kbd>↑</kbd><kbd>↓</kbd> choose · <kbd>Enter</kbd> run or open in FL · <kbd>⇧</kbd><kbd>Enter</kbd> project details · <kbd>Esc</kbd> close</p>
 </dialog>
 
 <dialog id="settingsDialog" class="settings">
@@ -810,6 +952,7 @@
         <button type="button" class="settings-tab" id="settingsTabPlugins" role="tab" data-settings-tab="plugins" aria-controls="settingsPanePlugins" aria-selected="false" tabindex="-1">Plugins</button>
         <button type="button" class="settings-tab" id="settingsTabAppearance" role="tab" data-settings-tab="appearance" aria-controls="settingsPaneAppearance" aria-selected="false" tabindex="-1">Appearance</button>
         <button type="button" class="settings-tab" id="settingsTabBackups" role="tab" data-settings-tab="backups" aria-controls="settingsPaneBackups" aria-selected="false" tabindex="-1">Backups</button>
+        <button type="button" class="settings-tab" id="settingsTabManual" role="tab" data-settings-tab="manual" aria-controls="settingsPaneManual" aria-selected="false" tabindex="-1">Manual</button>
       </div>
       <section class="settings-pane" id="settingsPaneFolders" data-settings-pane="folders" role="tabpanel" aria-labelledby="settingsTabFolders">
       <div id="setupIntro" class="setup-intro" hidden>
@@ -930,10 +1073,21 @@
       </div>
       <div class="field setup-optional">
         <div class="field-head">
+          <span>Interface</span>
+        </div>
+        <small>Scrolling lets the whole page move; Fixed keeps the top bar and the menu in place and scrolls only the list.</small>
+        <div class="path-actions">
+          <button type="button" class="btn btn-ghost btn-mini btn-toggle" data-layout-mode="scroll" aria-pressed="true">Scrolling</button>
+          <button type="button" class="btn btn-ghost btn-mini btn-toggle" data-layout-mode="fixed" aria-pressed="false">Fixed</button>
+        </div>
+      </div>
+      <div class="field setup-optional">
+        <div class="field-head">
           <span>Look &amp; help</span>
         </div>
         <div class="path-actions">
           <button type="button" class="btn btn-ghost btn-mini" id="themesBtn" title="Choose or make a theme">◐ Themes…</button>
+          <button type="button" class="btn btn-ghost btn-mini" id="manualOpenBtn" title="Every step of Scanner, clickable, with your favorites">📖 Manual</button>
           <button type="button" class="btn btn-ghost btn-mini" id="tourAgainBtn" title="The short tour of Scanner from the first start">Show the tour again</button>
           <button type="button" class="btn btn-ghost btn-mini" id="shortcutsBtn" title="All keyboard shortcuts (?)">Keyboard shortcuts</button>
         </div>
@@ -951,6 +1105,16 @@
         <p class="muted small" id="pluginsSummary">…</p>
         <textarea id="pluginDirsInput" rows="2" spellcheck="false" placeholder="Extra plugin folders, one per line (optional)"></textarea>
         <details class="plugins-list" id="pluginsDetails"><summary>Show the list</summary><ul id="pluginsList"></ul></details>
+      </div>
+      <div class="field" id="slowPluginsField" hidden>
+        <div class="field-head">
+          <span>Skipped in renders</span>
+          <span class="field-actions">
+            <button type="button" class="btn btn-ghost btn-mini" id="slowPluginsForgetAll" title="Give every plugin on this list another chance in the next render">Try all again</button>
+          </span>
+        </div>
+        <small>These plugins froze or were too slow in an earlier render (Auto-Tune often does), so Scanner renders without them instead of getting stuck. A render with effects via FL Studio still uses them.</small>
+        <ul id="slowPluginsList" class="slow-plugins"></ul>
       </div>
       </section>
       <p id="settingsError" class="form-error" hidden></p>
@@ -982,6 +1146,15 @@
       </div>
       <div class="field setup-optional">
         <div class="field-head">
+          <span>Sound</span>
+          <span class="field-actions">
+            <button type="button" class="btn btn-ghost btn-mini" id="soundSettingsBtn" title="Open this computer's sound settings to pick an input or output">Sound settings</button>
+          </span>
+        </div>
+        <small>Choose which interface or speakers this computer uses, without leaving the Scanner.</small>
+      </div>
+      <div class="field setup-optional">
+        <div class="field-head">
           <span>Support</span>
           <span class="field-actions">
             <button type="button" class="btn btn-ghost btn-mini" id="supportReportBtn" title="Version, system and the last lines of the log as a text file">Save support report</button>
@@ -990,10 +1163,15 @@
         <small>Version, your system and the last lines of the log in one text file. Send it along when something goes wrong. It contains no music; paths may appear in it.</small>
       </div>
       </section>
+      <section class="settings-pane" id="settingsPaneManual" data-settings-pane="manual" role="tabpanel" aria-labelledby="settingsTabManual" hidden>
+        <p class="hint">Everything Scanner can do, step by step. Click a step to see it in the app itself; ☆ puts it among your favorites at the top.</p>
+        <input type="search" id="manualSearch" class="manual-search" placeholder="Search the manual…" aria-label="Search the manual" autocomplete="off">
+        <div id="manualList" class="manual-list"></div>
+      </section>
     </div>
     <footer class="dialog-foot">
       <button type="button" class="btn btn-ghost dialog-close">Cancel</button>
-      <button type="submit" class="btn btn-primary" id="saveSettings">Save and scan</button>
+      <button type="submit" class="btn btn-primary" id="saveSettings">Save</button>
     </footer>
   </form>
 </dialog>
@@ -1062,6 +1240,7 @@
   <div class="samples-bar">
     <p id="samplesSummary" class="muted small"></p>
     <input id="samplesSearch" class="samples-search" type="search" placeholder="Filter by file name…" autocomplete="off" aria-label="Filter missing samples">
+    <button type="button" class="btn btn-primary btn-mini" id="samplesAuto" title="Look for every missing sample in your sample folders, project folders, Splice, Music, Downloads and FL Studio's own packs">Find automatically</button>
     <button type="button" class="btn btn-ghost btn-mini" id="samplesLinkAll" title="Pick a sample library and fix every missing name it holds in one go">Link a library…</button>
   </div>
   <div class="samples-main">
@@ -1133,6 +1312,17 @@
   </div>
 </dialog>
 
+<dialog id="artistDialog" class="settings artist-dialog" aria-label="Artists">
+  <div class="dialog-head">
+    <h2>Artists</h2>
+    <button type="button" class="icon-btn" id="artistClose" aria-label="Close">✕</button>
+  </div>
+  <div class="dialog-body artist-body">
+    <ul id="artistList" class="artist-list" aria-label="Artists who sent picks"></ul>
+    <div id="artistProfile" class="artist-profile"></div>
+  </div>
+</dialog>
+
 <dialog id="contactsDialog" class="settings contacts-dialog" aria-label="Contact cards">
   <div class="dialog-head">
     <h2>Contact cards</h2>
@@ -1144,6 +1334,7 @@
     <div class="contact-actions">
       <button type="button" class="btn btn-ghost btn-mini" id="contactAdd">+ Card</button>
       <button type="button" class="btn btn-ghost btn-mini" id="contactsVcf" title="Download all cards as a .vcf file">Add to phone…</button>
+      <button type="button" class="btn btn-ghost btn-mini" id="contactsArtists" title="What each artist picked from your beatpacks, what they like and which beats fit them">Artists' picks…</button>
     </div>
     <p id="contactError" class="form-error" hidden></p>
   </div>
@@ -1474,7 +1665,7 @@
 <dialog id="releaseDialog" class="settings release-dialog" aria-label="Release folder">
   <form id="releaseForm" novalidate>
     <header class="dialog-head">
-      <h2>Release folder</h2>
+      <h2>Plan a release</h2>
       <button type="button" class="icon-btn" id="releaseClose" aria-label="Close">✕</button>
     </header>
     <div class="dialog-body">
@@ -1483,6 +1674,18 @@
         <label class="field">
           <span>Release name</span>
           <input id="releaseName" maxlength="60" autocomplete="off" required placeholder="Ready EP">
+        </label>
+        <label class="field">
+          <span>Release type</span>
+          <select id="releaseKind">
+            <option value="single">Single</option>
+            <option value="ep">EP</option>
+            <option value="album">Album</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Artist name</span>
+          <input id="releaseArtist" maxlength="120" autocomplete="off" placeholder="Your artist name">
         </label>
         <label class="field">
           <span>Distributor</span>
@@ -1497,6 +1700,11 @@
           <p id="releaseDeadline" class="release-deadline">—</p>
         </div>
       </div>
+      <p class="hint" id="releaseTracksHint"></p>
+      <label class="field release-note">
+        <span>Note</span>
+        <textarea id="releaseNote" rows="2" maxlength="2000" placeholder="What still has to happen, who has to approve their share…"></textarea>
+      </label>
       <label class="check release-audio">
         <input type="checkbox" id="releaseCopyAudio" checked>
         <span>Copy renders into the release folder
@@ -1535,7 +1743,47 @@
   </div>
 </dialog>
 
-<div id="toast" class="toast" hidden></div>
+<dialog id="releaseTrackDialog" class="settings release-track-dialog" aria-label="Add a track to a release">
+  <header class="dialog-head">
+    <h2 id="releaseTrackTitle">Add a track</h2>
+    <button type="button" class="icon-btn" id="releaseTrackClose" aria-label="Close">✕</button>
+  </header>
+  <div class="dialog-body">
+    <input id="releaseTrackSearch" class="release-track-search" type="search" placeholder="Search a song or a project…" aria-label="Search a song or a project" autocomplete="off">
+    <ul id="releaseTrackResults" class="release-track-results"></ul>
+    <p class="hint">Songs come from your music library (the bounces in an album). Projects can still be in the making — that is the point of planning early.</p>
+  </div>
+</dialog>
+
+<dialog id="projectReleaseDialog" class="settings release-track-dialog project-release-dialog" aria-label="Send a project to the release agenda">
+  <header class="dialog-head">
+    <h2 id="projectReleaseTitle">Send to the release agenda</h2>
+    <button type="button" class="icon-btn" id="projectReleaseClose" aria-label="Close">✕</button>
+  </header>
+  <div class="dialog-body">
+    <div class="release-grid">
+      <label class="field">
+        <span>Release</span>
+        <select id="projectReleasePlan"></select>
+      </label>
+      <label class="field">
+        <span>Project status</span>
+        <select id="projectReleaseStatus"></select>
+      </label>
+    </div>
+    <p class="hint" id="projectReleaseHint"></p>
+    <p class="form-error" id="projectReleaseError" hidden></p>
+  </div>
+  <footer class="dialog-foot">
+    <button type="button" class="btn btn-ghost" id="projectReleasePlanNew">Plan a new release…</button>
+    <button type="button" class="btn btn-ghost" id="projectReleaseCancel">Cancel</button>
+    <button type="button" class="btn btn-primary" id="projectReleaseSave">Send to the agenda</button>
+  </footer>
+</dialog>
+
+<datalist id="releaseContacts"></datalist>
+
+<div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true" hidden></div>
 <script src="/nl.js"></script>
 <script src="/i18n.js"></script>
 <script src="/themes.js"></script>

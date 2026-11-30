@@ -386,6 +386,8 @@ def _build_payload(project: dict, samples: dict[str, dict], cache: SongCache) ->
         ],
         "clips": clips,
         "audio_clips": audio_clips,
+        # Playlist-sporen zoals in FL: nummer (0 = bovenste) en de naam die je gaf.
+        "track_names": {str(index): name for index, name in (song.get("track_names") or {}).items()},
         "channels": channels,
         "mixer": _mixer_payload(inserts, routed),
         "master_gain": round(min(2.0, master_gain if master_gain is not None else 1.0), 4),

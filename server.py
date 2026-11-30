@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import argparse
 import errno
+import gzip
+import hashlib
 import ipaddress
 import json
 import mimetypes
@@ -42,6 +44,7 @@ import albums
 import releases
 import backup
 import cleanup
+import daw_render
 import delivery
 import diagnostics
 import inbox
@@ -49,7 +52,12 @@ import indexer
 import peers
 import places
 import player
+import artists
+import audio_check
+import feedback
+import key_jobs
 import render_jobs
+import track_render
 import resources
 import session_export
 import webview2
@@ -849,7 +857,9 @@ class App:
         self.renders = render_jobs.RenderQueue(
             db_path, self._render_project, self._render_samples, self._render_done
         )
+        self.keys = key_jobs.KeyJob(db_path)
         self.renders.plugin_dirs = self._plugin_dirs
+        self.renders.dest_dir = self._render_dest
         self._picker_lock = threading.Lock()
         self._cleanup_lock = threading.Lock()
         self._cleanup_state = {
@@ -909,6 +919,11 @@ class App:
         if old and not render_jobs.is_engine_render(self.db_path, old):
             return
         indexer.set_render_link(self.db_path, project_id, path)
+        # Een nieuwe render: meteen de toonsoort (in een eigen proces).
+        try:
+            self.keys.start([project_id])
+        except Exception:  # noqa: BLE001 - de toonsoort is een extra
+            pass
         if old and old != path and render_jobs.is_engine_render(self.db_path, old):
             for stale in (old, render_jobs.info_path(old)):
                 try:
@@ -916,6 +931,14 @@ class App:
                 except OSError:
                     pass
         self.invalidate_stats()
+
+    def _render_dest(self) -> str:
+        """De map die je in de renderstudio koos voor je renders, of ""."""
+        try:
+            with self.session() as conn:
+                return str(indexer.get_settings(conn).get("render_dest") or "")
+        except Exception:  # noqa: BLE001
+            return ""
 
     def _plugin_dirs(self) -> list[str]:
         try:
@@ -967,6 +990,8 @@ class App:
     def render_status(self) -> dict:
         problem = render_jobs.engine_problem()
         status = {"available": problem is None, "problem": problem, **self.renders.status()}
+        fl = self._fl_studio()
+        status["fl_studio"] = fl["name"] if fl else None
         status["titles"] = self._render_titles(status.get("jobs") or {})
         return status
 
@@ -982,13 +1007,110 @@ class App:
             ).fetchall()
         return {str(row[0]): row[1] or row[2] for row in rows}
 
-    def render_project(self, project_id: int, payload: dict) -> dict | None:
-        if self._render_project(project_id) is None:
+    _fl_cache: tuple[float, dict | None] = (0.0, None)
+
+    def _fl_studio(self) -> dict | None:
+        """FL Studio op deze computer (een minuut onthouden: de status wordt vaak gevraagd)."""
+        stamp, found = App._fl_cache
+        if time.time() - stamp > 60:
+            found = daw_render.find_fl_studio()
+            App._fl_cache = (time.time(), found)
+        return found
+
+    def project_tracks(self, project_id: int) -> dict | None:
+        """De mixer-sporen van een FL-project om los te renderen."""
+        project = self._render_project(project_id)
+        if project is None:
             return None
+        if project.get("kind") != "flp":
+            return {"tracks": [], "fl_studio": None,
+                    "reason": "Separate tracks are only available for FL Studio projects."}
+        try:
+            tracks = track_render.list_tracks(project["path"])
+        except track_render.TrackError as exc:
+            raise ValueError(str(exc)) from None
+        fl = self._fl_studio()
+        return {"tracks": tracks, "fl_studio": fl["name"] if fl else None,
+                "engine": render_jobs.engine_problem() is None}
+
+    def reveal_render(self, project_id: int) -> dict:
+        """Toon de map met losse sporen (of de render) van een job in Finder/Verkenner."""
+        job = self.renders.status(project_id)
+        # Eerst de kopie in je eigen map (die Scanner er zelf neerzette), anders
+        # de render in Scanners eigen map. Nooit een pad van buitenaf.
+        delivered = job.get("delivered") or ""
+        if delivered and os.path.exists(delivered):
+            real = os.path.realpath(delivered)
+            reveal_file(real)
+            return {"revealed": True, "path": real}
+        path = job.get("path") or ""
+        root = os.path.realpath(render_jobs.render_dir(self.db_path))
+        real = os.path.realpath(path) if path else ""
+        if not real or not (real == root or real.startswith(root + os.sep)) or not os.path.exists(real):
+            raise ValueError("there is nothing to show for this render")
+        reveal_file(real)
+        return {"revealed": True, "path": real}
+
+    def render_project(self, project_id: int, payload: dict) -> dict | None:
+        project = self._render_project(project_id)
+        if project is None:
+            return None
+        mix = str(payload.get("mix") or "")
+        if mix:
+            # Instrumental of Acapella: gekozen sporen samen, met effecten, via FL.
+            if mix not in render_jobs.MIXES:
+                raise ValueError("unknown mix")
+            if project.get("kind") != "flp":
+                raise ValueError(f"{render_jobs.MIXES[mix]} is only available for FL Studio projects.")
+            if self._fl_studio() is None:
+                raise ValueError("FL Studio is not installed on this computer, so a render with effects is not possible.")
+            raw = payload.get("tracks")
+            if raw in (None, "", "auto"):
+                tracks = "auto"
+            elif isinstance(raw, list):
+                tracks = sorted({int(iid) for iid in raw if str(iid).isdigit() and int(iid) > 0})[:64]
+                if not tracks:
+                    raise ValueError("choose at least one track")
+            else:
+                raise ValueError("tracks must be a list of mixer tracks, or \"auto\"")
+            self.renders.enqueue([project_id], force=True, options={"mix": mix, "tracks": tracks, "effects": True})
+            return self.render_status()
+        if payload.get("tracks"):
+            # Losse sporen, elk solo: rauw met de engine, of met alle effecten via FL.
+            if project.get("kind") != "flp":
+                raise ValueError("Separate tracks are only available for FL Studio projects.")
+            if payload["tracks"] == "playing":
+                # Elk spoor dat in het nummer speelt, behalve wat je standaard uitzet;
+                # de mixer wordt pas gelezen als het project aan de beurt is.
+                tracks = "playing"
+            else:
+                if not isinstance(payload["tracks"], list):
+                    raise ValueError("tracks must be a list of mixer tracks, or \"playing\"")
+                tracks = sorted({int(iid) for iid in payload["tracks"] if str(iid).isdigit() and int(iid) > 0})[:64]
+                if not tracks:
+                    raise ValueError("choose at least one track")
+            skip = indexer.clean_track_numbers(payload.get("skip") if isinstance(payload.get("skip"), list) else [])
+            effects = bool(payload.get("effects"))
+            if effects and self._fl_studio() is None:
+                raise ValueError("FL Studio is not installed on this computer, so a render with effects is not possible.")
+            if not effects:
+                problem = render_jobs.engine_problem()
+                if problem:
+                    raise ValueError(problem)
+            self.renders.enqueue([project_id], force=True, options={"tracks": tracks, "effects": effects, "skip": skip})
+            return self.render_status()
+        if payload.get("daw"):
+            # Volledig via FL Studio: de engine is daarvoor niet nodig.
+            if project.get("kind") != "flp":
+                raise ValueError("A full render goes through FL Studio; Logic Pro cannot render from the command line.")
+            if self._fl_studio() is None:
+                raise ValueError("FL Studio is not installed on this computer, so a full render is not possible.")
+            self.renders.enqueue([project_id], force=True, options={"daw": True})
+            return self.render_status()
         problem = render_jobs.engine_problem()
         if problem:
             raise ValueError(problem)
-        options = {key: bool(payload[key]) for key in ("mixer", "plugins", "stems") if key in payload} or None
+        options = {key: bool(payload[key]) for key in ("mixer", "plugins", "stems", "raw") if key in payload} or None
         self.renders.enqueue([project_id], force=bool(payload.get("force")), options=options)
         return self.render_status()
 
@@ -1006,16 +1128,23 @@ class App:
         if export:
             return {"state": "ready", "source": "export", "name": os.path.basename(export),
                     "url": f"/api/projects/{project_id}/effects-audio?v={int(os.path.getmtime(export))}"}
+        full = render_jobs.render_target(self.db_path, project, daw=True)
+        if os.path.isfile(full):
+            return {"state": "ready", "source": "fl",
+                    "url": f"/api/projects/{project_id}/effects-audio?v={int(os.path.getmtime(full))}"}
         target = render_jobs.effects_target(self.db_path, project)
         if os.path.isfile(target):
             return {"state": "ready", "source": "engine",
                     "url": f"/api/projects/{project_id}/effects-audio?v={int(os.path.getmtime(target))}"}
-        problem = render_jobs.engine_problem()
+        # Met alle effecten rendert FL Studio zelf; zonder FL (of voor Logic)
+        # benadert de engine het met de plugins van deze computer.
+        use_fl = project.get("kind") == "flp" and self._fl_studio() is not None
+        problem = None if use_fl else render_jobs.engine_problem()
         if problem:
             return {"state": "unavailable", "error": problem}
         job = self.renders.status(project_id)
         if start and job.get("state") not in ("queued", "running"):
-            self.renders.enqueue([project_id], force=True, options={"plugins": True})
+            self.renders.enqueue([project_id], force=True, options={"daw": True} if use_fl else {"plugins": True})
             job = self.renders.status(project_id)
         state = job.get("state") or "idle"
         return {"state": state if state in ("queued", "running", "failed") else "none",
@@ -1029,6 +1158,9 @@ class App:
         export = render_jobs.fresh_export(project)
         if export:
             return export
+        full = render_jobs.render_target(self.db_path, project, daw=True)
+        if os.path.isfile(full):
+            return full
         target = render_jobs.effects_target(self.db_path, project)
         return target if os.path.isfile(target) else None
 
@@ -1051,11 +1183,6 @@ class App:
         name = str((params or {}).get("name") or "").strip()
         with self.session() as conn:
             return {"name": name, "items": indexer.sample_usage(conn, name, self._limit(params))}
-
-    def unused_samples(self, params: dict) -> dict:
-        """Audio die nergens als sample of render in voorkomt."""
-        with self.session() as conn:
-            return {"items": indexer.unused_samples(conn, self._limit(params))}
 
     def project_ab(self, project_id: int) -> dict | None:
         """Welke versies van dit project er zijn om naast elkaar te horen."""
@@ -1133,9 +1260,13 @@ class App:
         projecten opnieuw die al een render hebben; zonder dat slaat de batch
         ze over, want renderen kost tijd en het geluid is er al.
         """
-        problem = render_jobs.engine_problem()
-        if problem:
-            raise ValueError(problem)
+        # Via FL Studio is de eigen engine niet nodig; rauw (of opnieuw) wel.
+        if not payload.get("daw"):
+            problem = render_jobs.engine_problem()
+            if problem:
+                raise ValueError(problem)
+        elif self._fl_studio() is None:
+            raise ValueError("FL Studio is not installed on this computer, so a full render is not possible.")
         force = bool(payload.get("force"))
         chosen = [int(value) for value in (payload.get("ids") or []) if str(value).isdigit()]
         ids: list[int] = []
@@ -1163,7 +1294,13 @@ class App:
                     page += 1
                     if page * data["page_size"] >= data["total"] or not data["items"]:
                         break
-        added = self.renders.enqueue(ids, force=force)
+        # De ingebouwde render is rauw; met alle effecten gaat via FL Studio.
+        options = {"daw": True} if (payload or {}).get("daw") else {"raw": True}
+        if (payload or {}).get("keep"):
+            # Opnieuw proberen: elke job houdt de manier waarop hij eerst liep
+            # (rauw of via FL), in plaats van alles rauw te maken.
+            options = None
+        added = self.renders.enqueue(ids, force=force, options=options)
         return {"added": added, **self.render_status()}
 
     # -- API ---------------------------------------------------------------
@@ -1227,6 +1364,10 @@ class App:
             "share_allow_edit": settings["share_allow_edit"],
             "send_email": settings["send_email"],
             "tour_done": settings["tour_done"],
+            "manual_favorites": settings.get("manual_favorites", []),
+            "render_dest": settings.get("render_dest", ""),
+            "render_skip_tracks": settings.get("render_skip_tracks", []),
+            "render_dir": render_jobs.render_dir(self.db_path),
             "language": settings["language"],
             "onboarded": bool(settings.get("onboarded")),
             "native_picker": picker_available(),
@@ -1320,8 +1461,15 @@ class App:
         if project is not None:
             project["shared"] = inbox.shared_info(project["path"])
             project["render_info"] = render_jobs.render_info(self.db_path, project.get("linked_render"))
+            # De render die je zou versturen even nakijken (een paar ms): stil, clipt, kort?
+            try:
+                project["render_check"] = audio_check.problems(project.get("linked_render") or project.get("preview") or "")
+            except Exception:  # noqa: BLE001 - nakijken mag het paneel niet breken
+                project["render_check"] = []
             with self.session() as conn:
                 project["note"] = indexer.project_note(conn, project_id)
+                project["moments"] = indexer.project_moments(conn, project_id)
+                project["credits"] = indexer.project_credits(conn, project_id)
                 project["tags"] = indexer.project_tags(conn, project_id)
             try:
                 project["plugin_status"] = self.plugin_status(project.get("plugins") or [])
@@ -1342,10 +1490,6 @@ class App:
         if not self.project_exists(project_id):
             return None
         return {"tags": indexer.set_project_tags(self.db_path, project_id, payload.get("tags") or [])}
-
-    def tags(self) -> dict:
-        with self.session() as conn:
-            return {"tags": indexer.all_tags(conn)}
 
     def open_project(self, project_id: int) -> dict | None:
         return indexer.increment_open(self.db_path, project_id)
@@ -1533,6 +1677,38 @@ class App:
                                 sender=sender, message=str(payload.get("message") or ""))
         return {"id": project_id, **result}
 
+    def export_beatpack(self, payload: dict) -> dict:
+        """De renders van de gekozen projecten in één zip, met de BPM in de naam."""
+        ids = []
+        for raw in (payload.get("ids") or [])[:300]:
+            try:
+                ids.append(int(raw))
+            except (TypeError, ValueError):
+                continue
+        if not ids:
+            raise ValueError("choose one or more projects")
+        with self.session() as conn:
+            settings = indexer.get_settings(conn)
+            projects = [p for p in (indexer.get_project(conn, pid) for pid in ids) if p is not None]
+        if not settings["export_dir"]:
+            raise ValueError("choose an export folder first (Settings → Export folder)")
+        name = " ".join(str(payload.get("name") or "").split())[:80] or "Beatpack"
+        token = feedback.new_token()
+        result = delivery.build_beatpack(projects, settings["export_dir"], name, token=token,
+                                         producer=settings.get("share_name") or "")
+        # Onthouden welke beats erin zaten: alleen feedback op dit pack wordt ingelezen.
+        with self.session() as conn, conn:
+            packed = [p["id"] for p in projects if p.get("linked_render") or p.get("preview")]
+            feedback.remember_pack(conn, token, name, packed)
+        return result
+
+    def import_feedback(self, payload: dict) -> dict:
+        """Een feedbackcode van een artiest: tags en momenten bij de juiste beats."""
+        with self.session() as conn:
+            result = feedback.apply(conn, self.db_path, str(payload.get("code") or ""))
+        self.invalidate_stats()
+        return result
+
     def project_versions(self, project_id: int) -> dict | None:
         """De andere versies van hetzelfde project in dezelfde map."""
         with self.session() as conn:
@@ -1557,8 +1733,6 @@ class App:
             except (TypeError, ValueError):
                 continue
         name = " ".join(str(payload.get("name") or "").split())[:60] or "release"
-        if not ids:
-            raise ValueError("select at least one project")
         distributor = str(payload.get("distributor") or "").strip().lower()
         release_date = str(payload.get("release_date") or "").strip()
         plan = None
@@ -1572,10 +1746,55 @@ class App:
             settings = indexer.get_settings(conn)
             labels = {row["id"]: row["name"]
                       for row in conn.execute("SELECT id, name FROM labels")}
-            projects = [project for project in (indexer.get_project(conn, pid) for pid in ids)
-                        if project]
-        if not projects:
-            raise ValueError("those projects are not in the index (any more)")
+            # Een release bestaat uit bounces én projecten, in de volgorde die je
+            # zelf bepaalde. Zonder release-ID werken een los album en een losse
+            # selectie in de lijst ook, zodat exporteren blijft werken zoals het was.
+            planned = None
+            if payload.get("release_id"):
+                try:
+                    planned = indexer.release_plan(conn, int(payload["release_id"]))
+                except (TypeError, ValueError):
+                    planned = None
+                if planned is None:
+                    raise ValueError("that release is not in the agenda (any more)")
+            entries = []
+            if planned is not None:
+                if not str(payload.get("name") or "").strip():
+                    name = planned["name"][:60]
+                for item in planned["items"]:
+                    if item["kind"] == "project" and item.get("project_id"):
+                        project = indexer.get_project(conn, int(item["project_id"]))
+                        if project is not None:
+                            # Splits van de release, anders de credits van het project.
+                            project["credits"] = item.get("splits") or \
+                                indexer.project_credits(conn, project["id"])["credits"]
+                            entries.append({"project": project, "track": None,
+                                            "title": item["title"]})
+                    elif item["kind"] == "audio":
+                        entries.append({"project": None,
+                                        "track": {"title": item["title"],
+                                                  "path": item["path"], "mtime": None},
+                                        "title": item["title"]})
+            elif payload.get("album_id"):
+                try:
+                    album = indexer.music_album(conn, int(payload["album_id"]))
+                except (TypeError, ValueError):
+                    album = None
+                if album is None:
+                    raise ValueError("that album is not in your music (any more)")
+                if not str(payload.get("name") or "").strip():
+                    name = album["name"][:60]
+                for track in album["tracks"]:
+                    entries.append({"project": None, "track": track,
+                                    "title": track["title"] or track["name"]})
+            else:
+                for pid in ids:
+                    project = indexer.get_project(conn, pid)
+                    if project is not None:
+                        project["credits"] = indexer.project_credits(conn, pid)["credits"]
+                        entries.append({"project": project, "track": None, "title": ""})
+        if not entries:
+            raise ValueError("there is nothing to export yet")
         export_dir = settings.get("export_dir") or ""
         if not export_dir or not os.path.isdir(export_dir):
             raise ValueError("choose an export folder first (Settings → Sharing)")
@@ -1598,13 +1817,45 @@ class App:
         audio_errors: list[dict] = []
         used_audio_names: set[str] = set()
         rows = []
-        for index, project in enumerate(projects, start=1):
-            render = render_path(project)
+        for index, entry in enumerate(entries, start=1):
+            project = entry.get("project")
+            track = entry.get("track") or {}
+            if project:
+                render = render_path(project)
+                title = project.get("title") or project.get("name") or f"track {index}"
+                row = {
+                    "title": title,
+                    "bpm": project.get("tempo") or "",
+                    "kind": "Logic Pro" if project.get("kind") == "logic" else "FL Studio",
+                    "category": project.get("category") or "",
+                    "genre": project.get("genre") or "",
+                    "label": labels.get(project.get("label_id"), ""),
+                    "samples": project.get("samples_total") or 0,
+                    "missing": project.get("samples_missing") or 0,
+                    "modified": project.get("mtime") or 0,
+                    "path": project.get("path") or "",
+                }
+            else:
+                source = track.get("path") or ""
+                render = source if source and os.path.isfile(source) else ""
+                title = (entry.get("title") or track.get("title") or track.get("name")
+                         or f"track {index}")
+                row = {
+                    "title": title,
+                    "bpm": "",
+                    "kind": "Audio",
+                    "category": "",
+                    "genre": "",
+                    "label": "",
+                    "samples": 0,
+                    "missing": 0,
+                    "modified": track.get("mtime") or 0,
+                    "path": source,
+                }
             audio = ""
             if not render:
                 without_render += 1
             elif copy_audio:
-                title = project.get("title") or project.get("name") or f"track {index}"
                 stem = f"{index:02d} - {delivery.clean_name(str(title))}"
                 extension = os.path.splitext(render)[1]
                 filename = f"{stem}{extension}"
@@ -1624,20 +1875,9 @@ class App:
                         pass
                 except OSError as exc:
                     audio_errors.append({"path": render, "reason": str(exc)})
-            rows.append({
-                "title": project.get("title") or project.get("name") or "",
-                "bpm": project.get("tempo") or "",
-                "kind": "Logic Pro" if project.get("kind") == "logic" else "FL Studio",
-                "category": project.get("category") or "",
-                "genre": project.get("genre") or "",
-                "label": labels.get(project.get("label_id"), ""),
-                "audio": audio,
-                "render": render,
-                "samples": project.get("samples_total") or 0,
-                "missing": project.get("samples_missing") or 0,
-                "modified": project.get("mtime") or 0,
-                "path": project.get("path") or "",
-            })
+            row["audio"] = audio
+            row["render"] = render
+            rows.append(row)
         columns = ("title", "bpm", "kind", "category", "genre", "label",
                    "samples", "missing", "modified", "audio", "render", "path")
         csv_path = os.path.join(folder, "catalog.csv")
@@ -1686,7 +1926,10 @@ class App:
                 '<p><small>Players use the audio/ copies when they are there; otherwise they '
                 "point at the renders on this computer. Your originals were not moved.</small></p>"
             )
-        sheet_path = releases.write_sheet(folder, name, plan, projects)
+        sheet_projects = [entry["project"] if entry.get("project")
+                          else {"title": entry.get("title") or "", "kind": "audio"}
+                          for entry in entries]
+        sheet_path = releases.write_sheet(folder, name, plan, sheet_projects)
         files = [csv_path, json_path, page, sheet_path]
         if plan is not None:
             release_path = os.path.join(folder, "release.json")
@@ -1736,9 +1979,57 @@ class App:
             item = indexer.update_release_plan(conn, release_id, payload)
         return self._release_item(item) if item else None
 
+    def release_cover_path(self, release_id: int) -> str | None:
+        with self.session() as conn:
+            return indexer.release_cover_path(conn, release_id)
+
+    def set_release_cover(self, release_id: int, payload: dict) -> dict | None:
+        """Koppel een hoes aan een release (kiezer of pad), of haal hem weg."""
+        payload = payload or {}
+        if payload.get("clear"):
+            path = None
+        else:
+            path = str(payload.get("path") or "").strip()
+            if path:
+                path = os.path.expanduser(path)
+            else:
+                if not self._picker_lock.acquire(blocking=False):
+                    raise PickerBusy("a file picker is already open")
+                try:
+                    path = pick_file_dialog(COVER_PICKER_TITLE, MUSIC_IMAGE_PICKER_TYPES, "Image") or ""
+                finally:
+                    self._picker_lock.release()
+                if not path:
+                    return {"cancelled": True}
+        with self.session() as conn:
+            item = indexer.set_release_cover(conn, release_id, path)
+        if item is None:
+            return None
+        return {"cancelled": False, "release": self._release_item(item)}
+
     def delete_release_plan(self, release_id: int) -> bool:
         with self.session() as conn:
             return indexer.delete_release_plan(conn, release_id)
+
+    def add_release_item(self, release_id: int, payload: dict) -> dict | None:
+        """Zet een project of een bounce op een geplande release."""
+        with self.session() as conn:
+            return indexer.add_release_item(conn, release_id, payload)
+
+    def update_release_item(self, release_id: int, item_id: int, payload: dict) -> dict | None:
+        """Verzet de fase van een nummer of schuif het in de tracklist."""
+        with self.session() as conn:
+            return indexer.update_release_item(conn, release_id, item_id, payload)
+
+    def remove_release_item(self, release_id: int, item_id: int) -> dict | None:
+        with self.session() as conn:
+            return indexer.remove_release_item(conn, release_id, item_id)
+
+    def replace_release_splits(self, release_id: int, item_id: int,
+                               payload: dict) -> dict | None:
+        """De makers en aandelen van één nummer in één keer opslaan."""
+        with self.session() as conn:
+            return indexer.replace_release_splits(conn, release_id, item_id, payload)
 
     def release_profiles(self) -> dict:
         """De distributeurs en de BumaStemra-uitleg voor de release-dialoog."""
@@ -1814,6 +2105,15 @@ class App:
         open_folder(export_dir)
         return {"ok": True, "path": export_dir}
 
+    def open_render_folder(self) -> dict:
+        """Open de map waar je renders heen gaan: je eigen keuze, anders Scanners eigen map."""
+        folder = self._render_dest() or render_jobs.render_dir(self.db_path)
+        os.makedirs(folder, exist_ok=True)
+        if not os.path.isdir(folder):
+            raise ValueError("that folder for your renders does not exist")
+        open_folder(folder)
+        return {"ok": True, "path": folder}
+
     def reveal_release_folder(self, payload: dict) -> dict:
         """Open de releasemap die net is geschreven.
 
@@ -1866,16 +2166,30 @@ class App:
             return indexer.update_music_album(conn, album_id, payload)
 
     def delete_music_album(self, album_id: int) -> dict | None:
-        """Verwijder het album en ruim de audio van een gedeeld album op.
+        """Verwijder het album en ruim ontvangen audio op die nergens meer bij hoort.
 
-        Bestanden in de ontvangstmap waar niets meer naar wijst gaan mee; je
-        eigen audiobestanden blijven altijd staan.
+        Een album heeft geen eigen map, maar de tracks kunnen uit ontvangen
+        pakketten komen. Na het verwijderen wordt daarom alleen de map van die
+        tracks opgeruimd; wat nog door een ander album of pakket gebruikt wordt
+        blijft staan.
         """
         root = os.path.join(self.inbox_dir(), "Albums")
         with self.session() as conn:
+            album = indexer.music_album(conn, album_id)
+            if album is None:
+                return None
+            folders = sorted({
+                os.path.dirname(str(track.get("path") or ""))
+                for track in album.get("tracks") or [] if track.get("path")
+            })
             if not indexer.delete_music_album(conn, album_id):
                 return None
-            return {"deleted": True, **indexer.prune_shared_audio(conn, root)}
+            counts = {"removed": 0, "folders": 0}
+            for folder in folders:
+                part = indexer.prune_shared_audio(conn, root, folder)
+                counts["removed"] += part["removed"]
+                counts["folders"] += part["folders"]
+            return {"deleted": True, **counts}
 
     def add_music_tracks(self, album_id: int, payload: dict) -> dict | None:
         with self.session() as conn:
@@ -1916,7 +2230,16 @@ class App:
                 except ValueError as exc:
                     errors.append(str(exc))
             album = indexer.add_tracks_to_album(conn, album_id, added)
+        if added:
+            self._analyse_later()
         return {"cancelled": False, "added": len(added), "errors": errors, "album": album}
+
+    def _analyse_later(self) -> None:
+        """Nieuwe muziek: BPM en toonsoort op de achtergrond (een eigen proces)."""
+        try:
+            self.keys.start()
+        except Exception:  # noqa: BLE001 - de analyse is een extra
+            pass
 
     def share_music_album(self, album_id: int, payload: dict) -> dict | None:
         """Zip het album naar de exportmap, klaar voor WeTransfer."""
@@ -1973,6 +2296,7 @@ class App:
             result["pack"] = indexer.add_tracks_to_pack(conn, pack["id"], track_ids)
             result["counts"] = indexer.music_counts(conn)
         self.invalidate_stats()
+        self._analyse_later()
         return result
 
     def create_album_from_pack(self, pack_id: int) -> dict | None:
@@ -2038,9 +2362,11 @@ class App:
         """
         root = os.path.join(self.inbox_dir(), "Albums")
         with self.session() as conn:
+            pack = indexer.music_pack(conn, pack_id)
+            folder = str((pack or {}).get("folder") or "")
             if not indexer.delete_music_pack(conn, pack_id):
                 return None
-            return {"deleted": True, **indexer.prune_shared_audio(conn, root)}
+            return {"deleted": True, **indexer.prune_shared_audio(conn, root, folder)}
 
     # Een ontvangen album aanpassen mag alleen als de afzender het toestond;
     # de indexer weigert het anders met een PermissionError.
@@ -2157,7 +2483,9 @@ class App:
                     raise ValueError("that audio file is not in the index (any more)")
                 path = row["path"]
             track = indexer.music_add_track(conn, path)
-            return indexer.add_tracks_to_album(conn, album_id, [track["id"]])
+            album = indexer.add_tracks_to_album(conn, album_id, [track["id"]])
+        self._analyse_later()
+        return album
 
     # -- direct delen via Tailscale ----------------------------------------
     def _peer_display_name(self) -> str:
@@ -2753,12 +3081,19 @@ class App:
 
     def launch_project(self, project_id: int, payload: dict) -> dict | None:
         target = str(payload.get("target") or "file")
-        if target not in ("file", "folder"):
+        if target not in ("file", "folder", "reveal"):
             raise ValueError("unknown target")
         with self.session() as conn:
             row = conn.execute("SELECT path FROM projects WHERE id = ?", (project_id,)).fetchone()
         if row is None:
             return None
+        if target == "reveal":
+            # Het pad uit de index, nooit een pad van buitenaf: het bestand
+            # geselecteerd in Finder/Verkenner, of een melding als het weg is.
+            if not os.path.exists(row["path"]):
+                raise LaunchError("the project is no longer at this location")
+            reveal_file(row["path"])
+            return {"id": project_id, "target": target}
         launch_path(row["path"], target == "folder")
         return {"id": project_id, "target": target}
 
@@ -2933,7 +3268,29 @@ class App:
 
     def restore_trash(self, payload: dict) -> dict:
         batch = str(payload.get("batch") or "")
-        result = cleanup.restore(self.db_path, batch, payload.get("items"))
+        roots: list[str] = []
+        try:
+            with self.session() as conn:
+                settings = indexer.get_settings(conn)
+                roots.extend(settings.get("roots") or [])
+                roots.extend(settings.get("sample_roots") or [])
+                for entry in cleanup.list_trash(self.db_path):
+                    if entry.get("id") != batch:
+                        continue
+                    for item in entry.get("items") or []:
+                        try:
+                            project_id = int(item.get("project_id"))
+                        except (TypeError, ValueError):
+                            continue
+                        row = conn.execute(
+                            "SELECT dir FROM projects WHERE id = ?", (project_id,)
+                        ).fetchone()
+                        if row and row["dir"]:
+                            roots.append(str(row["dir"]))
+        except (sqlite3.Error, ValueError):
+            pass
+        result = cleanup.restore(self.db_path, batch, payload.get("items"),
+                                 allowed_roots=roots)
         # Restored files belong in the analysis again, so the stored result is
         # no longer to be trusted until the next round.
         if result["restored"]:
@@ -3017,6 +3374,42 @@ class App:
                 result = indexer.link_sample_folder(conn, name, folder)
             else:
                 result = indexer.link_sample_folder_all(conn, folder)
+        self.invalidate_stats()
+        return result
+
+    def slow_plugins(self) -> dict:
+        """Plugins die de engine overslaat omdat ze eerder hingen of te traag waren."""
+        path = render_jobs.slow_plugins_path(self.db_path)
+        try:
+            with open(path, encoding="utf-8") as handle:
+                names = [str(name) for name in json.load(handle) or []]
+        except (OSError, ValueError):
+            names = []
+        return {"plugins": sorted(names)}
+
+    def forget_slow_plugins(self, payload: dict) -> dict:
+        """Een plugin (of alle) weer een kans geven bij de volgende render."""
+        path = render_jobs.slow_plugins_path(self.db_path)
+        name = str(payload.get("name") or "").casefold()
+        names = [item for item in self.slow_plugins()["plugins"] if name and item != name]
+        try:
+            if names:
+                with open(path + ".part", "w", encoding="utf-8") as handle:
+                    json.dump(names, handle)
+                os.replace(path + ".part", path)
+            elif os.path.exists(path):
+                os.remove(path)
+        except OSError as exc:
+            raise ValueError(f"could not save the list: {exc}") from None
+        return {"plugins": names}
+
+    def link_samples_auto(self) -> dict:
+        """Ontbrekende samples zelf zoeken in de gebruikelijke mappen en koppelen."""
+        with self.session() as conn:
+            folders = indexer.sample_search_folders(indexer.get_settings(conn))
+            if not folders:
+                raise ValueError("no folder to search in: add a sample folder under Settings → Folders")
+            result = indexer.link_samples_auto(conn, folders)
         self.invalidate_stats()
         return result
 
@@ -3391,6 +3784,19 @@ class Handler(BaseHTTPRequestHandler):
             if parts[:1] == ["api"]:
                 if parts == ["api", "state"]:
                     return self._send_json(self.app.state(params))
+                if parts == ["api", "artists"]:
+                    with self.app.session() as conn:
+                        return self._send_json({"artists": artists.list_artists(conn)})
+                if len(parts) == 3 and parts[:2] == ["api", "artists"]:
+                    with self.app.session() as conn:
+                        found = artists.profile(conn, parts[2])
+                    if found is None:
+                        return self._error(404, "no feedback from that artist yet")
+                    return self._send_json(found)
+                if parts == ["api", "keys"]:
+                    return self._send_json(self.app.keys.status())
+                if parts == ["api", "renders", "slow-plugins"]:
+                    return self._send_json(self.app.slow_plugins())
                 if parts == ["api", "renders"]:
                     return self._send_json(self.app.render_status())
                 if parts == ["api", "plugins"]:
@@ -3444,6 +3850,15 @@ class Handler(BaseHTTPRequestHandler):
                     project = self.app.random_project(params)
                     return self._send_json({"project": project})
                 if (len(parts) == 4 and parts[1] == "projects" and parts[2].isdigit()
+                        and parts[3] == "tracks"):
+                    try:
+                        result = self.app.project_tracks(int(parts[2]))
+                    except ValueError as exc:
+                        return self._error(400, str(exc))
+                    if result is None:
+                        return self._error(404, "project not found")
+                    return self._send_json(result)
+                if (len(parts) == 4 and parts[1] == "projects" and parts[2].isdigit()
                         and parts[3] == "versions"):
                     result = self.app.project_versions(int(parts[2]))
                     if result is None:
@@ -3468,6 +3883,12 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send_json(self.app.release_profiles())
                 if parts == ["api", "release", "agenda"]:
                     return self._send_json(self.app.release_agenda())
+                if (len(parts) == 5 and parts[:3] == ["api", "release", "agenda"]
+                        and parts[3].isdigit() and parts[4] == "cover"):
+                    path = self.app.release_cover_path(int(parts[3]))
+                    if not path:
+                        return self._error(404, "release cover not found")
+                    return self._serve_file(path, "release cover not found")
                 if parts == ["api", "albums"]:
                     return self._send_json(self.app.albums(params))
                 if parts == ["api", "audio-files"]:
@@ -3533,14 +3954,10 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send_json(self.app.insights())
                 if parts == ["api", "samples", "usage"]:
                     return self._send_json(self.app.sample_usage(params))
-                if parts == ["api", "samples", "unused"]:
-                    return self._send_json(self.app.unused_samples(params))
                 if parts == ["api", "samples", "missing"]:
                     return self._send_json(self.app.missing_samples(params))
                 if parts == ["api", "lists"]:
                     return self._send_json(self.app.lists())
-                if parts == ["api", "tags"]:
-                    return self._send_json(self.app.tags())
                 if parts == ["api", "backups"]:
                     return self._send_json(self.app.backups())
                 if parts == ["api", "cleanup"]:
@@ -3624,6 +4041,46 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send_json(self.app.create_release_plan(payload), 201)
                 except ValueError as exc:
                     return self._error(400, str(exc))
+            if (len(parts) == 5 and parts[:3] == ["api", "release", "agenda"]
+                    and parts[3].isdigit() and parts[4] == "items"):
+                if not is_loopback(self.client_address[0]):
+                    return self._error(403, "planning only works on this machine")
+                try:
+                    result = self.app.add_release_item(int(parts[3]), payload)
+                except ValueError as exc:
+                    return self._error(400, str(exc))
+                if result is None:
+                    return self._error(404, "release not found")
+                return self._send_json(result, 201)
+            if (len(parts) == 7 and parts[:3] == ["api", "release", "agenda"]
+                    and parts[3].isdigit() and parts[4] == "items" and parts[6] == "splits"):
+                if not is_loopback(self.client_address[0]):
+                    return self._error(403, "planning only works on this machine")
+                try:
+                    result = self.app.replace_release_splits(int(parts[3]), int(parts[5]),
+                                                             payload)
+                except ValueError as exc:
+                    return self._error(400, str(exc))
+                if result is None:
+                    return self._error(404, "release or track not found")
+                return self._send_json(result)
+            if (len(parts) == 5 and parts[:3] == ["api", "release", "agenda"]
+                    and parts[3].isdigit() and parts[4] == "cover"):
+                if not self._same_origin() or not is_loopback(self.client_address[0]):
+                    return self._error(403, "the file picker only works on this machine")
+                try:
+                    result = self.app.set_release_cover(int(parts[3]), payload)
+                except PickerBusy as exc:
+                    return self._error(409, str(exc))
+                except PickerUnavailable as exc:
+                    return self._error(501, str(exc))
+                except PickerError as exc:
+                    return self._error(500, str(exc))
+                except ValueError as exc:
+                    return self._error(400, str(exc))
+                if result is None:
+                    return self._error(404, "release not found")
+                return self._send_json(result)
             if parts == ["api", "release", "export"]:
                 if not is_loopback(self.client_address[0]):
                     return self._error(403, "exporting only works on this machine")
@@ -3657,6 +4114,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self._error(500, str(exc))
             if parts == ["api", "samples", "link"]:
                 return self._send_json(self.app.link_sample(payload))
+            if parts == ["api", "samples", "auto"]:
+                return self._send_json(self.app.link_samples_auto())
             if parts == ["api", "lists"]:
                 return self._send_json(self.app.create_list(payload))
             if (len(parts) == 4 and parts[1] == "lists" and parts[2].isdigit()
@@ -3703,6 +4162,21 @@ class Handler(BaseHTTPRequestHandler):
                 if status is None:
                     return self._error(404, "project not found")
                 return self._send_json(status, 202)
+            if (len(parts) == 4 and parts[1] == "renders" and parts[2].isdigit()
+                    and parts[3] == "reveal"):
+                if not self._same_origin() or not is_loopback(self.client_address[0]):
+                    return self._error(403, "opening a folder only works on this machine")
+                try:
+                    return self._send_json(self.app.reveal_render(int(parts[2])))
+                except ValueError as exc:
+                    return self._error(400, str(exc))
+                except LaunchError as exc:
+                    return self._error(500, str(exc))
+            if parts == ["api", "keys", "detect"]:
+                started = self.app.keys.start()
+                return self._send_json({"started": started, **self.app.keys.status()}, 202)
+            if parts == ["api", "renders", "slow-plugins", "forget"]:
+                return self._send_json(self.app.forget_slow_plugins(payload))
             if parts == ["api", "renders", "stop"]:
                 self.app.renders.stop()
                 return self._send_json(self.app.render_status())
@@ -3725,6 +4199,29 @@ class Handler(BaseHTTPRequestHandler):
                     202 if stopping else 409,
                 )
             if (len(parts) == 4 and parts[1] == "projects" and parts[2].isdigit()
+                    and parts[3] == "credits"):
+                try:
+                    with self.app.session() as conn:
+                        result = indexer.replace_project_credits(conn, int(parts[2]), payload)
+                except ValueError as exc:
+                    return self._error(400, str(exc))
+                if result is None:
+                    return self._error(404, "project not found")
+                return self._send_json(result)
+            if (len(parts) == 4 and parts[1] == "projects" and parts[2].isdigit()
+                    and parts[3] == "moments"):
+                try:
+                    if payload.get("remove") is not None:
+                        result = indexer.remove_project_moment(self.app.db_path, int(parts[2]), payload["remove"])
+                    else:
+                        result = indexer.add_project_moment(self.app.db_path, int(parts[2]),
+                                                            payload.get("seconds"), payload.get("body"))
+                except (TypeError, ValueError) as exc:
+                    return self._error(400, str(exc))
+                if result is None:
+                    return self._error(404, "project not found")
+                return self._send_json(result)
+            if (len(parts) == 4 and parts[1] == "projects" and parts[2].isdigit()
                     and parts[3] in ("note", "tags")):
                 setter = self.app.set_note if parts[3] == "note" else self.app.set_tags
                 result = setter(int(parts[2]), payload)
@@ -3739,6 +4236,16 @@ class Handler(BaseHTTPRequestHandler):
                 result = self.app.link_render(int(parts[2]), payload)
                 if result is None:
                     return self._error(404, "project not found")
+                return self._send_json(result)
+            if len(parts) == 4 and parts[1] == "projects" and parts[3] == "key" and parts[2].isdigit():
+                try:
+                    result = indexer.set_manual_key(self.app.db_path, int(parts[2]), str(payload.get("key") or ""))
+                except ValueError as exc:
+                    return self._error(400, str(exc))
+                if result is None:
+                    return self._error(404, "project not found")
+                if not result["key"]:
+                    self.app.keys.start([int(parts[2])])  # weer automatisch: meteen opnieuw bepalen
                 return self._send_json(result)
             if len(parts) == 4 and parts[1] == "projects" and parts[3] == "favorite" and parts[2].isdigit():
                 result = self.app.favorite(int(parts[2]), payload)
@@ -3778,11 +4285,36 @@ class Handler(BaseHTTPRequestHandler):
                     return self._error(400, str(exc))
                 except LaunchError as exc:
                     return self._error(500, str(exc))
+            if parts == ["api", "feedback", "import"]:
+                try:
+                    return self._send_json(self.app.import_feedback(payload))
+                except ValueError as exc:
+                    return self._error(400, str(exc))
+            if parts == ["api", "export", "beatpack"]:
+                if not self._same_origin() or not is_loopback(self.client_address[0]):
+                    return self._error(403, "request from another site refused")
+                try:
+                    return self._send_json(self.app.export_beatpack(payload))
+                except ValueError as exc:
+                    return self._error(400, str(exc))
+                except OSError as exc:
+                    return self._error(500, f"the beatpack could not be written: {exc}")
             if parts == ["api", "export", "reveal"]:
                 if not self._same_origin() or not is_loopback(self.client_address[0]):
                     return self._error(403, "request from another site refused")
                 try:
                     return self._send_json(self.app.reveal_export(payload))
+                except LaunchError as exc:
+                    return self._error(500, str(exc))
+            if parts == ["api", "renders", "folder"]:
+                if not self._same_origin() or not is_loopback(self.client_address[0]):
+                    return self._error(403, "request from another site refused")
+                try:
+                    return self._send_json(self.app.open_render_folder())
+                except ValueError as exc:
+                    return self._error(400, str(exc))
+                except LaunchUnavailable as exc:
+                    return self._error(501, str(exc))
                 except LaunchError as exc:
                     return self._error(500, str(exc))
             if parts == ["api", "export", "folder"]:
@@ -4082,6 +4614,9 @@ class Handler(BaseHTTPRequestHandler):
         ) or (
             len(parts) == 4 and parts[1] == "release" and parts[2] == "agenda"
             and parts[3].isdigit()
+        ) or (
+            len(parts) == 6 and parts[1] == "release" and parts[2] == "agenda"
+            and parts[3].isdigit() and parts[4] == "items" and parts[5].isdigit()
         )
         if not known:
             return self._error(404, "unknown API path")
@@ -4090,6 +4625,12 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError as exc:
             return self._error(400, str(exc))
         try:
+            if (len(parts) == 6 and parts[1] == "release" and parts[2] == "agenda"
+                    and parts[4] == "items"):
+                result = self.app.update_release_item(int(parts[3]), int(parts[5]), payload)
+                if result is None:
+                    return self._error(404, "release or track not found")
+                return self._send_json(result)
             if len(parts) == 4 and parts[1] == "release" and parts[2] == "agenda":
                 result = self.app.update_release_plan(int(parts[3]), payload)
                 if result is None:
@@ -4118,10 +4659,12 @@ class Handler(BaseHTTPRequestHandler):
                 if result is None:
                     return self._error(404, "contact not found")
                 return self._send_json(result)
-            result = self.app.update_label(int(parts[2]), payload)
-            if result is None:
-                return self._error(404, "label not found")
-            return self._send_json(result)
+            if parts[1] == "labels":
+                result = self.app.update_label(int(parts[2]), payload)
+                if result is None:
+                    return self._error(404, "label not found")
+                return self._send_json(result)
+            return self._error(404, "unknown API path")
         except ValueError as exc:
             return self._error(400, str(exc))
         except (sqlite3.Error, OSError) as exc:
@@ -4137,6 +4680,8 @@ class Handler(BaseHTTPRequestHandler):
         known = (
             len(parts) == 4 and parts[1] == "release" and parts[2] == "agenda"
             and parts[3].isdigit()) or (
+            len(parts) == 6 and parts[1] == "release" and parts[2] == "agenda"
+            and parts[3].isdigit() and parts[4] == "items" and parts[5].isdigit()) or (
             len(parts) == 3 and parts[1] in ("labels", "lists", "contacts")
             and parts[2].isdigit()) or (
             len(parts) == 4 and parts[1] == "music" and parts[2] == "albums"
@@ -4154,6 +4699,12 @@ class Handler(BaseHTTPRequestHandler):
         if not known:
             return self._error(404, "unknown API path")
         try:
+            if (len(parts) == 6 and parts[1] == "release" and parts[2] == "agenda"
+                    and parts[4] == "items"):
+                result = self.app.remove_release_item(int(parts[3]), int(parts[5]))
+                if result is None:
+                    return self._error(404, "release or track not found")
+                return self._send_json(result)
             if len(parts) == 4 and parts[1] == "release" and parts[2] == "agenda":
                 if not self.app.delete_release_plan(int(parts[3])):
                     return self._error(404, "release not found")
@@ -4199,9 +4750,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not self.app.delete_contact(int(parts[2])):
                     return self._error(404, "contact not found")
                 return self._send_json({"deleted": True})
-            if not self.app.delete_label(int(parts[2])):
-                return self._error(404, "label not found")
-            return self._send_json({"deleted": True})
+            if parts[1] == "labels":
+                if not self.app.delete_label(int(parts[2])):
+                    return self._error(404, "label not found")
+                return self._send_json({"deleted": True})
+            return self._error(404, "unknown API path")
         except ValueError as exc:
             return self._error(400, str(exc))
         except (sqlite3.Error, OSError) as exc:
@@ -4240,10 +4793,33 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(500, str(exc))
         if os.path.basename(target) == "index.html":
             body = self.app.localize_index(body, self.headers.get("Accept-Language") or "")
+        # De app-bestanden zijn samen ruim 1 MB. Met een ETag haalt de pagina ze
+        # na de eerste keer alleen op als ze echt veranderd zijn (304), en
+        # gecomprimeerd is het een kwart. no-cache blijft: na een update ziet de
+        # pagina de nieuwe versie meteen.
+        etag = '"' + hashlib.sha1(body).hexdigest()[:20] + '"'
+        type_header = content_type + ("; charset=utf-8" if content_type.startswith("text/") else "")
+        if etag in [tag.strip() for tag in (self.headers.get("If-None-Match") or "").split(",")]:
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Vary", "Accept-Encoding, Accept-Language")
+            self.end_headers()
+            return
+        encoding = ""
+        compressible = content_type.startswith("text/") or content_type in (
+            "application/javascript", "application/json", "image/svg+xml")
+        if compressible and len(body) > 1024 and "gzip" in (self.headers.get("Accept-Encoding") or ""):
+            body = _gzip_cached(etag, body)
+            encoding = "gzip"
         self.send_response(200)
-        self.send_header("Content-Type", content_type + ("; charset=utf-8" if content_type.startswith("text/") else ""))
+        self.send_header("Content-Type", type_header)
         self.send_header("Content-Length", str(len(body)))
+        if encoding:
+            self.send_header("Content-Encoding", encoding)
+        self.send_header("ETag", etag)
         self.send_header("Cache-Control", "no-cache")
+        self.send_header("Vary", "Accept-Encoding, Accept-Language")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         if self.command != "HEAD":
@@ -4410,6 +4986,24 @@ class ScannerServer(ThreadingHTTPServer):
     def __init__(self, address, handler, app: App):
         self.app = app
         super().__init__(address, handler)
+
+
+_GZIP_CACHE: dict[str, bytes] = {}
+_GZIP_LOCK = threading.Lock()
+
+
+def _gzip_cached(etag: str, body: bytes) -> bytes:
+    """Comprimeer een app-bestand één keer per versie (de ETag is de versie)."""
+    with _GZIP_LOCK:
+        hit = _GZIP_CACHE.get(etag)
+    if hit is not None:
+        return hit
+    packed = gzip.compress(body, compresslevel=6, mtime=0)
+    with _GZIP_LOCK:
+        if len(_GZIP_CACHE) > 64:
+            _GZIP_CACHE.clear()
+        _GZIP_CACHE[etag] = packed
+    return packed
 
 
 def create_server(host: str, port: int, db_path: str, web_dir: str = WEB_DIR) -> ScannerServer:
@@ -4683,6 +5277,11 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     server.app.backup_job.start()
+    # Toonsoorten van renders die er nog geen hebben: rustig op de achtergrond,
+    # even na het starten zodat het openen van de app er niet onder lijdt.
+    keys_timer = threading.Timer(20, server.app.keys.start)
+    keys_timer.daemon = True
+    keys_timer.start()
     # De Tailscale-ontvanger start naast de app. Zonder Tailscale blijft hij
     # uit; de pagina vraagt het opnieuw zodra je Tailscale aanzet.
     threading.Thread(target=start_peer_share, args=(server.app,),

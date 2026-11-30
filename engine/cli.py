@@ -47,6 +47,22 @@ def without_plugins(song) -> None:
         channel.plugin_is_vst = False
 
 
+def raw_mix(song) -> None:
+    """De rauwe versie: alleen wat er opgenomen of gespeeld is, zonder effecten.
+
+    Geen plugins en geen eigen effecten van FL op de inserts (ook geen EQ), en
+    elk insert gaat rechtstreeks naar de master. Zo verdwijnt een vocal niet op
+    een insert dat in FL nergens heen gaat. Volume en pan van kanalen en faders
+    blijven, net als de instrumenten: die maken het geluid, het zijn geen effecten.
+    """
+    for insert in song.inserts:
+        for effect in insert.effects:
+            effect.enabled = False
+        insert.low_gain = insert.mid_gain = insert.high_gain = 0
+        if not insert.is_master:
+            insert.routes = None
+
+
 def _write_wav(np, sf, mix, sample_rate: int, out: str) -> None:
     mix = np.asarray(mix, dtype=np.float32)
     if mix.ndim == 1:
@@ -61,7 +77,7 @@ def _write_wav(np, sf, mix, sample_rate: int, out: str) -> None:
 
 
 def render(flp: str, out: str, samples: dict[str, str] | None = None, mixer: bool = False,
-           plugins: bool = True) -> dict:
+           plugins: bool = True, raw: bool = False) -> dict:
     # De zware imports pas hier: een ontbrekende module wordt zo een nette
     # foutmelding in plaats van een crash bij het starten.
     import numpy as np
@@ -86,6 +102,8 @@ def render(flp: str, out: str, samples: dict[str, str] | None = None, mixer: boo
     emit(progress=1, message="Reading the project")
     song = load_song(flp)
     linked = apply_sample_map(song, samples or {})
+    if raw:
+        raw_mix(song)
     if not plugins:
         without_plugins(song)
     renderer = Renderer(song)
@@ -142,6 +160,64 @@ def stem_name(insert, channels: list) -> str:
         return where
     label = names[0] if len(names) == 1 else f"{names[0]} +{len(names) - 1}"
     return f"{label} ({where})"
+
+
+def write_tracks(flp: str, out_dir: str, samples: dict[str, str] | None, tracks: list[int]) -> dict:
+    """Gekozen mixer-inserts rauw en solo, elk als eigen wav (``02 Vocals (Insert 2).wav``).
+
+    Rauw zoals de gewone ingebouwde render: geen effecten en geen EQ. Fader en
+    pan van de insert zitten er wel in, zodat het spoor klinkt zoals het in de
+    mix staat. Alle sporen komen uit één render; elk spoor gaat meteen naar schijf.
+    """
+    import numpy as np
+    import soundfile as sf
+
+    from .importer import load_song
+    from .render import Renderer
+
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    import track_render  # de app: dezelfde namen als in de keuzelijst
+
+    started = time.perf_counter()
+    emit(progress=1, message="Reading the project")
+    song = load_song(flp)
+    apply_sample_map(song, samples or {})
+    raw_mix(song)
+    wanted = {int(iid) for iid in tracks}
+    names = {item["iid"]: item["name"] for item in track_render.list_tracks(flp)}
+    os.makedirs(out_dir, exist_ok=True)
+    renderer = Renderer(song)
+    rate = int(renderer.sample_rate)
+    written: dict[int, str] = {}
+
+    def sink(iid: int, wet, dry, meta: dict) -> None:
+        if iid not in wanted:
+            return
+        audio = np.asarray(dry, dtype=np.float32)
+        if audio.ndim == 1:
+            audio = np.stack([audio, audio], axis=1)
+        gain = float(meta.get("volume", 1.0))
+        pan = max(-1.0, min(1.0, (int(meta.get("pan", 6400)) - 6400) / 6400))
+        audio = audio * gain * np.array([min(1.0, 1.0 - pan), min(1.0, 1.0 + pan)], dtype=np.float32)
+        name = track_render.track_file_name(iid, names.get(iid) or f"Insert {iid}")
+        path = os.path.join(out_dir, name)
+        sf.write(path, np.clip(audio, -1.0, 1.0), rate, subtype="PCM_16", format="WAV")
+        written[iid] = name
+
+    result = renderer.render(lambda value, message: emit(progress=int(value * 0.95), message=message),
+                             stem_sink=sink)
+    # Een spoor zonder geluid geeft de renderer niet door; schrijf dan stilte,
+    # zodat elk gekozen spoor er is en alle bestanden even lang zijn.
+    length = max(1, int(round(float(result.duration) * rate)))
+    for iid in sorted(wanted - set(written)):
+        name = track_render.track_file_name(iid, names.get(iid) or f"Insert {iid}")
+        sf.write(os.path.join(out_dir, name), np.zeros((length, 2), dtype=np.float32), rate,
+                 subtype="PCM_16", format="WAV")
+        written[iid] = name
+    emit(progress=100, message="Done")
+    return {"ok": True, "path": out_dir, "files": [written[iid] for iid in sorted(written)],
+            "seconds": round(time.perf_counter() - started, 2),
+            "warnings": [w.text for w in result.warnings][:20]}
 
 
 def write_stems(flp: str, out_dir: str, samples: dict[str, str] | None = None) -> dict:
@@ -253,6 +329,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--mixer", action="store_true", help="Logic: fader en pan per spoor toepassen")
     parser.add_argument("--stems", action="store_true", help="FL: per insert een FLAC in de map --out")
     parser.add_argument("--no-plugins", action="store_true", help="zonder de plugins van deze computer")
+    parser.add_argument("--raw", action="store_true", help="rauw: geen effecten, elk insert naar de master")
+    parser.add_argument("--tracks", default="", help="alleen deze inserts, elk solo als wav in de map --out (2,3,4)")
     parser.add_argument("--list-plugins", action="store_true", help="geïnstalleerde plugins als JSON")
     parser.add_argument("--probe-plugin", default="", help="test of deze plugin laadt (los proces)")
     parser.add_argument("--plugin-name", default="")
@@ -261,7 +339,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--format", default="")
     parser.add_argument("--au-codes", default="")
     parser.add_argument("--skip", default="")
+    parser.add_argument("--keys", default="", help="toonsoort van elke audio in deze JSON-lijst")
     args, _ = parser.parse_known_args(argv)
+    if args.keys:
+        from . import keys
+
+        return keys.main([args.keys])
     mapping: dict[str, str] = {}
     if args.samples:
         try:
@@ -313,15 +396,19 @@ def main(argv: list[str] | None = None) -> int:
     if not args.flp or not args.out:
         parser.error("--flp and --out are required")
     try:
-        if args.stems:
+        if args.tracks:
+            wanted = [int(part) for part in args.tracks.split(",") if part.strip().isdigit()]
+            result = write_tracks(args.flp, args.out, mapping, wanted)
+        elif args.stems:
             result = write_stems(args.flp, args.out, mapping)
         else:
-            result = render(args.flp, args.out, mapping, mixer=args.mixer, plugins=not args.no_plugins)
+            result = render(args.flp, args.out, mapping, mixer=args.mixer, plugins=not args.no_plugins,
+                            raw=args.raw)
     except ModuleNotFoundError as exc:
         emit(ok=False, error=f"The render engine is not installed ({exc.name} is missing).")
         return 3
     except Exception as exc:  # noqa: BLE001 - alles terug naar Scanner
-        emit(ok=False, error=f"{type(exc).__name__}: {exc}", trace=traceback.format_exc(limit=6))
+        emit(ok=False, error=f"{type(exc).__name__}: {exc}", trace=traceback.format_exc(limit=-12))  # de diepste regels: daar zit de fout
         return 1
     emit(**result)
     return 0

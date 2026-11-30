@@ -66,6 +66,15 @@ def _inside(path: str, directory: str) -> bool:
         return False
 
 
+def _inside_any(path: str, roots) -> bool:
+    """Valt dit pad binnen een van de mappen die Scanner mag beschrijven?"""
+    real = os.path.realpath(path)
+    return any(
+        _inside(real, os.path.realpath(str(root)))
+        for root in roots or [] if str(root).strip()
+    )
+
+
 def _used_elsewhere(conn, path: str, project_id: int) -> bool:
     row = conn.execute(
         "SELECT 1 FROM samples s JOIN sample_paths sp ON sp.id = s.path_id "
@@ -509,11 +518,13 @@ def _wanted_ids(item_ids) -> set[int]:
     return {int(value) for value in (item_ids or []) if str(value).isdigit()}
 
 
-def restore(db_path: str, batch_id: str, item_ids=None) -> dict:
+def restore(db_path: str, batch_id: str, item_ids=None, allowed_roots=None) -> dict:
     """Put files back in their original spot.
 
     If a file is there again in the meantime it stays put and the item reports
-    an error; nothing is ever overwritten.
+    an error; nothing is ever overwritten. With ``allowed_roots`` a file may
+    only go back to a path inside one of those folders: a damaged manifest must
+    not be able to write anywhere else.
     """
     folder = _batch_folder(db_path, batch_id)
     manifest = _read_manifest(folder)
@@ -531,6 +542,14 @@ def restore(db_path: str, batch_id: str, item_ids=None) -> dict:
         if not source or not target or not os.path.exists(source):
             failed.append({"id": entry.get("id"), "name": entry.get("name"),
                            "error": "file is no longer in the trash"})
+            continue
+        if not _inside(os.path.realpath(source), os.path.realpath(folder)):
+            failed.append({"id": entry.get("id"), "name": entry.get("name"),
+                           "error": "the manifest points outside this trash folder"})
+            continue
+        if allowed_roots is not None and not _inside_any(target, allowed_roots):
+            failed.append({"id": entry.get("id"), "name": entry.get("name"),
+                           "error": "outside the folders Scanner may write to"})
             continue
         if os.path.exists(target):
             failed.append({"id": entry.get("id"), "name": entry.get("name"),
@@ -567,6 +586,8 @@ def purge(db_path: str, batch_id: str, item_ids=None) -> dict:
             continue
         source = entry.get("trashed")
         if not source or not os.path.exists(source):
+            continue
+        if not _inside(os.path.realpath(source), os.path.realpath(folder)):
             continue
         size = entry.get("size") or 0
         try:

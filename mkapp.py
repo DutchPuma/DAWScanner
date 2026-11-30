@@ -39,7 +39,7 @@ APP_NAME = "Scanner"
 # De bundel-ID blijft de oude: macOS koppelt toestemmingen (Volledige schijftoegang,
 # microfoon) aan deze ID; een nieuwe ID zou je die allemaal opnieuw laten geven.
 BUNDLE_ID = "com.scanur.flpscanner"
-DEFAULT_VERSION = "1.4.0"
+DEFAULT_VERSION = "1.4.2"
 
 HERE = Path(__file__).resolve().parent
 ENTRY = HERE / "server.py"
@@ -142,6 +142,8 @@ def pyinstaller_args(name: str, windowed: bool, onefile: bool) -> list[str]:
     # en pyflp laadt zijn event-klassen dynamisch: daarom alles meenemen.
     args += [
         "--hidden-import", "engine.cli",
+        "--hidden-import", "engine.keys",
+        "--hidden-import", "engine.tempo",
         "--collect-submodules", "engine",
         "--collect-all", "pedalboard",
         "--collect-all", "soundfile",
@@ -173,7 +175,10 @@ def run_pyinstaller(args: list[str]) -> None:
     # het stuurt --worker door naar scan_manager (zie de onderkant van het bestand).
     command = [sys.executable, "-m", "PyInstaller", *args, str(ENTRY)]
     print("$ " + " ".join(command))
-    subprocess.run(command, check=True, cwd=HERE)
+    # stdin=DEVNULL: gestart vanuit een app of hub zonder Terminal is er geen
+    # geldig invoerkanaal, en dan crasht het hulpproces van PyInstaller met
+    # "init_sys_streams: Bad file descriptor".
+    subprocess.run(command, check=True, cwd=HERE, stdin=subprocess.DEVNULL)
 
 
 def stamp_bundle_version(app: Path, version: str) -> None:

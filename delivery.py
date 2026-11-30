@@ -368,3 +368,130 @@ def build(project: dict, contents, export_dir: str, name: str | None = None,
         "skipped": planned["skipped"],
         "contents": planned["contents"],
     }
+
+
+# ------------------------------------------------------------------ beatpack
+def beat_file_name(project: dict, extension: str) -> str:
+    """``Titel - 140bpm.wav``: de BPM in de naam, zodat een artiest meteen ziet wat het is."""
+    title = clean_name(project_label(project))
+    tempo = project.get("tempo") or project.get("audio_bpm")
+    try:
+        bpm = float(tempo) if tempo else 0.0
+    except (TypeError, ValueError):
+        bpm = 0.0
+    if bpm > 0:
+        shown = f"{bpm:.1f}".rstrip("0").rstrip(".")
+        title = f"{title} - {shown}bpm"
+    key = short_key(project.get("musical_key") or _extra(project).get("key"))
+    if key:
+        title = f"{title} - {key}"
+    return f"{title}{extension.lower()}"
+
+
+def _extra(project: dict) -> dict:
+    extra = project.get("extra")
+    if isinstance(extra, dict):
+        return extra
+    try:
+        return json.loads(extra or "{}") or {}
+    except (TypeError, ValueError):
+        return {}
+
+
+def short_key(key: str | None) -> str:
+    """"C# minor" → "C#m", "Eb major" → "Eb" (zoals engine/keys.short_name)."""
+    tonic, _, mode = str(key or "").strip().partition(" ")
+    if not tonic:
+        return ""
+    return f"{tonic}m" if mode.lower().startswith("min") else tonic
+
+
+def build_beatpack(projects: list[dict], export_dir: str, name: str = "", token: str = "",
+                   producer: str = "") -> dict:
+    """Eén zip met de render van elk gekozen project: een beatpack om rond te sturen.
+
+    Alleen de render (wav of mp3, zoals hij is) gaat mee, niet het project of
+    de samples. Een project zonder render wordt overgeslagen en teruggemeld.
+    Net als ``build``: eerst ``.part``, dan in één keer op zijn plek, en er
+    wordt niets verplaatst of verwijderd.
+    """
+    raw_dir = str(export_dir or "").strip()
+    if not raw_dir:
+        raise ValueError("choose an export folder first")
+    target_dir = os.path.abspath(os.path.expanduser(raw_dir))
+    if not os.path.isdir(target_dir):
+        raise ValueError("that export folder does not exist (any more)")
+    files, skipped, seen = [], [], set()
+    for project in projects:
+        audio = project.get("linked_render") or project.get("preview") or ""
+        if not audio or not os.path.isfile(audio):
+            skipped.append({"id": project.get("id"), "title": project_label(project), "reason": "no render"})
+            continue
+        arcname = _unique(beat_file_name(project, os.path.splitext(audio)[1] or ".wav"), seen)
+        seen.add(arcname)
+        files.append({"path": audio, "arcname": arcname, "bytes": os.path.getsize(audio), "project": project})
+    if not files:
+        raise ValueError("none of these projects has a render yet: render them first")
+    total = sum(item["bytes"] for item in files)
+    try:
+        free = shutil.disk_usage(target_dir).free
+    except OSError:
+        free = None
+    if free is not None and total > free:
+        raise ValueError(f"not enough room in the export folder: {fmt_bytes(total)} needed, {fmt_bytes(free)} free")
+    base = clean_name(name or "Beatpack")
+    dest = os.path.join(target_dir, f"{base}.zip")
+    number = 2
+    while os.path.exists(dest):
+        dest = os.path.join(target_dir, f"{base} ({number}).zip")
+        number += 1
+    temp = f"{dest}.part"
+    added = 0
+    try:
+        with zipfile.ZipFile(temp, "w", allowZip64=True) as archive:
+            for item in files:
+                info = zipfile.ZipInfo(item["arcname"], date_time=_zip_date(item["path"]))
+                info.compress_type = zipfile.ZIP_STORED
+                info.external_attr = 0o644 << 16
+                try:
+                    with open(item["path"], "rb") as source, archive.open(info, "w") as sink:
+                        shutil.copyfileobj(source, sink, PORTION)
+                except OSError:
+                    skipped.append({"title": item["arcname"], "reason": "cannot read"})
+                    continue
+                added += 1
+            if token:
+                # De luisterpagina: de artiest kiest en stuurt een code terug (feedback.py).
+                import feedback
+
+                beats = []
+                for item in files:
+                    project = item["project"]
+                    tempo = project.get("tempo") or project.get("audio_bpm")
+                    beats.append({
+                        "id": project.get("id"), "title": project_label(project), "file": item["arcname"],
+                        "bpm": (f"{float(tempo):.1f}".rstrip("0").rstrip(".") if tempo else ""),
+                        "key": short_key(project.get("musical_key") or _extra(project).get("key")),
+                    })
+                page = feedback.page_html({"pack": token, "name": name or "Beatpack", "from": producer, "beats": beats})
+                info = zipfile.ZipInfo("Listen & pick.html", date_time=time.localtime()[:6])
+                info.compress_type = zipfile.ZIP_DEFLATED
+                info.external_attr = 0o644 << 16
+                archive.writestr(info, page)
+        os.replace(temp, dest)
+    except BaseException:
+        try:
+            os.remove(temp)
+        except OSError:
+            pass
+        raise
+    # Even nakijken wat er in zit: een stille of clippende beat wil je niet versturen.
+    checks = []
+    try:
+        import audio_check
+        for item in files:
+            checks += audio_check.problems(item["path"], item["arcname"])
+    except Exception:  # noqa: BLE001 - nakijken is een extra
+        pass
+    return {"path": dest, "name": os.path.basename(dest), "dir": target_dir,
+            "bytes": os.path.getsize(dest), "files": added, "skipped": skipped, "checks": checks}

@@ -165,10 +165,22 @@ def _track_line(index: int, project: dict) -> list[str]:
     title = str(project.get("title") or project.get("name") or "Untitled").strip()
     bits = []
     if project.get("kind"):
-        bits.append("Logic Pro" if project.get("kind") == "logic" else "FL Studio")
+        # Een release mag ook een losse bounce zijn; dan is er geen project.
+        bits.append({"logic": "Logic Pro", "audio": "audio file"}.get(
+            project.get("kind"), "FL Studio"))
     if project.get("tempo"):
         bits.append(f"{project['tempo']} BPM")
     suffix = f" ({', '.join(bits)})" if bits else ""
+    credits = [c for c in (project.get("credits") or []) if c.get("role") in ("composer", "lyricist")]
+    if credits:
+        # Wat je bij het project of de release invulde, staat er al.
+        lines = [f"  {index}. {title}{suffix}"]
+        lines += [f"     writer: {c['name']:<22}  role: {c['role']:<9}  share: {c['share']:g} %" for c in credits]
+        total = sum(float(c.get("share") or 0) for c in credits)
+        if abs(total - 100) >= 0.01:
+            lines.append(f"     ⚠ the shares add up to {total:g}%, not 100%.")
+        lines.append("     co-authors approve this registration; the shares must add up to 100%.")
+        return lines
     return [
         f"  {index}. {title}{suffix}",
         "     writers: ______________________  role: composer / lyricist  share: ______ %",

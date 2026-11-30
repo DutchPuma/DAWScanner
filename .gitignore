@@ -11,3 +11,18 @@ packaging/.venv/
 .DS_Store
 .pytest_cache/
 *.zip
+
+# Lokaal werkmateriaal (geen deel van de app)
+.logs/
+.freebuff/
+.ruff_cache/
+.venv/
+packaging/.venv/
+HANDOVER.md
+AUDITS.md
+ROADMAP.md
+audit/
+FL Render Test*.command
+Tracks Test.command
+Render Audit*.command
+*.terminal

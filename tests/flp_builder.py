@@ -77,9 +77,12 @@ def channel_events(
     volume: int | None = None,
     pan: int | None = None,
     insert: int | None = None,
+    enabled: bool | None = None,
     name_event: int = 192,
 ) -> list[bytes]:
     events = [event(64, struct.pack("<H", iid))]
+    if enabled is not None:
+        events.append(event(0, bytes([1 if enabled else 0])))
     if insert is not None:
         events.append(event(22, struct.pack("<b", insert)))
     if name is not None:
@@ -125,6 +128,8 @@ def mixer_events(inserts, *, base: int = 0, slots: int = 10) -> list[bytes]:
     events = []
     for insert in inserts:
         events.append(event(236, struct.pack("<3i", 0, insert.get("flags", 0x4C), 0)))
+        if insert.get("name"):
+            events.append(event(204, text(insert["name"])))
         for slot, name in insert.get("effects", ()):
             events.append(event(201, text(name)))
             events.append(event(212, struct.pack("<13i", insert["index"], slot, 2, *([0] * 10))))
@@ -197,6 +202,7 @@ def song_blob(
     fl25: bool = False,
     mixer=None,
     mixer_base: int = 0,
+    track_names=None,
 ) -> bytes:
     """Build a project with channels, patterns and a playlist for player tests.
 
@@ -221,7 +227,7 @@ def song_blob(
         events.extend(channel_events(channel["iid"], **{
             key: channel[key] for key in
             ("name", "sample", "generator", "type_hint", "root", "fine", "volume", "pan",
-             "insert")
+             "insert", "enabled")
             if key in channel
         }, name_event=203 if fl25 else 192))
     major = 25 if fl25 else 21 if version.startswith(("21.", "22.", "23.", "24.")) else 20
@@ -230,6 +236,11 @@ def song_blob(
         events.append(playlist_event(playlist, size))
     for extra in playlists or ():
         events.append(playlist_event(extra, size))
+    # Playlist-sporen: een data-event per spoor (nummer 1-based), met een naam als die er is.
+    for number, name in sorted((track_names or {}).items()):
+        events.append(event(238, struct.pack("<I", number + 1) + bytes(66)))
+        if name:
+            events.append(event(239, text(name)))
     if mixer:
         events.extend(mixer_events(mixer, base=mixer_base))
     return build_flp(events, ppq=ppq, channels=len(channels))

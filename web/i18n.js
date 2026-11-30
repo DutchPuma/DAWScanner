@@ -21,7 +21,7 @@
     ".dup-name", ".folder-name", ".pp-insert-name", ".pp-fx", ".ses-clip-name", ".ses-name",
     "#relaxTitle", "#playerTitle", "#musicNow", ".music-album-name", ".music-track-name",
     ".music-library-name", ".music-album-note", ".review-title", ".review-file", ".studio-peer-open",
-    ".search-suggest", ".pp-name", ".path",
+    ".search-suggest", ".pp-name", ".path", ".row-menu-label", ".palette-project",
   ].join(",");
   const ATTRS = ["title", "placeholder", "aria-label"];
 
@@ -43,7 +43,14 @@
   function compile(template, output) {
     const parts = template.split("{}");
     const escaped = parts.map((part) => part.replace(/[.*+?^$()|[\]\\]/g, "\\$&"));
-    let source = escaped.join("(.*?)");
+    // "{} project{}": een {} direct achter een letter is een meervouds-s, geen
+    // vrije tekst. Anders slokt hij de rest van de regel op ("1 project · 1
+    // unique · …" werd "1 projecten").
+    let source = escaped[0];
+    for (let index = 1; index < escaped.length; index += 1) {
+      source += /[A-Za-z]$/.test(parts[index - 1]) ? "([a-z]{0,3})" : "(.*?)";
+      source += escaped[index];
+    }
     // "{} files", "{} reviewed": vooraan staat een getal (of grootte), geen willekeurige zin.
     if (/^\{\} [A-Za-z/]/.test(template) && !template.startsWith("{} in ")) source = source.replace(/^\(\.\*\?\)/, "([\\d][\\d.,]*(?: ?[KMGT]?B)?)");
     const regex = new RegExp(`^${source}$`, "s");
@@ -239,6 +246,8 @@
     get lang() { return state.lang; },
     translate: (root) => translateTree(root),
     t: (text) => translate(text) ?? text,
+    // Een stuk tekst met opmaak (<b>…</b>) in zijn geheel, zoals de ⓘ-uitleg.
+    html: (markup) => (state.lang === "en" ? markup : state.html.get(norm(markup)) ?? markup),
   };
 
   const start = () => {

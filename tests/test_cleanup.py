@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import time
@@ -174,6 +175,44 @@ class CleanupTests(unittest.TestCase):
         batches = cleanup.list_trash(self.db)
         self.assertEqual(len(batches), 1)
         self.assertTrue(batches[0]["items"][0]["exists"])
+
+    def test_a_tampered_manifest_cannot_reach_outside_the_batch(self):
+        with indexer.connect(self.db) as conn:
+            items = cleanup.find_unused(conn, project_ids=[self.song_id])["items"]
+        manifest = cleanup.move_to_trash(self.db, items)
+        folder = os.path.join(cleanup.trash_root(self.db), manifest["id"])
+        manifest_path = os.path.join(folder, "manifest.json")
+        with open(manifest_path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        victim = os.path.join(self.tmp.name, "victim.wav")
+        with open(victim, "wb") as fh:
+            fh.write(b"keep me")
+        data["items"][0]["trashed"] = victim
+        with open(manifest_path, "w", encoding="utf-8") as fh:
+            json.dump(data, fh)
+        result = cleanup.restore(self.db, manifest["id"])
+        self.assertEqual(result["restored"], 0)
+        self.assertTrue(os.path.isfile(victim))
+        purge = cleanup.purge(self.db, manifest["id"])
+        self.assertEqual(purge["removed"], 0)
+        self.assertTrue(os.path.isfile(victim))
+
+    def test_restore_refuses_a_target_outside_the_known_folders(self):
+        with indexer.connect(self.db) as conn:
+            items = cleanup.find_unused(conn, project_ids=[self.song_id])["items"]
+        manifest = cleanup.move_to_trash(self.db, items)
+        folder = os.path.join(cleanup.trash_root(self.db), manifest["id"])
+        manifest_path = os.path.join(folder, "manifest.json")
+        with open(manifest_path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        outside = os.path.join(self.tmp.name, "elders.wav")
+        data["items"][0]["original"] = outside
+        with open(manifest_path, "w", encoding="utf-8") as fh:
+            json.dump(data, fh)
+        result = cleanup.restore(self.db, manifest["id"], allowed_roots=[self.root])
+        self.assertEqual(result["restored"], 0)
+        self.assertEqual(len(result["failed"]), 1)
+        self.assertFalse(os.path.exists(outside))
 
     def test_batch_ids_are_checked(self):
         with self.assertRaises(cleanup.CleanupError):

@@ -134,6 +134,16 @@ class RenderQueueTests(unittest.TestCase):
         self.assertIn("average", status)
 
 
+    def test_a_failure_keeps_the_whole_trace_in_a_log(self):
+        self.queue._jobs[2] = {"state": "running"}
+        self.queue._log_failure(2, self.projects[2], "KeyError: 7232",
+                                "Traceback (most recent call last):\n  File \"render.py\", line 276\nKeyError: 7232")
+        self.assertIn("render.py", self.queue._jobs[2]["trace"])
+        with open(os.path.join(self.tmp.name, "render-errors.log"), encoding="utf-8") as handle:
+            log = handle.read()
+        self.assertIn(self.projects[2]["path"], log)
+        self.assertIn("line 276", log)
+
 class EnginePythonTests(unittest.TestCase):
     """De server mag draaien met een Python zonder de engine-pakketten."""
 
@@ -163,3 +173,174 @@ class EnginePythonTests(unittest.TestCase):
             problem = render_jobs.engine_problem()
             self.assertIn("pyflp, pedalboard", problem)
             self.assertIn("pip install -r requirements-engine.txt", problem)
+
+
+class DeliveryTests(unittest.TestCase):
+    """Een kopie van elke klare render in de map die je in de renderstudio koos."""
+
+    def setUp(self):
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dest = os.path.join(self.tmp.name, "My renders")
+        os.makedirs(self.dest)
+        self.project = {"id": 7, "kind": "flp", "path": "/x/Haters.flp", "name": "Haters.flp", "title": "J Jordan: Haters"}
+        self.queue = render_jobs.RenderQueue(os.path.join(self.tmp.name, "i.db"), lambda _id: self.project,
+                                             lambda _p: {}, lambda *_: None)
+        self.queue.dest_dir = lambda: self.dest
+
+    def finish(self, path, options, **job):
+        self.queue._options[7] = options
+        self.queue._jobs[7] = {"state": "done", "path": path, **job}
+        self.queue._deliver(7)
+        return self.queue.status(7)
+
+    def test_a_render_is_copied_with_a_readable_name_and_never_overwrites(self):
+        render = os.path.join(self.tmp.name, "7-abc.wav")
+        with open(render, "wb") as handle:
+            handle.write(b"RIFF")
+        first = self.finish(render, {"raw": True})
+        self.assertEqual(os.path.basename(first["delivered"]), "J Jordan- Haters - raw.wav")
+        second = self.finish(render, {"raw": True})
+        self.assertEqual(os.path.basename(second["delivered"]), "J Jordan- Haters - raw (2).wav")
+        self.assertTrue(os.path.isfile(render))  # Scanners eigen render blijft voor de speler
+
+    def test_separate_tracks_go_into_their_own_folder(self):
+        folder = os.path.join(self.tmp.name, "7-tracks-fx")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "02 Vocals.wav"), "wb") as handle:
+            handle.write(b"RIFF")
+        job = self.finish(folder, {"tracks": [2], "effects": True}, tracks_dir=True)
+        self.assertEqual(os.path.basename(job["delivered"]), "J Jordan- Haters - tracks (with effects)")
+        self.assertEqual(os.listdir(job["delivered"]), ["02 Vocals.wav"])
+
+    def test_without_a_folder_nothing_is_copied_and_a_missing_folder_is_a_warning(self):
+        render = os.path.join(self.tmp.name, "7.wav")
+        with open(render, "wb") as handle:
+            handle.write(b"RIFF")
+        self.queue.dest_dir = lambda: ""
+        self.assertNotIn("delivered", self.finish(render, {"raw": True}))
+        self.queue.dest_dir = lambda: os.path.join(self.tmp.name, "gone")
+        job = self.finish(render, {"daw": True})
+        self.assertNotIn("delivered", job)
+        self.assertTrue(any("is not there" in warning for warning in job.get("warnings", [])))
+
+
+class PlayingTracksTests(unittest.TestCase):
+    """Losse sporen voor een wachtrij van projecten: wat speelt, min wat je standaard uitzet."""
+
+    def queue_for(self, project):
+        import tempfile
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        return render_jobs.RenderQueue(os.path.join(tmp.name, "i.db"), lambda _id: project, lambda _p: {}, lambda *_: None)
+
+    def test_the_playing_tracks_minus_the_skipped_ones_are_rendered(self):
+        queue = self.queue_for({"id": 7, "kind": "flp", "path": "/x/a.flp"})
+        queue._options[7] = {"tracks": "playing", "skip": [1], "effects": True}
+        seen = []
+        listed = [{"iid": 1, "playing": True}, {"iid": 2, "playing": True}, {"iid": 3, "playing": False}, {"iid": 5, "playing": True}]
+        with mock.patch.object(render_jobs.track_render, "list_tracks", return_value=listed), \
+                mock.patch.object(queue, "_render_tracks_fl", side_effect=lambda pid, project, tracks: seen.append(tracks)):
+            queue._render_one(7)
+        self.assertEqual(seen, [[2, 5]])
+
+    def test_nothing_left_is_a_clear_failure(self):
+        queue = self.queue_for({"id": 7, "kind": "flp", "path": "/x/a.flp"})
+        queue._options[7] = {"tracks": "playing", "skip": [1], "effects": True}
+        with mock.patch.object(render_jobs.track_render, "list_tracks", return_value=[{"iid": 1, "playing": True}]):
+            queue._render_one(7)
+        job = queue.status(7)
+        self.assertEqual(job["state"], "failed")
+        self.assertIn("no track left", job["error"])
+
+    def test_logic_projects_have_no_separate_tracks(self):
+        queue = self.queue_for({"id": 7, "kind": "logic", "path": "/x/a.logicx"})
+        queue._options[7] = {"tracks": "playing", "effects": False}
+        queue._render_one(7)
+        self.assertIn("only available for FL Studio", queue.status(7)["error"])
+
+
+class MixQueueTests(unittest.TestCase):
+    """Instrumental en Acapella in de wachtrij: zangsporen per project op naam."""
+
+    queue_for = PlayingTracksTests.queue_for
+
+    def test_auto_instrumental_renders_the_tracks_without_vocals(self):
+        queue = self.queue_for({"id": 7, "kind": "flp", "path": "/x/a.flp"})
+        queue._options[7] = {"mix": "instrumental", "tracks": "auto", "effects": True}
+        listed = [{"iid": 1, "playing": True, "vocal": False}, {"iid": 2, "playing": True, "vocal": True}]
+        seen = []
+        with mock.patch.object(render_jobs.track_render, "list_tracks", return_value=listed), \
+                mock.patch.object(render_jobs.track_render, "render_mix_with_fl",
+                                  side_effect=lambda flp, out, tracks, **_: seen.append((out, tracks)) or {"app": "FL"}):
+            queue._render_one(7)
+        self.assertEqual(seen[0][1], [1])
+        self.assertTrue(seen[0][0].endswith("7-instrumental.wav"))
+        job = queue.status(7)
+        self.assertEqual(job["state"], "done")
+        self.assertEqual(job["mix"], "instrumental")
+        self.assertEqual(render_jobs.delivery_label(queue._options[7], {}, job), "Instrumental")
+
+    def test_an_acapella_without_vocal_names_says_so(self):
+        queue = self.queue_for({"id": 7, "kind": "flp", "path": "/x/a.flp"})
+        queue._options[7] = {"mix": "acapella", "tracks": "auto", "effects": True}
+        with mock.patch.object(render_jobs.track_render, "list_tracks",
+                               return_value=[{"iid": 1, "playing": True, "vocal": False}]):
+            queue._render_one(7)
+        self.assertIn("no vocal track", queue.status(7)["error"])
+
+    def test_chosen_tracks_win_over_the_names(self):
+        queue = self.queue_for({"id": 7, "kind": "flp", "path": "/x/a.flp"})
+        queue._options[7] = {"mix": "acapella", "tracks": [4, 5], "effects": True}
+        seen = []
+        with mock.patch.object(render_jobs.track_render, "render_mix_with_fl",
+                               side_effect=lambda flp, out, tracks, **_: seen.append(tracks) or {"app": "FL"}):
+            queue._render_one(7)
+        self.assertEqual(seen, [[4, 5]])
+
+
+class StopProcessTests(unittest.TestCase):
+    """Een render die niet op SIGTERM reageert mag niet blijven draaien."""
+
+    def test_a_process_that_ignores_terminate_is_killed(self):
+        class Proc:
+            def __init__(self):
+                self.terminated = False
+                self.killed = False
+
+            def terminate(self):
+                self.terminated = True
+
+            def poll(self):
+                return -9 if self.killed else None
+
+            def kill(self):
+                self.killed = True
+
+        proc = Proc()
+        render_jobs._stop_process(proc, grace=0.05)
+        deadline = time.time() + 2
+        while time.time() < deadline and not proc.killed:
+            time.sleep(0.01)
+        self.assertTrue(proc.terminated)
+        self.assertTrue(proc.killed)
+
+    def test_a_process_that_stops_is_not_killed(self):
+        class Proc:
+            def __init__(self):
+                self.killed = False
+
+            def terminate(self):
+                pass
+
+            def poll(self):
+                return 0
+
+            def kill(self):
+                self.killed = True
+
+        proc = Proc()
+        render_jobs._stop_process(proc, grace=0.05)
+        time.sleep(0.2)
+        self.assertFalse(proc.killed)

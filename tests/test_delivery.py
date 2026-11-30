@@ -184,3 +184,41 @@ class DeliveryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BeatpackTests(unittest.TestCase):
+    """Beatpack: alleen de renders, met de BPM in de naam, in één zip."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.export = os.path.join(self.tmp.name, "export")
+        os.makedirs(self.export)
+        self.a = write(os.path.join(self.tmp.name, "A", "a.wav"), b"RIFF" + b"\x00" * 64)
+        self.b = write(os.path.join(self.tmp.name, "B", "b.mp3"), b"ID3" + b"\x00" * 64)
+
+    def test_the_renders_go_in_with_their_bpm(self):
+        projects = [
+            {"id": 1, "title": "Draai", "tempo": 140.0, "preview": self.a, "path": "/x/a.flp"},
+            {"id": 2, "title": "Night: Drive?", "tempo": 92.5, "linked_render": self.b, "path": "/x/b.flp",
+             "musical_key": "C# minor"},
+            {"id": 3, "title": "Draai", "tempo": 140.0, "preview": self.a, "path": "/x/c.flp"},
+            {"id": 4, "title": "No audio", "tempo": 120.0, "path": "/x/d.flp"},
+        ]
+        result = delivery.build_beatpack(projects, self.export, "Puma beats")
+        self.assertEqual(result["name"], "Puma beats.zip")
+        with zipfile.ZipFile(result["path"]) as archive:
+            self.assertEqual(sorted(archive.namelist()),
+                             ["Draai - 140bpm (2).wav", "Draai - 140bpm.wav", "Night Drive - 92.5bpm - C#m.mp3"])
+        self.assertEqual(result["files"], 3)
+        self.assertEqual([item["title"] for item in result["skipped"]], ["No audio"])
+        # Een tweede pack met dezelfde naam overschrijft niets.
+        again = delivery.build_beatpack(projects[:1], self.export, "Puma beats")
+        self.assertEqual(again["name"], "Puma beats (2).zip")
+        self.assertFalse(any(name.endswith(".part") for name in os.listdir(self.export)))
+
+    def test_nothing_to_pack_is_a_clear_error(self):
+        with self.assertRaisesRegex(ValueError, "has a render"):
+            delivery.build_beatpack([{"id": 1, "title": "x", "path": "/x/x.flp"}], self.export)
+        with self.assertRaisesRegex(ValueError, "export folder"):
+            delivery.build_beatpack([], "")

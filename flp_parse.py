@@ -50,6 +50,8 @@ EVENT_CHANNEL_LEVELS = 219    # int32 pan + uint32 volume + ...
 EVENT_PATTERN_NOTES = 224     # list of 24-byte note records (FL <=20 and FL 25+)
 EVENT_PATTERN_NOTES_LEGACY = 208  # same records, FL 21 - 24
 EVENT_PLAYLIST = 233          # list of 32-, 60- or 80-byte playlist items
+EVENT_TRACK_DATA = 238        # playlist track: starts with uint32 track number (1-based)
+EVENT_TRACK_NAME = 239        # UTF-16: the name you gave that playlist track
 
 # Mixer. FL keeps the whole mixer in three parts: one big parameter event with
 # 12-byte records per insert (volume, pan, EQ), a block per insert with its
@@ -61,6 +63,7 @@ EVENT_CHANNEL_INSERT_FL25 = 104
 EVENT_MIXER_PARAMS = 225      # 12-byte records: volume / pan / EQ per insert
 EVENT_INSERT_SLOT = 98        # uint16 slot index inside an insert block (documentation)
 EVENT_INSERT_PLUGIN = 212     # int32 insert + int32 slot (+ flags) per plugin
+EVENT_INSERT_NAME = 204       # UTF-16: the name you gave a mixer insert
 EVENT_INSERT_FLAGS = 236      # 12 bytes: 4 unused, int32 flags, 4 unused
 EVENT_INSERT_ROUTING = 235    # bytes: one per target insert (0 = master); 1 = routed there
 MIXER_RECORD_SIZE = 12
@@ -594,8 +597,11 @@ def _collect_song(data: bytes, start: int, end: int, force_fl25: bool = False) -
     insert_chains: dict[int, list[dict]] = {}
     insert_flags: dict[int, int] = {}
     insert_routes: dict[int, list[int]] = {}
+    insert_names: dict[int, str] = {}
     insert_order: list[int] = []
     in_mixer = False
+    current_track = 0
+    track_names: dict[int, str] = {}
     pending_plugin: str | None = None
     last_slot_entry: dict | None = None
 
@@ -658,6 +664,10 @@ def _collect_song(data: bytes, start: int, end: int, force_fl25: bool = False) -
             insert_order.append(insert_index)
             insert_flags[insert_index] = struct.unpack_from("<i", payload, 4)[0]
             pending_plugin = None
+        elif in_mixer and event_id == EVENT_INSERT_NAME and insert_order:
+            name = _decode_text(payload)
+            if name:
+                insert_names[insert_order[-1]] = name
         elif in_mixer and event_id == EVENT_INSERT_ROUTING and insert_order:
             # Per doel-insert één byte; FL 25 laat de nullen aan het eind weg.
             insert_routes.setdefault(insert_order[-1], [
@@ -710,6 +720,13 @@ def _collect_song(data: bytes, start: int, end: int, force_fl25: bool = False) -
         elif event_id == EVENT_CHANNEL_PARAMS and current_channel is not None and len(payload) > PARAMS_INVERT:
             current_channel["normalize"] = payload[PARAMS_NORMALIZE] == 1
             current_channel["invert"] = payload[PARAMS_INVERT] == 1
+        elif event_id == EVENT_TRACK_DATA and len(payload) >= 4:
+            current_track = struct.unpack_from("<I", payload, 0)[0]
+        elif event_id == EVENT_TRACK_NAME and current_track:
+            name = _decode_text(payload)
+            # Elk arrangement heeft zijn eigen sporen; de eerste naam per spoor wint.
+            if name and 1 <= current_track <= 500 and (current_track - 1) not in track_names:
+                track_names[current_track - 1] = name[:80]
         elif event_id == EVENT_PLAYLIST:
             major = _version_major(version)
             record_size = 80 if major >= 25 else 60 if major >= 21 else 32 if major else None
@@ -730,6 +747,8 @@ def _collect_song(data: bytes, start: int, end: int, force_fl25: bool = False) -
     mixer_inserts: dict[int, dict] = {}
     for index in sorted(set(mixer_params) | set(insert_chains) | set(insert_flags) | set(insert_routes)):
         entry = dict(mixer_params.get(index) or {})
+        if index in insert_names:
+            entry["name"] = insert_names[index]
         entry.setdefault("slots", {})
         entry["effects"] = sorted(insert_chains.get(index, []), key=lambda item: item["slot"])
         if index in insert_routes:
@@ -747,6 +766,7 @@ def _collect_song(data: bytes, start: int, end: int, force_fl25: bool = False) -
         "channels": channels,
         "patterns": patterns,
         "playlists": playlists,
+        "track_names": track_names,
         "truncated": truncated,
         "mixer": {
             "inserts": mixer_inserts,
@@ -781,6 +801,8 @@ def parse_flp_song(path: str | os.PathLike[str]) -> dict:
         # Anders dan channel_clips (het volste arrangement, voor de speler)
         # telt dit alle playlist-tabs mee.
         "used_channels": [],
+        # Namen van playlist-sporen (0 = bovenste spoor), alleen die je zelf gaf.
+        "track_names": {},
         "truncated": False,
     }
     try:
@@ -846,6 +868,7 @@ def parse_flp_song(path: str | os.PathLike[str]) -> dict:
             patterns[pid] for pid in sorted(patterns) if patterns[pid]["notes"]
         ]
 
+        result["track_names"] = collected.get("track_names") or {}
         # One project can hold several arrangements; play the fullest one.
         playlists = collected["playlists"]
         used_channels = set()

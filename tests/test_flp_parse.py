@@ -196,6 +196,18 @@ class ParseSongTests(unittest.TestCase):
             {"position": 0, "length": 768, "channel": 2, "track": 2, "start": 0.0}
         ])
 
+    def test_reads_the_names_of_playlist_tracks(self):
+        blob = song_blob(
+            channels=[{"iid": 0, "name": "Take", "sample": "take.wav", "type_hint": "Audio Clip"}],
+            playlist=[{"position": 0, "length": 384, "channel": 0, "track": 1}],
+            track_names={0: "Lead", 1: "", 2: "Adlibs"},
+        )
+        song = parse_flp_song(self.write(blob))
+        self.assertTrue(song["ok"], song["error"])
+        # 0 = het bovenste spoor, net als "track" bij de clips; naamloze sporen ontbreken.
+        self.assertEqual(song["track_names"], {0: "Lead", 2: "Adlibs"})
+        self.assertEqual(song["channel_clips"][0]["track"], 1)
+
     def test_used_channels_counts_every_arrangement(self):
         blob = song_blob(
             channels=[

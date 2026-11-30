@@ -10,13 +10,14 @@ from pathlib import Path
 
 import numpy as np
 
+from . import guard
 from . import plugins as P
 from . import routing as R
 from .effects import EffectStatus, InsertChain, build_insert_chain
 from .model import ChannelInfo, Song, Warning
 from .revival import default_hold, family_label, render_note, render_vst_instrument
 from .routing import fader_gain
-from .samples import SampleLibrary, resolve_project_sample
+from .samples import SampleLibrary, is_audio_file, resolve_project_sample
 from .vst import load_instrument
 
 SAMPLE_RATE = 44100
@@ -84,6 +85,10 @@ def note_pan(note_pan_value: int, channel_pan: int) -> int:
 StemSink = Callable[[int, np.ndarray, np.ndarray, dict], None]
 
 
+def _clean_name(path: str) -> str:
+    return str(path).strip().strip('"').replace("\\", "/")
+
+
 @dataclass
 class RenderResult:
     mix: np.ndarray
@@ -146,6 +151,14 @@ class Renderer:
         for index, channel in enumerate(channels):
             self._progress(progress, 2 + int(16 * index / max(1, len(channels))), f"Loading sample: {channel.name}")
             if not channel.sample_path:
+                continue
+            if not is_audio_file(channel.sample_path):
+                # FL bewaart soms een kanaalpreset (.fst) op de plek van de sample;
+                # dat is geen geluid. Overslaan in plaats van een foutmelding.
+                channel.sample_error = "not an audio file"
+                self._warn(f"'{channel.name}' points to a channel preset "
+                           f"({Path(_clean_name(channel.sample_path)).suffix}), not a sample; it is skipped.",
+                           "info", "samples")
                 continue
             path = resolve_project_sample(channel.sample_path, base, channel.name)
             if path is None:
@@ -442,7 +455,10 @@ class Renderer:
         if chain is None or len(chain) == 0:
             return audio
         try:
-            processed = chain(audio.T, sample_rate, reset=True)
+            # Per externe plugin bewaakt: een hangende of te trage plugin (Auto-Tune)
+            # wordt overgeslagen in plaats van de hele render te laten vastlopen.
+            board = chain.board if isinstance(chain, InsertChain) else chain
+            processed = guard.run_board(board, audio.T, sample_rate, reset=True)
         except Exception:
             return audio
         processed = np.asarray(processed, dtype=np.float32)
@@ -764,6 +780,9 @@ class Renderer:
                 "error",
                 "samples",
             )
+
+        for text in guard.warnings():
+            self._warn(text, "warning", "plugins")
 
         peak = float(np.max(np.abs(mix))) if mix.size else 0.0
         self._progress(progress, 100, "Done")

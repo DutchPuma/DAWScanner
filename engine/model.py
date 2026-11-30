@@ -164,23 +164,28 @@ class Song:
     warnings: list[Warning] = field(default_factory=list)
     arrangement_name: str = ""
 
+    # De renderer zoekt per noot het kanaal op; bij duizenden playlistblokken
+    # maakte een lineaire zoektocht door 200+ kanalen een render minutenlang.
+    # De lijst wordt in een dict onthouden zolang hij niet van lengte verandert.
+    def _lookup(self, name: str, items: list, iid: int):
+        cache = self.__dict__.setdefault("_lookup_cache", {})
+        entry = cache.get(name)
+        if entry is None or entry[0] is not items or entry[1] != len(items):
+            index: dict = {}
+            for item in items:
+                index.setdefault(item.iid, item)  # de eerste wint, zoals voorheen
+            entry = (items, len(items), index)
+            cache[name] = entry
+        return entry[2].get(iid)
+
     def channel(self, iid: int) -> ChannelInfo | None:
-        for channel in self.channels:
-            if channel.iid == iid:
-                return channel
-        return None
+        return self._lookup("channels", self.channels, iid)
 
     def insert(self, iid: int) -> InsertInfo | None:
-        for insert in self.inserts:
-            if insert.iid == iid:
-                return insert
-        return None
+        return self._lookup("inserts", self.inserts, iid)
 
     def pattern(self, iid: int) -> PatternInfo | None:
-        for pattern in self.patterns:
-            if pattern.iid == iid:
-                return pattern
-        return None
+        return self._lookup("patterns", self.patterns, iid)
 
     @property
     def master(self) -> InsertInfo:

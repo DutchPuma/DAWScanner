@@ -414,6 +414,325 @@
         "README.md › Modus X",
         "knowledge-graph/KNOWLEDGE_GRAPH.md › stromen"
       ]
+    },
+    {
+      "id": "D23",
+      "title": "De ingebouwde render is rauw; met alle effecten rendert FL Studio zelf",
+      "status": "actief",
+      "rationale": "De engine benaderde FL's effecten en laadde plugins buiten FL; zware plugins (Auto-Tune Pro) liepen vast en routing week soms af. De gebruiker wil rauwe vocals en beats kunnen versturen, en een render met alles erop moet klinken zoals in FL. Daarom zet de engine alle effecten uit (geen plugins, geen FL-effecten, geen EQ) en stuurt elk insert naar de master, terwijl een volledige render via FL Studio's eigen opdrachtregel loopt (-R -Ewav, gedocumenteerd door Image-Line). Logic heeft geen opdrachtregel en blijft bij de engine.",
+      "invariants": [
+        "Rauw: geen enkel effect op een insert en elk insert naar de master; instrumenten en volume/pan van kanalen blijven.",
+        "Een volledige render rendert een kopie (prefix scanner-render-, geen punt: een verborgen bestand laat FL liggen) in een eigen tijdelijke map; de map van de gebruiker wordt niet aangeraakt.",
+        "Op de Mac start Scanner het programma in de app (Contents/MacOS/OsxFL) met -R -Ewav -F<map>/; via open --args negeert FL de opdracht (getest met FL Studio 2025, 5 nov 2026).",
+        "FL blijft op de Mac na het renderen open: staat de wav STABLE_SECONDS stil, dan sluit Scanner de FL die hij zelf startte.",
+        "Staat FL al open, dan rendert Scanner niet maar meldt dat FL eerst dicht moet.",
+        "De render van FL krijgt een eigen bestandsnaam (|fl) los van de engineversie, en gaat in de speler (FX) voor op een engine-render."
+      ],
+      "modules": [
+        "daw_render.py",
+        "render_jobs.py",
+        "engine/cli.py",
+        "server.py"
+      ],
+      "sources": [
+        "https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/fformats_save_export.htm"
+      ]
+    },
+    {
+      "id": "D24",
+      "title": "Losse sporen: elke gekozen insert solo, rauw met de engine of met effecten via FL",
+      "status": "actief",
+      "rationale": "De gebruiker wil bijvoorbeeld alleen spoor 2, 3 en 4 renderen, elk solo, in één opdracht, met of zonder effecten. Rauw doet de engine in één render (stem_sink per insert, raw_mix, fader en pan wel). FL kan vanaf de opdrachtregel alleen een heel project renderen; daarom maakt Scanner per spoor een kopie waarin alleen dat spoor klinkt (elk kanaal dat niet op dat insert zit gaat uit; automatieclips blijven aan) en rendert FL elke kopie. Aan de mixer komt Scanner niet: getest in FL 2025 laat een uitgezet insert FL niets schrijven (alleen een wav-kop), negeert FL de solo-bit bij een render vanaf de opdrachtregel, en gaven faders op 0 een stille render.",
+      "invariants": [
+        "Het origineel wordt nooit veranderd; een solo-kopie verschilt alleen in kanaal-aan-bytes (zelfde lengte); de mixer blijft gelijk, in een eigen tijdelijke map.",
+        "Inserts waar het gekozen spoor naartoe loopt (bussen, de master) blijven aan, zodat hun effecten meeklinken.",
+        "Een spoor is een insert met minstens één kanaal; kanalen die rechtstreeks naar de master gaan zijn geen spoor.",
+        "Sporen gaan naar <rendermap>/<id>-tracks-raw of -fx als 'NN naam.wav'; een nieuwe keuze vervangt alleen de wavs in die eigen map.",
+        "Map tonen kan alleen voor een pad binnen Scanners eigen rendermap."
+      ],
+      "modules": [
+        "track_render.py",
+        "render_jobs.py",
+        "engine/cli.py",
+        "server.py",
+        "flp_parse.py"
+      ],
+      "sources": []
+    },
+    {
+      "id": "D25",
+      "title": "Handleiding in Instellingen naast de rondleiding; de eerste start wijst ernaar",
+      "status": "actief",
+      "rationale": "De gebruiker wil de hele app uitgelegd hebben, terug te vinden in Instellingen, met een scrollbare lijst van alle stappen waar je direct naartoe springt, en favorieten. De rondleiding bij de eerste start blijft zoals hij was; de handleiding (MANUAL in guide.js) is een eigen lijst van negen hoofdstukken die dezelfde kaart en hetzelfde spotlicht gebruikt. Een stap kan een pagina openen, het eerste project in het projectpaneel op een tabblad, of Instellingen op een tabblad. De eerste start toont één welkomstkaart met Rondleiding volgen, Handleiding openen of Later.",
+      "invariants": [
+        "De rondleiding (TOUR) en de paginarondleidingen veranderen niet door de handleiding; MANUAL is een aparte lijst met dezelfde GUIDE-teksten.",
+        "Het projectpaneel in de handleiding komt via GET /api/projects/<id>: bekijken telt niet als openen en verandert niets aan het project.",
+        "Instellingen is modaal; zolang een handleidingstap daar wijst, staat de kaart in het instellingenvenster en gaat hij daarna terug naar body.",
+        "Favoriete stappen staan in de instelling manual_favorites (alleen nette sleutels, elk één keer, hoogstens 200).",
+        "tour_done blijft het teken dat de eerste start voorbij is; de welkomstkaart zet hem."
+      ],
+      "modules": [
+        "web/guide.js",
+        "web/index.html",
+        "web/app.js",
+        "web/i18n.js",
+        "web/nl.js",
+        "indexer.py",
+        "server.py"
+      ]
+    },
+    {
+      "id": "D26",
+      "title": "Renderstudio: een eigen pagina en menukop voor alles wat audio maakt",
+      "status": "actief",
+      "rationale": "Renderen zat verstopt in het projectpaneel en het menu Render… boven de lijst. De gebruiker wil er een eigen gedeelte voor: een kop Render in het menu met Renderstudio, en een pagina met 1 · project kiezen, 2 · wat (hele nummer rauw, met effecten via FL, losse sporen solo rauw of met effecten, stems), veel projecten tegelijk en de wachtrij met resultaten. Daarnaast wijzen tips die over een knop of vak praten dat nu ook echt aan: ✈ op een rij voor Tailscale, Versturen met WeTransfer in het projectpaneel, het vak Direct via Tailscale; stappen zonder zichtbaar doel vallen terug op een vak dat er wel is. Daarna helemaal op tijdwinst gebouwd: links je hele bibliotheek (laadt verder bij scrollen, zoeken, filters FL/Logic/Nog geen audio/Favorieten, Shift voor een reeks, Alles selecteren tot 2000), rechts één keuze die voor alle aangevinkte projecten geldt, een map naar keuze voor de renders, de grote renderknop en de wachtrij. Renderen… in de selectiebalk van de lijst opent de studio met die projecten aangevinkt.",
+      "invariants": [
+        "De studio gebruikt dezelfde opdrachten als het projectpaneel (render-audio met raw/daw/tracks/effects, stems, renders/batch); er is geen tweede renderweg.",
+        "Een project kiezen in de studio telt niet als openen (GET /api/projects/<id>).",
+        "Een tip die zegt 'dit vak' of 'hier uitgelicht' heeft een doel dat bestaat; anders een terugvaldoel in targets.",
+        "FL Studio rendert losse sporen per spoor in een eigen sessie (FL vanaf de opdrachtregel per kopie); een hele map in één sessie wacht in FL op een klik op Start en is dus niet bruikbaar zonder iemand erbij.",
+        "Een map voor renders (instelling render_dest) krijgt een kopie van elke klare render met een leesbare naam ('Titel - rauw.wav', losse sporen en stems als map); er wordt nooit iets overschreven (' (2)'). Scanners eigen render blijft staan voor de speler.",
+        "render_dest moet een bestaande, absolute map zijn; anders weigert de instelling. Verdwijnt de map later, dan wordt er niets gekopieerd en staat dat als waarschuwing bij de render.",
+        "Map tonen bij een klare render opent de kopie in je eigen map als die er is, anders de render in Scanners eigen map; nooit een pad dat van buitenaf binnenkomt."
+      ],
+      "modules": [
+        "indexer.py",
+        "render_jobs.py",
+        "server.py",
+        "web/app.js",
+        "web/guide.js",
+        "web/index.html",
+        "web/nl.js",
+        "web/style.css"
+      ],
+      "sources": [
+        "gebruiker, 5 nov 2026"
+      ]
+    },
+    {
+      "id": "D27",
+      "title": "Losse sporen voor een wachtrij van projecten, met sporen die je altijd weglaat",
+      "status": "actief",
+      "rationale": "De gebruiker wil meerdere projecten in één keer in losse sporen laten renderen, rauw of met effecten, en standaard bepaalde mixersporen overslaan (bijvoorbeeld spoor 1 als daar altijd de beat staat). Bij één FL-project kies je de sporen zelf; bij meer gaat per project elk spoor dat in het nummer speelt mee, min de sporen uit de instelling render_skip_tracks. De mixer wordt pas gelezen als het project aan de beurt is (tracks = \"playing\"), zodat een lange wachtrij meteen klaarstaat. Ook: het vakje op een rij in de renderstudio is nu alleen beeld; de rij zelf schakelt, want een echt vakje in een klikbare rij schakelde twee keer.",
+      "invariants": [
+        "tracks = \"playing\" kiest per project de sporen die spelen (list_tracks) min skip; blijft er niets over, dan faalt alleen dat project met een duidelijke melding.",
+        "render_skip_tracks: mixer-inserts 1–125, oplopend en uniek; geldt voor elk project, en bij één project staan die sporen alvast uit.",
+        "Logic-projecten hebben geen losse sporen; in een gemengde selectie worden ze overgeslagen en dat staat bij de knop."
+      ],
+      "modules": [
+        "render_jobs.py",
+        "server.py",
+        "indexer.py",
+        "web/app.js",
+        "web/index.html"
+      ],
+      "sources": [
+        "gebruiker, 5 nov 2026"
+      ]
+    },
+    {
+      "id": "D28",
+      "title": "Losse sporen: per project kiezen en elk spoor los voorluisteren",
+      "status": "actief",
+      "rationale": "Met meerdere projecten aangevinkt wil de gebruiker per project bepalen welke sporen meegaan, en met een speler horen wat een spoor is. In de renderstudio klapt elk project open met zijn mixersporen (standaard: wat speelt, min 'Altijd weglaten'); ▶ speelt het project in de ingebouwde speler af met alleen de kanalen van dat insert. Een project dat je niet openklapt gaat als tracks='playing' de wachtrij in.",
+      "invariants": [
+        "Voorluisteren start nooit een effecten-render en bewaart niets aan spelerinstellingen (songPlayer.preview, soloInsert).",
+        "Het insertnummer van de speler (channel.insert) en van de sporenlijst (list_tracks) komen uit dezelfde flp_parse; ▶ en de render horen dus bij hetzelfde spoor.",
+        "Een project waarvan je alle sporen uitvinkt, wordt overgeslagen en dat staat bij de knop."
+      ],
+      "modules": [
+        "web/app.js",
+        "web/index.html",
+        "web/style.css"
+      ],
+      "sources": [
+        "gebruiker, 5 nov 2026"
+      ]
+    },
+    {
+      "id": "D29",
+      "title": "Terugzetten uit de prullenbak blijft binnen bekende mappen",
+      "status": "actief",
+      "rationale": "Het manifest van de prullenbak onthoudt het oorspronkelijke pad. Zonder grens kan een beschadigd of aangepast manifest een bestand naar elke schrijfbare plek verplaatsen. Terugzetten mag daarom alleen naar een pad binnen de ingestelde project- en sample-roots, of binnen de map van het project waar het bestand bij hoorde.",
+      "invariants": [
+        "restore() krijgt de toegestane mappen mee; een doel buiten al die mappen wordt geweigerd en als mislukt gemeld, zonder het bestand aan te raken.",
+        "Overschrijven blijft verboden: staat er al een bestand op de oorspronkelijke plek, dan blijft dat staan.",
+        "Het bronbestand moet binnen de eigen prullenbakmap liggen; een manifest kan niet naar buiten wijzen."
+      ],
+      "modules": [
+        "cleanup.py",
+        "server.py"
+      ],
+      "sources": [
+        "audit 1, 6 nov 2026"
+      ]
+    },
+    {
+      "id": "D30",
+      "title": "Speler: banen in FL-volgorde met namen, en oplichtende sporen bij voorluisteren",
+      "status": "actief",
+      "rationale": "De gebruiker had het gevoel dat de speler sporen van plek wisselde (lead en backing). De banen stonden op volgorde van hun eerste clip in plaats van op playlist-spoor; nu één baan per spoor, spoor 1 bovenaan, met de naam die je in FL gaf (events 238/239) of 'Track N'. In de renderstudio speelt '▶ Hele nummer' alles af en lichten de mixersporen die op dat moment klinken op in de lijst (en de clips in de speler), zodat je kunt horen en zien welk spoor wat is.",
+      "invariants": [
+        "track 0 = het bovenste playlist-spoor, zowel bij clips als bij track_names.",
+        "Oplichten volgt clips en noten op de tijdlijn van de speler (songTime); het verandert niets aan wat er klinkt of gerenderd wordt."
+      ],
+      "modules": [
+        "flp_parse.py",
+        "player.py",
+        "web/app.js"
+      ],
+      "sources": [
+        "gebruiker, 6 nov 2026"
+      ]
+    },
+    {
+      "id": "D31",
+      "title": "Zoeken op losse woorden; instellingen bewaren scant alleen als het nodig is",
+      "status": "actief",
+      "rationale": "Uit de bruikbaarheidsaudit (24 nov): 'havana calliente' vond 'Havana - Calliente' niet, omdat de zoekterm als één aaneengesloten stuk tekst werd gezocht. Nu moet elk woord (max 8) ergens voorkomen: titel, naam, pad, auteur, genre, plugin of tag. Daarnaast startte elke klik op Bewaren in Instellingen een volledige scan, ook bij alleen een naam of e-mail; nu alleen als projectmappen, samplemappen, padvertalingen of samples-indexeren veranderen. De knop heet daarom 'Bewaren'. Ook: de actiekolom in de lijst is 150 px, zodat de openknop niet meer half wegvalt.",
+      "invariants": [
+        "Elk zoekwoord moet voorkomen (AND); volgorde maakt niet uit",
+        "Bewaren in Instellingen start alleen een scan bij gewijzigde mappen, mappings of samples-indexeren"
+      ],
+      "modules": [
+        "indexer.py",
+        "web/app.js"
+      ],
+      "sources": [
+        "tests/test_indexer.py::test_search_filters_sorting_and_favorites"
+      ]
+    },
+    {
+      "id": "D32",
+      "title": "Bruikbaarheid: minder klikken, één render-ingang, Instrumental/Acapella en beatpack",
+      "status": "actief",
+      "rationale": "Uitwerking van de bruikbaarheidsaudit (24 nov). In de lijst werken toetsen op de cursorrij (spatie, 1–9, 0, f, o, r), rechtsklik geeft een menu met alle acties en dubbelklik opent in FL. Eén ▶ per rij: de render als die er is, anders de tijdlijn; FL/Logic voor de naam is weer een label. Render… boven de lijst en het projectpaneel openen de renderstudio (geen apart menu meer). De studio kreeg Instrumental en Acapella: zangsporen op naam (VOCAL_NAME), samen in één wav via FL, per project aan te passen. ⌘K zoekt ook projecten (Enter = openen in FL). Zoeken neemt notities mee, %/_ zijn geen jokers meer en bij 0 treffers komt een 'bedoelde je'. Albums tonen standaard alleen mappen met 2+ projecten. Beatpack: renders van de selectie in één zip met de BPM in de naam, daarna het WeTransfer-venster. Zijbalk met eigen SVG-iconen en compact genoeg voor 860 px; klikdoelen en tekst minimaal 11 px.",
+      "invariants": [
+        "Sneltoetsen in de lijst werken alleen zonder open dialoog, niet tijdens typen en niet in Review",
+        "Instrumental/Acapella gaan altijd via FL (met effecten) en veranderen nooit het originele project: alleen kanaal-mutes in een kopie",
+        "Een beatpack bevat alleen renders; een project zonder render wordt overgeslagen en gemeld, nooit stil",
+        "get_facets telt albums met 2+ projecten; query_albums zonder min_tracks gedraagt zich als voorheen"
+      ],
+      "modules": [
+        "web/app.js",
+        "track_render.py",
+        "render_jobs.py",
+        "server.py",
+        "indexer.py",
+        "delivery.py"
+      ],
+      "sources": [
+        "gebruiker, 24 nov 2026 (bruikbaarheidsaudit)"
+      ]
+    },
+    {
+      "id": "D33",
+      "title": "Ongedaan maken, controle na elke render en bewaakte plugins",
+      "status": "actief",
+      "rationale": "Uit de vervolgstappen (24 nov). Labels, favorieten en bulkacties zijn 8 s ongedaan te maken (knop in de melding of ⌘Z). Elke klare render wordt nagekeken met audio_check (stdlib, wav 16/24/32/float): stil, clippen, korter dan 3 s; als checks op de job, in het projectpaneel en bij het beatpack. De render-audit liet zien dat 16 vastlopers in 'effecten toepassen' zaten (vaak Auto-Tune): engine/guard.py verwerkt elke externe plugin apart en in stukken, slaat hangen (25 s) of te traag (>90 s voor het nummer) over en onthoudt dat in slow-plugins.json (Instellingen → Plugins: opnieuw proberen). Ontbrekende samples zoekt 'Automatisch zoeken' in samplemappen, projectmappen, Splice, Muziek, Downloads en de FL-packs.",
+      "invariants": [
+        "Een overgeslagen plugin staat altijd in de waarschuwingen van de render",
+        "De controle na een render laat een render nooit mislukken",
+        "Samples zoeken koppelt alleen; het verplaatst of kopieert geen bestanden"
+      ],
+      "modules": [
+        "web/app.js",
+        "audio_check.py",
+        "engine/guard.py",
+        "render_jobs.py",
+        "indexer.py"
+      ],
+      "sources": [
+        "gebruiker, 24 nov 2026 (vervolgstappen 4, 12, 13)"
+      ]
+    },
+    {
+      "id": "D34",
+      "title": "Versies groeperen, toonsoort, momenten en credits",
+      "status": "actief",
+      "rationale": "Versies: één rij per nummer (zelfde map + naam zonder v2/final/(autosaved…), autosaves uit een Backup-map bij het project met die naam), de nieuwste echte opslag bovenaan; standaard aan, schakelaar in de lijst. Zoeksnelheid gemeten op 20.423 projecten: 35–50 ms per zoekopdracht, dus geen FTS5. Toonsoort: engine/keys.py (numpy-chromagram + Krumhansl-profielen + basbonus) in een eigen proces (key_jobs), alleen bij genoeg zekerheid; zelf te zetten in het paneel (key_checked = -1, wordt nooit overschreven); kolom, key:Am, Inzichten en beatpacknamen. Momenten: notities op een tijd per project (project_moments), ook van artiesten. Credits per project (project_credits): een release neemt ze over als splits, splits bij een project zonder credits worden zijn credits, het BumaStemra-werkblad vult schrijvers in.",
+      "invariants": [
+        "Een zelf gekozen toonsoort wordt nooit door de analyse overschreven",
+        "Credits en splits worden niet automatisch op 100% gezet; de app waarschuwt",
+        "Versies groeperen verandert niets aan de bestanden"
+      ],
+      "modules": [
+        "indexer.py",
+        "engine/keys.py",
+        "key_jobs.py",
+        "server.py",
+        "releases.py",
+        "web/app.js"
+      ],
+      "sources": [
+        "gebruiker, 24 nov 2026 (vervolgstappen 5, 6, 8, 10, 11)"
+      ]
+    },
+    {
+      "id": "D35",
+      "title": "Luisterpagina in het beatpack met feedback terug",
+      "status": "actief",
+      "rationale": "Artiesten hebben geen Scanner of Tailscale. Een beatpack krijgt 'Listen & pick.html' mee: los te openen op elke telefoon of computer, per beat wil ik / misschien / pas, een notitie en momenten op tijd. 'Send my picks' deelt een code (SCANNER-FEEDBACK:…, base64-JSON). Plakken waar dan ook in Scanner leest hem in: oordeel als tag 'Artiest: want', notities als momenten met de naam van de artiest. Geen server, geen account.",
+      "invariants": [
+        "Alleen feedback met een token uit de tabel beatpacks wordt ingelezen, en alleen voor de projecten in dat pack",
+        "Opnieuw inlezen vervangt wat die artiest eerder zei, verdubbelt niet",
+        "Titels in de pagina kunnen de pagina niet breken (</ wordt <\\/)"
+      ],
+      "modules": [
+        "feedback.py",
+        "delivery.py",
+        "server.py",
+        "web/app.js"
+      ],
+      "sources": [
+        "gebruiker, 24 nov 2026 (vervolgstap 9)"
+      ]
+    },
+    {
+      "id": "D36",
+      "title": "Tempo en toonsoort ook voor losse audio",
+      "status": "actief",
+      "rationale": "Bounces in Muziekalbums, ontvangen muziek en FL-projecten zonder tempo hadden geen BPM. engine/tempo.py schat het tempo uit dezelfde audio als de toonsoort (spectral flux, autocorrelatie, voorkeur rond 120 voor half/dubbel). Het draait in hetzelfde aparte engineproces als de toonsoort (key_jobs). Geschat tempo staat als ~141 in de lijst, apart van het tempo uit het project.",
+      "invariants": [
+        "Het tempo uit het project gaat altijd voor; audio_bpm is alleen de terugval (COALESCE(NULLIF(tempo,0), audio_bpm))",
+        "Geen duidelijke maat → geen tempo, liever leeg dan verzonnen",
+        "Een handmatig gezette toonsoort (key_checked = -1) wordt nooit overschreven",
+        "Analyse draait in een eigen proces, nooit in de server"
+      ],
+      "modules": [
+        "engine/tempo.py",
+        "engine/keys.py",
+        "key_jobs.py",
+        "indexer.py",
+        "delivery.py",
+        "web/app.js",
+        "mkapp.py"
+      ],
+      "sources": [
+        "gebruiker, 24 nov 2026 (vervolgstap 9)"
+      ]
+    },
+    {
+      "id": "D37",
+      "title": "Artiestprofielen uit de feedback van de luisterpagina",
+      "status": "actief",
+      "rationale": "Elke ingelezen feedback onthoudt wat de artiest kreeg (artist_sent) en wat hij koos (artist_picks). Zijn profiel toont zijn smaak (tempo-bereik van wat hij wilde, mineur/majeur, toonsoorten, categorieën) en beats met een render die hij nog niet kreeg en daarbij passen, met één knop voor een beatpack. Alles lokaal.",
+      "invariants": [
+        "Alleen uit echte feedback (token uit beatpacks); niets wordt geraden over artiesten zonder feedback",
+        "Opnieuw inlezen werkt het oordeel bij, verdubbelt niet",
+        "Voorstellen zijn alleen beats die hij nog niet kreeg, geen autosaves",
+        "Een beatpack maken gaat alleen op klik van de gebruiker"
+      ],
+      "modules": [
+        "artists.py",
+        "feedback.py",
+        "indexer.py",
+        "server.py",
+        "web/app.js"
+      ],
+      "sources": [
+        "gebruiker, 24 nov 2026 (vervolgstap 8)"
+      ]
     }
   ]
 }

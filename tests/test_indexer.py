@@ -88,6 +88,45 @@ class IndexerTests(unittest.TestCase):
         with indexer.connect(self.db) as conn:
             self.assertEqual(indexer.get_settings(conn)["scan_speed"], 8.0)
 
+    def test_the_render_folder_must_exist(self):
+        folder = os.path.join(self.root, "My renders")
+        os.makedirs(folder)
+        self.configure(render_dest=folder)
+        with indexer.connect(self.db) as conn:
+            self.assertEqual(indexer.get_settings(conn)["render_dest"], folder)
+            with self.assertRaises(ValueError):
+                indexer.save_settings(conn, {"render_dest": os.path.join(self.root, "nope")})
+            with self.assertRaises(ValueError):
+                indexer.save_settings(conn, {"render_dest": "relative/folder"})
+            indexer.save_settings(conn, {"render_dest": ""})
+            self.assertEqual(indexer.get_settings(conn)["render_dest"], "")
+
+    def test_tracks_to_leave_out_are_insert_numbers(self):
+        self.configure(render_skip_tracks=[1, "3", 1, 0, 200, "x"])
+        with indexer.connect(self.db) as conn:
+            self.assertEqual(indexer.get_settings(conn)["render_skip_tracks"], [1, 3])
+            with self.assertRaises(ValueError):
+                indexer.save_settings(conn, {"render_skip_tracks": "1"})
+
+    def test_manual_favorites_are_kept_clean(self):
+        with indexer.connect(self.db) as conn:
+            self.assertEqual(indexer.get_settings(conn)["manual_favorites"], [])
+        self.configure(manual_favorites=["tracks", "tracks", "setFolders", "<script>", "", 7])
+        with indexer.connect(self.db) as conn:
+            self.assertEqual(indexer.get_settings(conn)["manual_favorites"], ["tracks", "setFolders"])
+        with indexer.connect(self.db) as conn:
+            with self.assertRaises(ValueError):
+                indexer.save_settings(conn, {"manual_favorites": "tracks"})
+
+    def test_the_list_filters_on_kind_and_missing_audio(self):
+        self.scan()
+        with indexer.connect(self.db) as conn:
+            total = indexer.query_projects(conn, {})["total"]
+            self.assertEqual(indexer.query_projects(conn, {"kind": "flp"})["total"], total)
+            self.assertEqual(indexer.query_projects(conn, {"kind": "logic"})["total"], 0)
+            self.assertEqual(indexer.query_projects(conn, {"preview": "0"})["total"]
+                             + indexer.query_projects(conn, {"preview": "1"})["total"], total)
+
     def test_insights_summarise_the_library(self):
         self.scan()
         with indexer.connect(self.db) as conn:
@@ -394,7 +433,11 @@ class IndexerTests(unittest.TestCase):
             self.assertEqual(by_path[techno]["bytes"], os.path.getsize(self.track))
             self.assertEqual(by_path[techno]["unlabeled"], 1)
             self.assertEqual(indexer.album_count(conn), 2)
-            self.assertEqual(indexer.get_facets(conn)["albums"], 2)
+            # In de zijbalk tellen alleen mappen met 2+ projecten: hier geen.
+            self.assertEqual(indexer.get_facets(conn)["albums"], 0)
+            multi = indexer.query_albums(conn, {"min_tracks": 2})
+            self.assertEqual(multi["total"], 0)
+            self.assertEqual(multi["summary"]["hidden"], 2)
             scoped = indexer.query_projects(conn, {"folder": techno})
             self.assertEqual(scoped["total"], 1)
             self.assertEqual(scoped["items"][0]["path"], self.track)
@@ -423,6 +466,18 @@ class IndexerTests(unittest.TestCase):
         self.assertEqual(self.projects(q="Midnight")["total"], 2)
         self.assertEqual(self.projects(q="Serum")["total"], 2)
         self.assertEqual(self.projects(q="Vital")["total"], 2)
+        # Losse woorden in elke volgorde, ook met iets ertussen in de naam.
+        self.assertEqual(self.projects(q="Serum Midnight")["total"],
+                         self.projects(q="Midnight", plugin="Serum")["total"])
+        self.assertEqual(self.projects(q="Midnight geenwoordhier")["total"], 0)
+        # % en _ zijn gewone tekens, geen jokers.
+        self.assertEqual(self.projects(q="%")["total"], 0)
+        self.assertEqual(self.projects(q="Mid_ight")["total"], 0)  # _ is geen joker meer
+        # Een tikfout: geen treffers, wel een voorstel.
+        missed = self.projects(q="Midnigth")
+        self.assertEqual(missed["total"], 0)
+        self.assertEqual(missed["suggestion"], "midnight")
+        self.assertNotIn("suggestion", self.projects(q="Midnight"))
         self.assertEqual(self.projects(plugin="Serum")["total"], 2)
         self.assertEqual(self.projects(category="House")["total"], 1)
         self.assertEqual(self.projects(bpm_min=120, bpm_max=130)["total"], 2)
@@ -442,6 +497,45 @@ class IndexerTests(unittest.TestCase):
             self.assertTrue(indexer.get_project(conn, first["id"])["favorite"])
         self.assertFalse(indexer.toggle_favorite(self.db, first["id"], False))
 
+    def test_versions_are_grouped_under_the_newest_real_save(self):
+        items = [
+            {"id": 1, "dir": "/p/Song", "name": "Song.flp", "mtime": 10},
+            {"id": 2, "dir": "/p/Song", "name": "Song v2.flp", "mtime": 20},
+            {"id": 3, "dir": "/p/Song", "name": "Song_final.flp", "mtime": 30},
+            {"id": 4, "dir": "/fl/Backup", "name": "Song (autosaved at 12h00).flp", "mtime": 40},
+            {"id": 6, "dir": "/p/Song", "name": "Song (overwritten at 4h51).flp", "mtime": 50},
+            {"id": 7, "dir": "/p/Bounce", "name": "Bounce 125.flp", "mtime": 1},
+            {"id": 8, "dir": "/p/Bounce", "name": "Bounce 173.flp", "mtime": 2},
+        ]
+        groups = indexer.version_groups(items)
+        # De nieuwste echte opslag is de rij; autosaves en "overwritten" eronder.
+        self.assertEqual(groups[3], [6, 4, 3, 2, 1])
+        # Verschillende nummers in dezelfde map blijven apart.
+        self.assertEqual(groups[7], [7])
+        self.assertEqual(groups[8], [8])
+
+        self.scan()
+        everything = self.projects()["total"]
+        grouped = self.projects(versions="1")
+        self.assertLessEqual(grouped["total"], everything)
+        self.assertTrue(all(item["versions"] >= 1 for item in grouped["items"]))
+
+    def test_moments_are_kept_in_order_and_can_be_removed(self):
+        self.scan()
+        first = self.projects()["items"][0]["id"]
+        indexer.add_project_moment(self.db, first, 45.234, "  hook   too quiet ")
+        data = indexer.add_project_moment(self.db, first, 12, "intro longer", author="Puma")
+        self.assertEqual([(m["seconds"], m["body"], m["author"]) for m in data["moments"]],
+                         [(12.0, "intro longer", "Puma"), (45.23, "hook too quiet", "")])
+        for bad in (-1, "x", None):
+            with self.assertRaises(ValueError):
+                indexer.add_project_moment(self.db, first, bad, "x")
+        with self.assertRaises(ValueError):
+            indexer.add_project_moment(self.db, first, 3, "   ")
+        self.assertIsNone(indexer.add_project_moment(self.db, 999999, 3, "x"))
+        left = indexer.remove_project_moment(self.db, first, data["moments"][0]["id"])
+        self.assertEqual([m["body"] for m in left["moments"]], ["hook too quiet"])
+
     def test_notes_and_tags_stay_with_the_project(self):
         self.scan()
         first = self.projects()["items"][0]["id"]
@@ -452,8 +546,9 @@ class IndexerTests(unittest.TestCase):
             self.assertEqual(indexer.project_note(conn, first)["body"], "bounce this")
             self.assertEqual(indexer.project_tags(conn, first), ["keeper", "Techno"])
             self.assertEqual([item["tag"] for item in indexer.all_tags(conn)], ["keeper", "Techno"])
-        # Een tag is net zo doorzoekbaar als een titel of plugin.
+        # Een tag is net zo doorzoekbaar als een titel of plugin, en je notitie ook.
         self.assertEqual([item["id"] for item in self.projects(q="keeper")["items"]], [first])
+        self.assertEqual([item["id"] for item in self.projects(q="bounce this")["items"]], [first])
         self.assertEqual([item["id"] for item in self.projects(tag="techno")["items"]], [first])
         indexer.set_project_note(self.db, first, "")
         indexer.set_project_tags(self.db, first, [])
@@ -1235,6 +1330,27 @@ class IndexerTests(unittest.TestCase):
             os.makedirs(empty)
             with self.assertRaises(ValueError):
                 indexer.link_sample_folder_all(conn, empty)
+
+    def test_missing_samples_are_found_by_themselves(self):
+        self.scan()
+        home = os.path.join(self.tmp.name, "home")
+        found_in = os.path.join(home, "Splice", "sounds", "packs", "Drums")
+        os.makedirs(found_in)
+        with open(os.path.join(found_in, "SNARE.WAV"), "wb") as fh:
+            fh.write(b"RIFF" + b"\x00" * 32)
+        os.makedirs(os.path.join(home, "Music", "Splice"))  # bestaat, maar leeg
+        with indexer.connect(self.db) as conn:
+            folders = indexer.sample_search_folders({"roots": [], "sample_roots": []}, home=home)
+            self.assertEqual(folders, [os.path.join(home, "Splice"), os.path.join(home, "Music")])
+            # Een map binnen een map die al op de lijst staat, telt niet dubbel.
+            nested = indexer.sample_search_folders({"roots": [home], "sample_roots": []}, home=home)
+            self.assertEqual(nested, [home])
+            result = indexer.link_samples_auto(conn, folders)
+            self.assertEqual(result["names"], 1)
+            self.assertEqual(result["projects"], 2)
+            self.assertEqual(indexer.missing_samples(conn)["total"], 0)
+            again = indexer.link_samples_auto(conn, folders)
+            self.assertEqual(again["names"], 0)
 
     def test_linking_a_name_that_is_not_in_the_folder_is_refused(self):
         self.scan()

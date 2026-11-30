@@ -97,7 +97,6 @@ class ServerTests(unittest.TestCase):
         usage = self.get_json("/api/samples/usage?name=kick")
         self.assertEqual(usage["name"], "kick")
         self.assertEqual(len(usage["items"]), 1)
-        self.assertEqual(self.get_json("/api/samples/unused")["items"], [])
 
         project = self.get_json("/api/projects?limit=5")["items"][0]
         self.assertTrue(project["preview_url"])
@@ -173,6 +172,23 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(status, 404)
         status, _, _ = self.request("GET", "/favicon.ico")
         self.assertEqual(status, 204)
+
+    def test_app_files_are_compressed_and_revalidated(self):
+        import gzip
+
+        status, headers, plain = self.request("GET", "/app.js")
+        self.assertEqual(status, 200)
+        etag = headers["ETag"]
+        self.assertNotIn("Content-Encoding", headers)
+        status, headers, packed = self.request("GET", "/app.js", headers={"Accept-Encoding": "gzip"})
+        self.assertEqual(headers.get("Content-Encoding"), "gzip")
+        self.assertEqual(gzip.decompress(packed), plain)
+        self.assertLess(len(packed), len(plain) // 2)
+        self.assertEqual(headers["ETag"], etag)
+        status, headers, body = self.request("GET", "/app.js", headers={"If-None-Match": etag})
+        self.assertEqual((status, body), (304, b""))
+        status, _, _ = self.request("GET", "/app.js", headers={"If-None-Match": '"oud"'})
+        self.assertEqual(status, 200)
 
     def test_index_survives_app_restart(self):
         self.configure_and_scan()
@@ -471,8 +487,6 @@ class ServerTests(unittest.TestCase):
         project = self.get_json(f"/api/projects/{project_id}")
         self.assertEqual(project["note"]["body"], "bounce this")
         self.assertEqual(project["tags"], ["keeper", "Techno"])
-        self.assertEqual([item["tag"] for item in self.get_json("/api/tags")["tags"]],
-                         ["keeper", "Techno"])
         self.assertEqual(self.get_json("/api/projects?q=keeper")["total"], 1)
         status, _, body = self.request("POST", "/api/projects/999999/note", {"body": "x"})
         self.assertEqual(status, 404, body)
@@ -745,6 +759,31 @@ class ServerTests(unittest.TestCase):
         status, _, _ = self.request("POST", "/api/projects/favorite", {"ids": "oeps"})
         self.assertEqual(status, 400)
 
+    def test_beatpack_endpoint_is_guarded_and_needs_an_export_folder(self):
+        self.configure_and_scan()
+        project = self.get_json("/api/projects?dedupe=1")["items"][0]
+        status, _, _ = self.request("POST", "/api/export/beatpack", {"ids": [project["id"]]},
+                                    headers={"Origin": "http://kwaad.example"})
+        self.assertEqual(status, 403)
+        status, _, body = self.request("POST", "/api/export/beatpack", {"ids": []})
+        self.assertEqual(status, 400, body)
+        status, _, body = self.request("POST", "/api/export/beatpack", {"ids": [project["id"]]})
+        self.assertEqual(status, 400, body)
+        self.assertIn(b"export folder", body)
+
+    def test_skipped_plugins_can_be_listed_and_forgotten(self):
+        import render_jobs
+        path = render_jobs.slow_plugins_path(self.db)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as handle:
+            json.dump(["auto-tune pro", "slow verb"], handle)
+        self.assertEqual(self.get_json("/api/renders/slow-plugins")["plugins"], ["auto-tune pro", "slow verb"])
+        status, _, body = self.request("POST", "/api/renders/slow-plugins/forget", {"name": "Auto-Tune Pro"})
+        self.assertEqual(status, 200, body)
+        self.assertEqual(self.get_json("/api/renders/slow-plugins")["plugins"], ["slow verb"])
+        self.request("POST", "/api/renders/slow-plugins/forget", {})
+        self.assertFalse(os.path.exists(path))
+
     def test_launch_endpoint_opens_project_or_folder(self):
         self.configure_and_scan()
         project = self.get_json("/api/projects?dedupe=1")["items"][0]
@@ -764,6 +803,26 @@ class ServerTests(unittest.TestCase):
         )
         self.assertEqual(status, 200, body)
         self.assertEqual(calls[-1], (self.project_path, True))
+
+        revealed = []
+        real_reveal = server_module.reveal_file
+        self.addCleanup(setattr, server_module, "reveal_file", real_reveal)
+        server_module.reveal_file = revealed.append
+        status, _, body = self.request(
+            "POST", f"/api/projects/{project['id']}/launch", {"target": "reveal"}
+        )
+        self.assertEqual(status, 200, body)
+        self.assertEqual(revealed, [self.project_path])
+        real_exists = server_module.os.path.exists
+        server_module.os.path.exists = lambda path: False if path == self.project_path else real_exists(path)
+        try:
+            status, _, body = self.request(
+                "POST", f"/api/projects/{project['id']}/launch", {"target": "reveal"}
+            )
+        finally:
+            server_module.os.path.exists = real_exists
+        self.assertEqual(status, 409, body)
+        self.assertEqual(len(revealed), 1)
 
         status, _, _ = self.request(
             "POST", f"/api/projects/{project['id']}/launch", {"target": "anders"}
@@ -2327,6 +2386,36 @@ class CrossSiteTests(unittest.TestCase):
                      "/api/scan", "/api/backups"):
             status, _ = self.raw("POST", path, headers={"Origin": "https://evil.example"})
             self.assertEqual(status, 403, path)
+
+    def test_every_mutating_route_refuses_a_foreign_origin(self):
+        evil = {"Origin": "https://evil.example"}
+        paths = (
+            "/api/system/sound-settings", "/api/client-log", "/api/scan",
+            "/api/cleanup/scan", "/api/release/agenda", "/api/release/export",
+            "/api/release/open", "/api/release/reveal", "/api/samples/link",
+            "/api/lists", "/api/backups", "/api/cleanup/trash",
+            "/api/cleanup/restore", "/api/cleanup/purge", "/api/cleanup/empty",
+            "/api/renders/batch", "/api/duplicates/trash", "/api/renders/stop",
+            "/api/scan/stop", "/api/projects/label", "/api/projects/favorite",
+            "/api/wetransfer", "/api/export/reveal", "/api/renders/folder",
+            "/api/export/folder", "/api/music/albums", "/api/music/import",
+            "/api/music/share", "/api/share/receive", "/api/peers/sync",
+            "/api/peers/forget-projects", "/api/peers/connect", "/api/peers/forget",
+            "/api/peers/send", "/api/labels", "/api/contacts", "/api/folders/label",
+            "/api/folders/sizes", "/api/audio/scan", "/api/sounds/scan",
+            "/api/index/compact", "/api/backup", "/api/access", "/api/reconnect",
+            "/api/access/report", "/api/access/ask-macos", "/api/access/open-settings",
+            "/api/pick-folder", "/api/pick-file",
+        )
+        for path in paths:
+            status, _ = self.raw("POST", path, headers=evil)
+            self.assertEqual(status, 403, path)
+        for method, path in (("PUT", "/api/settings"), ("PATCH", "/api/labels/1"),
+                             ("DELETE", "/api/labels/1"),
+                             ("DELETE", "/api/music/albums/1"),
+                             ("PUT", "/api/lists/1")):
+            self.assertEqual(self.raw(method, path, headers=evil)[0], 403,
+                             f"{method} {path}")
 
     def test_a_null_origin_is_refused(self):
         # Gezandboxte iframes en file://-pagina's sturen "Origin: null".

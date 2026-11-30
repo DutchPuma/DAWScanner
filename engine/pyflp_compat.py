@@ -13,6 +13,102 @@ from pyflp._events import EventEnum
 
 _patched = False
 _playlist_patched = False
+_strings_patched = False
+_tracks_patched = False
+
+
+def _patch_tracks() -> None:
+    """Een playlistblok dat naar een verdwenen patroon of kanaal wijst, overslaan.
+
+    PyFLP bouwt de hele arrangement in één keer en stopt bij het eerste blok
+    waarvan het patroon- of kanaalnummer niet (meer) bestaat: ``KeyError: 7232``.
+    Dan viel het hele project om. Nu wordt zo'n blok overgeslagen en onthoudt de
+    arrangement welke nummers het waren (``_scanner_missing``), zodat de importer
+    er een waarschuwing van kan maken.
+    """
+    global _tracks_patched
+    if _tracks_patched:
+        return
+    from typing import cast
+
+    from pyflp.arrangement import (
+        Arrangement, ArrangementID, ChannelPLItem, PatternPLItem, PlaylistEvent, Track, TrackID,
+    )
+    from pyflp.types import FLVersion
+
+    def tracks(self):
+        pl_evt = None
+        max_idx = 499 if self._kw["version"] >= FLVersion(12, 9, 1) else 198
+        channels = {channel.iid: channel for channel in self._kw["channels"]}
+        patterns = {pattern.iid: pattern for pattern in self._kw["patterns"]}
+        missing = self.__dict__.setdefault("_scanner_missing", [])
+        if ArrangementID.Playlist in self.events.ids:
+            pl_evt = cast(PlaylistEvent, self.events.first(ArrangementID.Playlist))
+        for track_idx, ed in enumerate(self.events.divide(TrackID.Data, *TrackID)):
+            if pl_evt is None:
+                yield Track(ed, items=[])
+                continue
+            items = []
+            for i, item in enumerate(pl_evt):
+                if max_idx - item["track_rvidx"] != track_idx:
+                    continue
+                if item["item_index"] <= item["pattern_base"]:
+                    channel = channels.get(item["item_index"])
+                    if channel is None:
+                        missing.append(("channel", int(item["item_index"]), int(item["pattern_base"])))
+                        continue
+                    items.append(ChannelPLItem(item, i, pl_evt, channel=channel))
+                else:
+                    num = item["item_index"] - item["pattern_base"]
+                    pattern = patterns.get(num)
+                    if pattern is None:
+                        missing.append(("pattern", int(num), int(item["pattern_base"])))
+                        continue
+                    items.append(PatternPLItem(item, i, pl_evt, pattern=pattern))
+            yield Track(ed, items=items)
+
+    Arrangement.tracks = property(tracks)  # type: ignore[assignment]
+    _tracks_patched = True
+
+
+def lenient_decode(data: bytes, encoding: str) -> str:
+    """Tekst uit een FLP die niet netjes in de opgegeven codering staat.
+
+    FL op Windows schrijft pluginnamen en -paden soms in de Windows-codetabel
+    (een é of ë als één byte) waar PyFLP UTF-8 verwacht, en een UTF-16-veld kan
+    een oneven aantal bytes hebben. Eén zo'n naam liet de hele render vallen
+    ("StringError: cannot use encoding 'utf8'"). Nu: eerst de echte codering,
+    dan de Windows-codetabel, en anders vervangtekens.
+    """
+    try:
+        return data.decode(encoding)
+    except (UnicodeDecodeError, LookupError):
+        pass
+    if encoding.replace("-", "").replace("_", "").lower() in ("utf8", "ascii"):
+        try:
+            return data.decode("cp1252")
+        except UnicodeDecodeError:
+            pass
+    try:
+        return data.decode(encoding, errors="replace")
+    except LookupError:
+        return data.decode("latin-1")
+
+
+def _patch_strings() -> None:
+    """Laat construct (de parser onder PyFLP) niet struikelen over een vreemde naam."""
+    global _strings_patched
+    if _strings_patched:
+        return
+    import construct
+
+    def _decode(self, obj, context, path):
+        if isinstance(obj, (bytes, bytearray)):
+            return lenient_decode(bytes(obj), self.encoding)
+        return obj.decode(self.encoding)
+
+    construct.core.StringEncoded._decode = _decode  # type: ignore[method-assign]
+    _strings_patched = True
 
 
 def _patch_playlist() -> None:
@@ -67,6 +163,8 @@ def _patch_playlist() -> None:
 
 def patch() -> None:
     global _patched
+    _patch_strings()
+    _patch_tracks()
     _patch_playlist()
     if _patched or EventEnum._member_map_:
         return

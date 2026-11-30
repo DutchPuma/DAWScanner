@@ -440,7 +440,19 @@ def _read_clips(
                                 offset_seconds=audio_clip_offset(_safe(lambda: item.offsets, None)),
                             )
                         )
-    except (NoModelsFound, ModelNotFound, AttributeError, IndexError):
+        missing = list(getattr(arrangement, "__dict__", {}).get("_scanner_missing", [])) if arrangement else []
+        if missing:
+            kinds = sorted({kind for kind, _, _ in missing})
+            numbers = sorted({number for _, number, _ in missing})[:8]
+            warnings.append(
+                Warning(
+                    f"{len(missing)} playlist block(s) point to a {' or '.join(kinds)} that no longer exists "
+                    f"(number {', '.join(str(n) for n in numbers)}); those blocks are skipped.",
+                    "warning",
+                    "playlist",
+                )
+            )
+    except (NoModelsFound, ModelNotFound, AttributeError, IndexError, KeyError):
         clips = []
 
     if clips:

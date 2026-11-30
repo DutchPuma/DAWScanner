@@ -16,11 +16,30 @@ def _normalise(path: str) -> str:
     return path.strip().strip('"').replace("\\", "/")
 
 
+def _factory_sample(cleaned: str) -> Path | None:
+    """Een sample uit FL Studio's eigen bibliotheek, in de installatie op deze computer."""
+    try:
+        import indexer  # de app; los van de engine is er geen installatie te zoeken
+    except ImportError:
+        return None
+    found = indexer.factory_sample_path(cleaned)
+    return Path(found) if found else None
+
+
+def is_audio_file(path: str | Path) -> bool:
+    """Een audiobestand en geen kanaalpreset (.fst) of pluginpreset."""
+    return Path(path).suffix.lower() in _AUDIO_EXTENSIONS
+
+
 def resolve_sample(sample_path: str | None, base_dir: str | Path) -> Path | None:
     """Zoekt een sample uit een FLP: eerst het opgeslagen pad, dan bij het project."""
     if not sample_path:
         return None
     cleaned = _normalise(sample_path)
+    if cleaned.casefold().startswith("%flstudiofactorydata%"):
+        factory = _factory_sample(cleaned)
+        if factory is not None:
+            return factory
     candidate = Path(cleaned).expanduser()
     if candidate.is_file():
         return candidate

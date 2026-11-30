@@ -7,10 +7,12 @@ import datetime
 import functools
 import hashlib
 import json
+import math
 import os
 import re
 import sqlite3
 import stat as stat_module
+import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -131,6 +133,9 @@ CREATE TABLE IF NOT EXISTS projects (
     last_opened REAL,
     plays INTEGER NOT NULL DEFAULT 0,
     played_at REAL,
+    musical_key TEXT,
+    key_checked REAL,
+    audio_bpm REAL,
     samples_total INTEGER NOT NULL DEFAULT 0,
     samples_missing INTEGER NOT NULL DEFAULT 0,
     scanned_at REAL,
@@ -288,7 +293,10 @@ CREATE TABLE IF NOT EXISTS music_tracks (
     format TEXT,
     size INTEGER NOT NULL DEFAULT 0,
     mtime REAL,
-    added_at REAL NOT NULL
+    added_at REAL NOT NULL,
+    bpm REAL,
+    musical_key TEXT,
+    key_checked REAL
 );
 CREATE INDEX IF NOT EXISTS idx_music_tracks_title ON music_tracks(title);
 
@@ -343,10 +351,94 @@ CREATE TABLE IF NOT EXISTS release_plans (
     distributor TEXT NOT NULL,
     release_date TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'planned',
+    -- Single, EP of album: hetzelfde plan, maar het zegt de artiest en de
+    -- distributeur meteen wat voor uitgave dit is.
+    kind TEXT NOT NULL DEFAULT 'album',
+    artist TEXT,
+    note TEXT,
+    -- Het muziekalbum waar deze release uit voortkwam, zodat je heen en weer
+    -- kunt tussen je bounces en de planning. Het album blijft zelfstandig.
+    album_id INTEGER REFERENCES music_albums(id) ON DELETE SET NULL,
+    -- De hoes van de release: alleen het pad, het bestand blijft waar het staat.
+    cover_path TEXT,
     created_at REAL NOT NULL,
     updated_at REAL NOT NULL
 );
 
+-- De nummers van een release. Een nummer is een bounce uit je muziekbibliotheek
+-- of een project dat nog in de maak is; beide kunnen in dezelfde release staan,
+-- want een EP is zelden in één keer af. De fase per nummer maakt van de release
+-- een planning in plaats van een lijstje.
+CREATE TABLE IF NOT EXISTS release_items (
+    id INTEGER PRIMARY KEY,
+    release_id INTEGER NOT NULL REFERENCES release_plans(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'project',
+    project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL,
+    track_id INTEGER REFERENCES music_tracks(id) ON DELETE SET NULL,
+    title TEXT,
+    status TEXT NOT NULL DEFAULT 'idea',
+    created_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_release_items ON release_items(release_id, position);
+
+-- Wie er meeschrijft aan een nummer en welk deel. De percentages mogen tijdelijk
+-- niet kloppen: de app waarschuwt, ze vult niet zelf aan. Een maker die ook in
+-- je adresboek staat houdt zijn contactkaart, zodat dezelfde persoon overal
+-- dezelfde naam en gegevens heeft.
+CREATE TABLE IF NOT EXISTS release_splits (
+    id INTEGER PRIMARY KEY,
+    item_id INTEGER NOT NULL REFERENCES release_items(id) ON DELETE CASCADE,
+    contact_id INTEGER REFERENCES contacts(id) ON DELETE SET NULL,
+    name TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'composer',
+    share REAL NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'pending',
+    created_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_release_splits ON release_splits(item_id, id);
+
+-- Beatpacks die deze Scanner maakte: alleen feedback met een bekend token
+-- (en alleen voor de projecten in dat pack) wordt ingelezen.
+CREATE TABLE IF NOT EXISTS beatpacks (
+    token TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    project_ids TEXT NOT NULL,
+    created_at REAL NOT NULL
+);
+
+-- Per artiest (uit de feedback van de luisterpagina): wat hij kreeg en wat hij
+-- koos. Daaruit volgt zijn profiel en wat je hem nog kunt sturen (artists.py).
+CREATE TABLE IF NOT EXISTS artist_sent (
+    artist TEXT NOT NULL COLLATE NOCASE,
+    project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    pack TEXT NOT NULL,
+    sent_at REAL NOT NULL,
+    PRIMARY KEY (artist, project_id, pack)
+);
+CREATE TABLE IF NOT EXISTS artist_picks (
+    artist TEXT NOT NULL COLLATE NOCASE,
+    project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    verdict TEXT NOT NULL,
+    updated_at REAL NOT NULL,
+    PRIMARY KEY (artist, project_id)
+);
+
+-- Wie er aan een nummer meeschreef en met welk deel, op het project zelf. Een
+-- release neemt dit over als het nummer erop komt; zo vul je het één keer in.
+CREATE TABLE IF NOT EXISTS project_credits (
+    id INTEGER PRIMARY KEY,
+    project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    contact_id INTEGER REFERENCES contacts(id) ON DELETE SET NULL,
+    name TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'composer',
+    share REAL NOT NULL DEFAULT 0,
+    created_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_project_credits ON project_credits(project_id, id);
+
+-- De oude tracks-tabel blijft bestaan zodat een index van vóór de nummers-tabel
+-- zijn planning niet verliest; _migrate zet de rijen eenmalig over.
 CREATE TABLE IF NOT EXISTS release_plan_tracks (
     release_id INTEGER NOT NULL REFERENCES release_plans(id) ON DELETE CASCADE,
     project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
@@ -401,6 +493,19 @@ CREATE TABLE IF NOT EXISTS project_tags (
     tag TEXT NOT NULL COLLATE NOCASE,
     PRIMARY KEY (project_id, tag)
 );
+
+-- Notities op een plek in het nummer ("0:45 hook te zacht"). ``author`` is
+-- leeg voor je eigen notities, of de naam van de artiest die het via de
+-- luisterpagina schreef.
+CREATE TABLE IF NOT EXISTS project_moments (
+    id INTEGER PRIMARY KEY,
+    project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    seconds REAL NOT NULL,
+    body TEXT NOT NULL,
+    author TEXT NOT NULL DEFAULT '',
+    created_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_project_moments ON project_moments(project_id, seconds);
 CREATE INDEX IF NOT EXISTS idx_project_tags_tag ON project_tags(tag);
 
 -- Golfvormen die de browser één keer uit een render rekent. Kleine getallen
@@ -475,6 +580,12 @@ DEFAULT_SETTINGS = {
     # Uitleg en taal: de rondleiding komt één keer, de taal kies je zelf.
     "tour_done": False,
     "language": "",
+    # Handleiding: de stappen die je een ster gaf, bovenaan de lijst.
+    "manual_favorites": [],
+    # Waar een kopie van elke klare render heen gaat ("" = alleen Scanners eigen map).
+    "render_dest": "",
+    # Losse sporen: mixer-inserts die standaard niet mee hoeven (bijv. 1 = altijd de beat).
+    "render_skip_tracks": [],
 }
 LANGUAGES = ("en", "nl")
 
@@ -619,7 +730,15 @@ def session(db_path: str):
 def init_db(db_path: str) -> None:
     with session(db_path) as conn:
         conn.executescript(SCHEMA)
-        _migrate(conn)
+        # DDL buiten een expliciete transactie commit in SQLite meteen; zonder
+        # BEGIN blijft een half uitgevoerde migratie staan als er iets misgaat.
+        conn.execute("BEGIN")
+        try:
+            _migrate(conn)
+        except BaseException:
+            conn.rollback()
+            raise
+        conn.commit()
         _seed_labels(conn)
         conn.commit()
 
@@ -735,6 +854,13 @@ def _migrate(conn: sqlite3.Connection) -> None:
         # JSON met gegevens die alleen bij één soort project horen, zoals de
         # toonsoort en maatsoort van een Logic-project.
         ("extra", "TEXT"),
+        # De toonsoort uit de render ("C# minor"; leeg = niet zeker) en de
+        # mtime van de audio die geanalyseerd is, zodat een nieuwe render
+        # opnieuw bekeken wordt.
+        ("musical_key", "TEXT"),
+        ("key_checked", "REAL"),
+        # Tempo uit de render, alleen gebruikt als het project zelf geen tempo heeft.
+        ("audio_bpm", "REAL"),
     )
     for name, ddl in additions:
         if name not in columns:
@@ -747,6 +873,11 @@ def _migrate(conn: sqlite3.Connection) -> None:
         # Een ontvangen album onthoudt van wie het kwam, net als een gedeeld
         # project. Albums van vóór deze kolom hebben simpelweg geen afzender.
         conn.execute("ALTER TABLE music_albums ADD COLUMN from_name TEXT")
+    track_columns = {row["name"] for row in conn.execute("PRAGMA table_info(music_tracks)")}
+    # BPM en toonsoort van losse audio (bounces, ontvangen muziek), uit de analyse.
+    for name, ddl in (("bpm", "REAL"), ("musical_key", "TEXT"), ("key_checked", "REAL")):
+        if name not in track_columns:
+            conn.execute(f"ALTER TABLE music_tracks ADD COLUMN {name} {ddl}")
     pack_columns = {row["name"] for row in conn.execute("PRAGMA table_info(music_packs)")}
     if "allow_edit" not in pack_columns:
         # Pakketten van vóór deze kolom zijn van iemand die niets zei over
@@ -794,6 +925,53 @@ def _migrate(conn: sqlite3.Connection) -> None:
         "project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, "
         "position INTEGER NOT NULL, PRIMARY KEY (release_id, project_id))"
     )
+    release_columns = {row["name"] for row in conn.execute("PRAGMA table_info(release_plans)")}
+    if "cover_path" not in release_columns:
+        conn.execute("ALTER TABLE release_plans ADD COLUMN cover_path TEXT")
+    # Een release is later een single, EP of album geworden en kreeg een artiest,
+    # een notitie en een band met het muziekalbum waar hij uit kwam.
+    for name, ddl in (("kind", "TEXT NOT NULL DEFAULT 'album'"),
+                      ("artist", "TEXT"),
+                      ("note", "TEXT"),
+                      ("album_id", "INTEGER REFERENCES music_albums(id) ON DELETE SET NULL")):
+        if name not in release_columns:
+            conn.execute(f"ALTER TABLE release_plans ADD COLUMN {name} {ddl}")
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS release_items ("
+        "id INTEGER PRIMARY KEY, "
+        "release_id INTEGER NOT NULL REFERENCES release_plans(id) ON DELETE CASCADE, "
+        "position INTEGER NOT NULL, kind TEXT NOT NULL DEFAULT 'project', "
+        "project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL, "
+        "track_id INTEGER REFERENCES music_tracks(id) ON DELETE SET NULL, "
+        "title TEXT, status TEXT NOT NULL DEFAULT 'idea', created_at REAL NOT NULL)"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_release_items "
+        "ON release_items(release_id, position)"
+    )
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS release_splits ("
+        "id INTEGER PRIMARY KEY, "
+        "item_id INTEGER NOT NULL REFERENCES release_items(id) ON DELETE CASCADE, "
+        "contact_id INTEGER REFERENCES contacts(id) ON DELETE SET NULL, "
+        "name TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'composer', "
+        "share REAL NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending', "
+        "created_at REAL NOT NULL)"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_release_splits ON release_splits(item_id, id)"
+    )
+    # Een planning van vóór de nummers-tabel: elk project wordt een nummer in
+    # dezelfde volgorde. Wat er al staat blijft staan, dus dit mag elke start
+    # opnieuw langs dezelfde rijen lopen.
+    conn.execute(
+        "INSERT INTO release_items(release_id, position, kind, project_id, status, created_at) "
+        "SELECT t.release_id, t.position, 'project', t.project_id, 'idea', ? "
+        "FROM release_plan_tracks t "
+        "WHERE NOT EXISTS (SELECT 1 FROM release_items i "
+        "                  WHERE i.release_id = t.release_id AND i.project_id = t.project_id)",
+        (time.time(),),
+    )
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_release_plans_date "
         "ON release_plans(release_date, id)"
@@ -813,6 +991,38 @@ def _migrate(conn: sqlite3.Connection) -> None:
         "tag TEXT NOT NULL COLLATE NOCASE, PRIMARY KEY (project_id, tag))"
     )
     conn.execute("CREATE INDEX IF NOT EXISTS idx_project_tags_tag ON project_tags(tag)")
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS artist_sent (artist TEXT NOT NULL COLLATE NOCASE, "
+        "project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, pack TEXT NOT NULL, "
+        "sent_at REAL NOT NULL, PRIMARY KEY (artist, project_id, pack))"
+    )
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS artist_picks (artist TEXT NOT NULL COLLATE NOCASE, "
+        "project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, verdict TEXT NOT NULL, "
+        "updated_at REAL NOT NULL, PRIMARY KEY (artist, project_id))"
+    )
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS beatpacks (token TEXT PRIMARY KEY, name TEXT NOT NULL, "
+        "project_ids TEXT NOT NULL, created_at REAL NOT NULL)"
+    )
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS project_credits ("
+        "id INTEGER PRIMARY KEY, "
+        "project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, "
+        "contact_id INTEGER REFERENCES contacts(id) ON DELETE SET NULL, "
+        "name TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'composer', "
+        "share REAL NOT NULL DEFAULT 0, created_at REAL NOT NULL)"
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_project_credits ON project_credits(project_id, id)")
+    # Notities met tijd kwamen later; een bestaande index krijgt de tabel hier.
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS project_moments ("
+        "id INTEGER PRIMARY KEY, "
+        "project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, "
+        "seconds REAL NOT NULL, body TEXT NOT NULL, author TEXT NOT NULL DEFAULT '', "
+        "created_at REAL NOT NULL)"
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_project_moments ON project_moments(project_id, seconds)")
     conn.execute(
         "CREATE TABLE IF NOT EXISTS render_peaks ("
         "path TEXT PRIMARY KEY, peaks TEXT NOT NULL, duration REAL, updated_at REAL NOT NULL)"
@@ -907,6 +1117,10 @@ def get_settings(conn: sqlite3.Connection) -> dict:
     settings["send_email"] = str(settings.get("send_email") or "").strip()[:120]
     settings["share_allow_edit"] = bool(settings.get("share_allow_edit"))
     settings["tour_done"] = bool(settings.get("tour_done"))
+    settings["manual_favorites"] = clean_manual_favorites(settings.get("manual_favorites"))
+    render_dest = str(settings.get("render_dest") or "").strip()
+    settings["render_dest"] = clean_path(render_dest) if render_dest else ""
+    settings["render_skip_tracks"] = clean_track_numbers(settings.get("render_skip_tracks"))
     settings["language"] = settings.get("language") if settings.get("language") in LANGUAGES else ""
     inbox_dir = str(settings.get("inbox_dir") or "").strip()
     settings["inbox_dir"] = clean_path(inbox_dir) if inbox_dir else ""
@@ -914,6 +1128,39 @@ def get_settings(conn: sqlite3.Connection) -> dict:
     # eenmalige toegangsvraag ook weg na een update van een oudere database.
     settings["onboarded"] = bool(settings.get("onboarded", False) or settings["roots"])
     return settings
+
+
+def clean_track_numbers(value) -> list[int]:
+    """Mixer-inserts 1–125, oplopend en elk één keer; de rest valt weg."""
+    if not isinstance(value, list):
+        return []
+    numbers = set()
+    for item in value:
+        try:
+            number = int(str(item).strip())
+        except (TypeError, ValueError):
+            continue
+        if 1 <= number <= 125:
+            numbers.add(number)
+    return sorted(numbers)
+
+
+MANUAL_KEY = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,47}$")
+MANUAL_FAVORITES_MAX = 200
+
+
+def clean_manual_favorites(value) -> list[str]:
+    """Sleutels van handleidingstappen: alleen nette namen, elk één keer."""
+    if not isinstance(value, list):
+        return []
+    keys: list[str] = []
+    for item in value:
+        key = str(item or "").strip()
+        if MANUAL_KEY.match(key) and key not in keys:
+            keys.append(key)
+        if len(keys) >= MANUAL_FAVORITES_MAX:
+            break
+    return keys
 
 
 def save_settings(conn: sqlite3.Connection, payload: dict) -> dict:
@@ -953,6 +1200,23 @@ def save_settings(conn: sqlite3.Connection, payload: dict) -> dict:
         current["share_allow_edit"] = bool(payload["share_allow_edit"])
     if "tour_done" in payload:
         current["tour_done"] = bool(payload["tour_done"])
+    if "render_dest" in payload:
+        raw = str(payload.get("render_dest") or "").strip()
+        if raw:
+            folder = clean_path(raw)
+            if not os.path.isabs(os.path.expanduser(raw)) or not os.path.isdir(folder):
+                raise ValueError("that folder for your renders does not exist")
+            current["render_dest"] = folder
+        else:
+            current["render_dest"] = ""
+    if "render_skip_tracks" in payload:
+        if not isinstance(payload["render_skip_tracks"], list):
+            raise ValueError("render_skip_tracks must be a list of mixer track numbers")
+        current["render_skip_tracks"] = clean_track_numbers(payload["render_skip_tracks"])
+    if "manual_favorites" in payload:
+        if not isinstance(payload["manual_favorites"], list):
+            raise ValueError("manual_favorites must be a list")
+        current["manual_favorites"] = clean_manual_favorites(payload["manual_favorites"])
     if "language" in payload:
         if payload["language"] not in LANGUAGES:
             raise ValueError("language must be en or nl")
@@ -1316,10 +1580,20 @@ def get_stats(conn: sqlite3.Connection, hide_autosaves: bool = False) -> dict:
     }
 
 
-def album_count(conn: sqlite3.Connection) -> int:
-    """Aantal projectmappen (albums). Autosaves tellen nooit als album."""
+def album_count(conn: sqlite3.Connection, min_tracks: int = 1) -> int:
+    """Aantal projectmappen (albums). Autosaves tellen nooit als album.
+
+    ``min_tracks=2``: alleen mappen met minstens twee verschillende projecten;
+    een map met één nummer is geen album om door te luisteren.
+    """
+    if min_tracks <= 1:
+        return conn.execute(
+            f"SELECT COUNT(DISTINCT p.dir) FROM projects p WHERE NOT {AUTOSAVE_SQL}"
+        ).fetchone()[0]
     return conn.execute(
-        f"SELECT COUNT(DISTINCT p.dir) FROM projects p WHERE NOT {AUTOSAVE_SQL}"
+        f"SELECT COUNT(*) FROM (SELECT p.dir FROM projects p WHERE NOT {AUTOSAVE_SQL} "
+        f"GROUP BY p.dir HAVING COUNT(DISTINCT COALESCE(p.hash, 'id:' || p.id)) >= ?)",
+        (int(min_tracks),),
     ).fetchone()[0]
 
 
@@ -1346,7 +1620,7 @@ def get_facets(conn: sqlite3.Connection, hide_autosaves: bool = False) -> dict:
     return {
         "categories": categories,
         "plugins": plugins,
-        "albums": album_count(conn),
+        "albums": album_count(conn, min_tracks=2),
         "collections": collection_counts(conn, hide_autosaves),
         "lists": list_lists(conn),
         "stats": get_stats(conn, hide_autosaves),
@@ -1882,6 +2156,13 @@ def music_search(conn: sqlite3.Connection, term: str, limit: int = 40) -> dict:
 
 
 RELEASE_STATUSES = ("planned", "uploaded", "released")
+RELEASE_KINDS = ("single", "ep", "album")
+# De fase van één nummer op de release: van eerste idee tot master. Zo zie je
+# in één oogopslag wat er nog moet voordat de uploaddeadline in zicht komt.
+RELEASE_ITEM_STATUSES = ("idea", "progress", "mix", "master", "done")
+RELEASE_SPLIT_ROLES = ("composer", "lyricist", "producer")
+# Wat een medemaker nog moet doen: niets (akkoord), goedkeuren, of aanleveren.
+RELEASE_SPLIT_STATES = ("pending", "approved", "action")
 
 
 def _release_name(payload: dict) -> str:
@@ -1891,32 +2172,208 @@ def _release_name(payload: dict) -> str:
     return name
 
 
-def _release_project_ids(conn: sqlite3.Connection, values) -> list[int]:
-    """De projecten die nog in de index staan, in de volgorde van de aanvraag."""
-    if not isinstance(values, (list, tuple)):
-        return []
-    ids: list[int] = []
-    seen: set[int] = set()
-    for raw in values[:500]:
+def _release_kind(value, fallback: str = "album") -> str:
+    kind = str(value or fallback).strip().lower()
+    if kind not in RELEASE_KINDS:
+        raise ValueError("choose single, EP or album")
+    return kind
+
+
+def _release_album_id(conn: sqlite3.Connection, value) -> int | None:
+    """Het muziekalbum waar een release bij hoort, als het nog bestaat."""
+    if value in (None, ""):
+        return None
+    try:
+        album_id = int(value)
+    except (TypeError, ValueError):
+        raise ValueError("that album is not yours") from None
+    if conn.execute("SELECT 1 FROM music_albums WHERE id = ?", (album_id,)).fetchone() is None:
+        raise ValueError("that album is not in your music (any more)")
+    return album_id
+
+
+def _release_item_entry(conn: sqlite3.Connection, raw: dict) -> dict:
+    """Lees één nummer uit een aanvraag: een project of een losse bounce."""
+    raw = raw or {}
+    kind = str(raw.get("kind") or "").strip().lower()
+    if not kind:
+        # Zonder soort bepaalt het veld dat ingevuld is wat dit nummer is.
+        kind = "project" if raw.get("project_id") else "audio"
+    status = str(raw.get("status") or "idea").strip().lower()
+    if status not in RELEASE_ITEM_STATUSES:
+        raise ValueError("unknown track phase")
+    title = _music_text(raw.get("title"), MUSIC_TITLE_MAX)
+    if kind in ("project", "flp", "logic"):
         try:
-            project_id = int(raw)
+            project_id = int(raw.get("project_id") or raw.get("id"))
         except (TypeError, ValueError):
-            continue
-        if project_id in seen:
-            continue
-        if conn.execute("SELECT 1 FROM projects WHERE id = ?", (project_id,)).fetchone():
-            seen.add(project_id)
-            ids.append(project_id)
-    return ids
+            raise ValueError("choose a project") from None
+        row = conn.execute("SELECT title, name FROM projects WHERE id = ?",
+                           (project_id,)).fetchone()
+        if row is None:
+            raise ValueError("that project is not in the index (any more)")
+        return {"kind": "project", "project_id": project_id, "track_id": None,
+                "title": title or (row["title"] or row["name"] or ""), "status": status}
+    if kind in ("audio", "track", "bounce"):
+        try:
+            track_id = int(raw.get("track_id") or raw.get("id"))
+        except (TypeError, ValueError):
+            raise ValueError("choose a song") from None
+        row = conn.execute("SELECT title, name FROM music_tracks WHERE id = ?",
+                           (track_id,)).fetchone()
+        if row is None:
+            raise ValueError("that song is not in your music (any more)")
+        return {"kind": "audio", "project_id": None, "track_id": track_id,
+                "title": title or (row["title"] or row["name"] or ""), "status": status}
+    raise ValueError("a track is a project or a bounce")
 
 
-def _write_release_tracks(conn: sqlite3.Connection, release_id: int,
-                          project_ids: list[int]) -> None:
-    conn.execute("DELETE FROM release_plan_tracks WHERE release_id = ?", (release_id,))
+def _release_items_input(conn: sqlite3.Connection, payload: dict) -> list[dict] | None:
+    """De nummers uit een aanvraag; ``None`` als de aanvraag ze niet noemt.
+
+    Een planning van vóór de nummers-tabel stuurde ``project_ids``; dat blijft
+    werken. Een album dat je als release plant stuurt alleen ``album_id``: dan
+    worden de songs van dat album de nummers van de release.
+    """
+    if "items" in payload:
+        source = payload.get("items") or []
+    elif "project_ids" in payload:
+        source = [{"kind": "project", "project_id": value}
+                  for value in payload.get("project_ids") or []]
+    elif payload.get("album_id"):
+        album = music_album(conn, _release_album_id(conn, payload.get("album_id")))
+        if album is None:
+            raise ValueError("that album is not in your music (any more)")
+        source = [{"kind": "audio", "track_id": track["id"]}
+                  for track in album["tracks"]]
+    else:
+        return None
+    if not isinstance(source, (list, tuple)):
+        raise ValueError("send the tracks as a list")
+    items = []
+    seen: set[tuple[str, int]] = set()
+    for raw in list(source)[:500]:
+        try:
+            entry = _release_item_entry(conn, raw if isinstance(raw, dict)
+                                        else {"kind": "project", "project_id": raw})
+        except ValueError:
+            # Een lijst met een verdwenen project of song blijft bruikbaar: de
+            # rest van de release telt. Los toevoegen meldt de fout wél.
+            continue
+        key = (entry["kind"], entry["project_id"] or entry["track_id"] or 0)
+        if key in seen:
+            continue
+        seen.add(key)
+        items.append(entry)
+    return items
+
+
+def _write_release_items(conn: sqlite3.Connection, release_id: int,
+                         items: list[dict]) -> None:
+    conn.execute("DELETE FROM release_items WHERE release_id = ?", (release_id,))
+    now = time.time()
     conn.executemany(
-        "INSERT INTO release_plan_tracks(release_id, project_id, position) VALUES(?, ?, ?)",
-        [(release_id, project_id, index) for index, project_id in enumerate(project_ids)],
+        "INSERT INTO release_items(release_id, position, kind, project_id, track_id, "
+        "                          title, status, created_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?)",
+        [(release_id, position, item["kind"], item.get("project_id"), item.get("track_id"),
+          item.get("title"), item.get("status") or "idea", now)
+         for position, item in enumerate(items)],
     )
+    for row in conn.execute("SELECT id, project_id FROM release_items WHERE release_id = ? AND project_id IS NOT NULL",
+                            (release_id,)).fetchall():
+        _copy_credits_to_item(conn, row["id"], row["project_id"])
+
+
+def _release_splits(conn: sqlite3.Connection, release_id: int) -> dict[int, list[dict]]:
+    by_item: dict[int, list[dict]] = {}
+    for row in conn.execute(
+        "SELECT s.id, s.item_id, s.contact_id, s.name, s.role, s.share, s.status "
+        "FROM release_splits s JOIN release_items i ON i.id = s.item_id "
+        "WHERE i.release_id = ? ORDER BY s.id",
+        (release_id,),
+    ).fetchall():
+        by_item.setdefault(row["item_id"], []).append(dict(row))
+    return by_item
+
+
+def _release_items(conn: sqlite3.Connection, release_id: int) -> list[dict]:
+    """De nummers van een release: bounces én projecten die nog in de maak zijn."""
+    rows = conn.execute(
+        "SELECT i.id, i.position, i.kind, i.status, i.title AS own_title, "
+        "       i.project_id, i.track_id, "
+        "       p.title AS project_title, p.name AS project_name, "
+        "       p.path AS project_path, p.dir AS project_dir, p.tempo AS project_tempo, "
+        "       p.preview, p.linked_render, p.samples_missing, p.kind AS project_kind, "
+        "       m.title AS track_title, m.name AS track_name, m.path AS track_path, "
+        "       m.duration, m.format, m.artist, m.size, m.mtime AS track_mtime "
+        "FROM release_items i "
+        "LEFT JOIN projects p ON p.id = i.project_id "
+        "LEFT JOIN music_tracks m ON m.id = i.track_id "
+        "WHERE i.release_id = ? ORDER BY i.position, i.id",
+        (release_id,),
+    ).fetchall()
+    splits = _release_splits(conn, release_id)
+    items = []
+    for row in rows:
+        raw = dict(row)
+        item = {
+            "id": raw["id"],
+            "position": raw["position"],
+            "kind": raw["kind"],
+            "status": raw["status"] or "idea",
+            "project_id": raw["project_id"],
+            "track_id": raw["track_id"],
+            "own_title": raw["own_title"] or "",
+            "splits": splits.get(raw["id"], []),
+        }
+        if raw["kind"] == "project":
+            render = raw["linked_render"] or raw["preview"] or ""
+            render_path = render
+            if render and not os.path.isabs(render):
+                render_path = os.path.join(raw["project_dir"] or "", render)
+            has_render = bool(render) and os.path.isfile(render_path)
+            item.update({
+                "title": raw["project_title"] or raw["project_name"] or raw["own_title"] or "Untitled",
+                "name": raw["project_name"] or "",
+                "artist": "",
+                "path": raw["project_path"] or "",
+                "dir": raw["project_dir"] or "",
+                "tempo": raw["project_tempo"],
+                "samples_missing": raw["samples_missing"] or 0,
+                "duration": None,
+                "format": "",
+                "source": "project",
+                # Een project dat uit de index verdween laat zijn nummer staan,
+                # zodat de planning niet stilzwijgend korter wordt.
+                "exists": raw["project_id"] is not None,
+                "has_render": has_render,
+                "render": render_path if has_render else "",
+            })
+        else:
+            path = raw["track_path"] or ""
+            exists = bool(path) and os.path.isfile(path)
+            item.update({
+                "title": raw["track_title"] or raw["track_name"] or raw["own_title"] or "Untitled",
+                "name": raw["track_name"] or "",
+                "artist": raw["artist"] or "",
+                "path": path,
+                "dir": os.path.dirname(path),
+                "tempo": None,
+                "samples_missing": 0,
+                "duration": raw["duration"],
+                "format": raw["format"] or "",
+                "source": "audio",
+                "exists": exists,
+                "has_render": exists,
+                "render": path if exists else "",
+            })
+        total = round(sum(float(split["share"] or 0) for split in item["splits"]), 2)
+        item["share_total"] = total
+        item["share_ok"] = (not item["splits"]) or abs(total - 100) < 0.01
+        item["share_warning"] = ("" if item["share_ok"]
+                                 else f"the shares add up to {total:g}%, not 100%")
+        items.append(item)
+    return items
 
 
 def release_plan(conn: sqlite3.Connection, release_id: int) -> dict | None:
@@ -1924,29 +2381,86 @@ def release_plan(conn: sqlite3.Connection, release_id: int) -> dict | None:
     if row is None:
         return None
     release = dict(row)
-    tracks = []
-    for track_row in conn.execute(
-        "SELECT p.id, p.title, p.name, p.path, p.kind, p.tempo, p.preview, "
-        "       p.linked_render, p.samples_missing, p.dir, t.position "
-        "FROM release_plan_tracks t JOIN projects p ON p.id = t.project_id "
-        "WHERE t.release_id = ? ORDER BY t.position, p.id",
-        (release_id,),
-    ).fetchall():
-        track = dict(track_row)
-        render = track.pop("linked_render", None) or track.pop("preview", None) or ""
-        directory = track.pop("dir", None) or ""
-        render_path = render
-        if render and not os.path.isabs(render):
-            render_path = os.path.join(directory, render)
-        track["has_render"] = bool(render) and os.path.isfile(render_path)
-        track["render"] = render_path if track["has_render"] else ""
-        track["title"] = track.get("title") or track.get("name") or ""
-        tracks.append(track)
+    release["kind"] = release.get("kind") or "album"
+    release["artist"] = release.get("artist") or ""
+    release["note"] = release.get("note") or ""
+    items = _release_items(conn, release_id)
+    release["items"] = items
+    # ``tracks`` blijft bestaan voor de hoes en de export: die kijken naar het
+    # speelbare bestand van elk nummer, ongeacht of het een project of een bounce is.
+    tracks = [dict(item, id=item.get("project_id") or item.get("track_id")) for item in items]
     release["tracks"] = tracks
-    release["track_count"] = len(tracks)
-    release["with_render"] = sum(1 for track in tracks if track["has_render"])
+    release["cover"] = _release_cover(conn, release, tracks)
+    release.pop("cover_path", None)
+    release["track_count"] = len(items)
+    release["with_render"] = sum(1 for item in items if item["has_render"])
     release["without_render"] = release["track_count"] - release["with_render"]
+    release["done"] = sum(1 for item in items if item["status"] == "done")
+    release["progress"] = (round(release["done"] / release["track_count"] * 100)
+                           if release["track_count"] else 0)
+    release["share_issues"] = sum(1 for item in items if not item["share_ok"])
+    names = {split["name"].casefold() for item in items for split in item["splits"]}
+    release["collaborators"] = len(names)
+    release["splits_pending"] = sum(1 for item in items for split in item["splits"]
+                                    if split["status"] != "approved")
     return release
+
+
+def _release_cover(conn: sqlite3.Connection, release: dict, tracks: list[dict]) -> dict | None:
+    """De hoes die bij een release hoort.
+
+    Een hoes die je bij de release zelf kiest gaat voor. Anders lenen we de hoes
+    van het muziekalbum waar de renders van deze release in staan: dan hoef je
+    hem maar op één plek te koppelen.
+    """
+    path = release.get("cover_path") or ""
+    if path:
+        exists = os.path.isfile(path)
+        return {"url": f"/api/release/agenda/{release['id']}/cover",
+                "name": os.path.basename(path), "exists": exists,
+                "source": "release", "album": ""}
+    renders = {os.path.realpath(track["render"]) for track in tracks if track.get("render")}
+    renders |= {track["render"] for track in tracks if track.get("render")}
+    if not renders:
+        return None
+    marks = ",".join("?" for _ in renders)
+    row = conn.execute(
+        "SELECT a.id, a.path, a.name, m.name AS album, COUNT(DISTINCT t.id) AS hits "
+        "FROM music_tracks t "
+        "JOIN music_album_tracks at ON at.track_id = t.id "
+        "JOIN music_album_assets a ON a.album_id = at.album_id AND a.kind = 'cover' "
+        "JOIN music_albums m ON m.id = at.album_id "
+        f"WHERE t.path IN ({marks}) "
+        "GROUP BY a.id ORDER BY hits DESC, a.id DESC LIMIT 1",
+        tuple(renders),
+    ).fetchone()
+    if row is None or not os.path.isfile(row["path"]):
+        return None
+    return {"url": f"/api/music/assets/{row['id']}/file", "name": row["name"],
+            "exists": True, "source": "album", "album": row["album"]}
+
+
+def release_cover_path(conn: sqlite3.Connection, release_id: int) -> str | None:
+    """Het pad van de hoes die bij de release zelf gekozen is (als hij er nog is)."""
+    row = conn.execute("SELECT cover_path FROM release_plans WHERE id = ?",
+                       (release_id,)).fetchone()
+    if row is None or not row["cover_path"] or not os.path.isfile(row["cover_path"]):
+        return None
+    return row["cover_path"]
+
+
+def set_release_cover(conn: sqlite3.Connection, release_id: int,
+                      path: str | None) -> dict | None:
+    """Kies (of wis, met ``None``) de hoes van een release. Het bestand blijft staan."""
+    if conn.execute("SELECT 1 FROM release_plans WHERE id = ?", (release_id,)).fetchone() is None:
+        return None
+    real = None
+    if path:
+        _kind, real, _info = _music_asset_input("cover", path)
+    with conn:
+        conn.execute("UPDATE release_plans SET cover_path = ?, updated_at = ? WHERE id = ?",
+                     (real, time.time(), release_id))
+    return release_plan(conn, release_id)
 
 
 def release_plans(conn: sqlite3.Connection) -> list[dict]:
@@ -1959,17 +2473,21 @@ def create_release_plan(conn: sqlite3.Connection, payload: dict) -> dict:
     name = _release_name(payload)
     distributor = str(payload.get("distributor") or "").strip().lower()
     release_date = str(payload.get("release_date") or "").strip()
-    project_ids = _release_project_ids(conn, payload.get("project_ids"))
-    if not project_ids:
-        raise ValueError("choose at least one project")
+    items = _release_items_input(conn, payload)
+    if not items:
+        raise ValueError("choose at least one track")
     now = time.time()
     with conn:
         cursor = conn.execute(
-            "INSERT INTO release_plans(name, distributor, release_date, status, "
-            "created_at, updated_at) VALUES(?, ?, ?, 'planned', ?, ?)",
-            (name, distributor, release_date, now, now),
+            "INSERT INTO release_plans(name, distributor, release_date, status, kind, "
+            "                          artist, note, album_id, created_at, updated_at) "
+            "VALUES(?, ?, ?, 'planned', ?, ?, ?, ?, ?, ?)",
+            (name, distributor, release_date, _release_kind(payload.get("kind")),
+             _music_text(payload.get("artist"), MUSIC_NAME_MAX),
+             _music_text(payload.get("note"), MUSIC_NOTE_MAX),
+             _release_album_id(conn, payload.get("album_id")), now, now),
         )
-        _write_release_tracks(conn, cursor.lastrowid, project_ids)
+        _write_release_items(conn, cursor.lastrowid, items)
     return release_plan(conn, cursor.lastrowid) or {}
 
 
@@ -1978,6 +2496,7 @@ def update_release_plan(conn: sqlite3.Connection, release_id: int,
     row = conn.execute("SELECT * FROM release_plans WHERE id = ?", (release_id,)).fetchone()
     if row is None:
         return None
+    row = dict(row)
     name = _release_name(payload) if "name" in payload else row["name"]
     distributor = (str(payload.get("distributor") or "").strip().lower()
                    if "distributor" in payload else row["distributor"])
@@ -1986,27 +2505,261 @@ def update_release_plan(conn: sqlite3.Connection, release_id: int,
     status = str(payload.get("status") or row["status"]).strip().lower()
     if status not in RELEASE_STATUSES:
         raise ValueError("unknown release status")
-    project_ids = None
-    if "project_ids" in payload:
-        project_ids = _release_project_ids(conn, payload.get("project_ids"))
-        if not project_ids:
-            raise ValueError("choose at least one project")
+    kind = (_release_kind(payload.get("kind")) if "kind" in payload
+            else _release_kind(row.get("kind")))
+    artist = (_music_text(payload.get("artist"), MUSIC_NAME_MAX) if "artist" in payload
+              else (row.get("artist") or ""))
+    note = (_music_text(payload.get("note"), MUSIC_NOTE_MAX) if "note" in payload
+            else (row.get("note") or ""))
+    album_id = (_release_album_id(conn, payload.get("album_id"))
+                if "album_id" in payload else row.get("album_id"))
+    items = None
+    if any(field in payload for field in ("items", "project_ids", "album_id")):
+        items = _release_items_input(conn, payload)
+        if items is not None and not items:
+            raise ValueError("choose at least one track")
     with conn:
         conn.execute(
             "UPDATE release_plans SET name = ?, distributor = ?, release_date = ?, "
-            "status = ?, updated_at = ? WHERE id = ?",
-            (name, distributor, release_date, status, time.time(), release_id),
+            "status = ?, kind = ?, artist = ?, note = ?, album_id = ?, updated_at = ? "
+            "WHERE id = ?",
+            (name, distributor, release_date, status, kind, artist, note, album_id,
+             time.time(), release_id),
         )
-        if project_ids is not None:
-            _write_release_tracks(conn, release_id, project_ids)
+        if items is not None:
+            _write_release_items(conn, release_id, items)
     return release_plan(conn, release_id)
 
 
 def delete_release_plan(conn: sqlite3.Connection, release_id: int) -> bool:
     with conn:
+        conn.execute(
+            "DELETE FROM release_splits WHERE item_id IN "
+            "(SELECT id FROM release_items WHERE release_id = ?)",
+            (release_id,),
+        )
+        conn.execute("DELETE FROM release_items WHERE release_id = ?", (release_id,))
         conn.execute("DELETE FROM release_plan_tracks WHERE release_id = ?", (release_id,))
         cursor = conn.execute("DELETE FROM release_plans WHERE id = ?", (release_id,))
     return cursor.rowcount > 0
+
+
+def _renumber_release_items(conn: sqlite3.Connection, release_id: int) -> None:
+    rows = conn.execute(
+        "SELECT id FROM release_items WHERE release_id = ? ORDER BY position, id",
+        (release_id,),
+    ).fetchall()
+    for position, row in enumerate(rows):
+        conn.execute("UPDATE release_items SET position = ? WHERE id = ?", (position, row["id"]))
+
+
+def add_release_item(conn: sqlite3.Connection, release_id: int, payload: dict) -> dict | None:
+    """Zet één project of bounce op de release, achteraan."""
+    if conn.execute("SELECT 1 FROM release_plans WHERE id = ?",
+                    (release_id,)).fetchone() is None:
+        return None
+    entry = _release_item_entry(conn, payload or {})
+    with conn:
+        position = conn.execute(
+            "SELECT COALESCE(MAX(position), -1) + 1 FROM release_items WHERE release_id = ?",
+            (release_id,),
+        ).fetchone()[0]
+        cursor = conn.execute(
+            "INSERT INTO release_items(release_id, position, kind, project_id, track_id, "
+            "                          title, status, created_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?)",
+            (release_id, position, entry["kind"], entry.get("project_id"),
+             entry.get("track_id"), entry.get("title"), entry["status"], time.time()),
+        )
+        _copy_credits_to_item(conn, cursor.lastrowid, entry.get("project_id"))
+        conn.execute("UPDATE release_plans SET updated_at = ? WHERE id = ?",
+                     (time.time(), release_id))
+    return release_plan(conn, release_id)
+
+
+def update_release_item(conn: sqlite3.Connection, release_id: int, item_id: int,
+                        payload: dict) -> dict | None:
+    """Verzet de fase van een nummer, hernoem het of schuif het op of neer."""
+    row = conn.execute(
+        "SELECT * FROM release_items WHERE id = ? AND release_id = ?", (item_id, release_id)
+    ).fetchone()
+    if row is None:
+        return None
+    status = str(payload.get("status") or row["status"]).strip().lower()
+    if status not in RELEASE_ITEM_STATUSES:
+        raise ValueError("unknown track phase")
+    title = (_music_text(payload.get("title"), MUSIC_TITLE_MAX)
+             if "title" in payload else row["title"])
+    with conn:
+        conn.execute("UPDATE release_items SET status = ?, title = ? WHERE id = ?",
+                     (status, title, item_id))
+        delta = int(payload.get("delta") or 0)
+        if delta:
+            ordered = [item["id"] for item in conn.execute(
+                "SELECT id FROM release_items WHERE release_id = ? ORDER BY position, id",
+                (release_id,)).fetchall()]
+            index = ordered.index(item_id)
+            target = index + (1 if delta > 0 else -1)
+            if 0 <= target < len(ordered):
+                ordered[index], ordered[target] = ordered[target], ordered[index]
+                for position, moved in enumerate(ordered):
+                    conn.execute("UPDATE release_items SET position = ? WHERE id = ?",
+                                 (position, moved))
+        conn.execute("UPDATE release_plans SET updated_at = ? WHERE id = ?",
+                     (time.time(), release_id))
+    return release_plan(conn, release_id)
+
+
+def remove_release_item(conn: sqlite3.Connection, release_id: int,
+                        item_id: int) -> dict | None:
+    """Haal een nummer van de release; het project en de audio blijven staan."""
+    if conn.execute("SELECT 1 FROM release_items WHERE id = ? AND release_id = ?",
+                    (item_id, release_id)).fetchone() is None:
+        return None
+    with conn:
+        conn.execute("DELETE FROM release_splits WHERE item_id = ?", (item_id,))
+        conn.execute("DELETE FROM release_items WHERE id = ?", (item_id,))
+        _renumber_release_items(conn, release_id)
+        conn.execute("UPDATE release_plans SET updated_at = ? WHERE id = ?",
+                     (time.time(), release_id))
+    return release_plan(conn, release_id)
+
+
+def _share_number(value) -> float:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise ValueError("give the share as a percentage") from None
+    if number != number or number < 0 or number > 100:
+        raise ValueError("a share is between 0 and 100 percent")
+    return round(number, 2)
+
+
+def _split_role(value) -> str:
+    role = str(value or "composer").strip().lower()
+    if role not in RELEASE_SPLIT_ROLES:
+        raise ValueError("a writer is a composer, lyricist or producer")
+    return role
+
+
+def _split_state(value) -> str:
+    state = str(value or "pending").strip().lower()
+    if state not in RELEASE_SPLIT_STATES:
+        raise ValueError("unknown collaborator status")
+    return state
+
+
+def replace_release_splits(conn: sqlite3.Connection, release_id: int, item_id: int,
+                           payload: dict) -> dict | None:
+    """Vervang de makers van één nummer in één keer.
+
+    De aandelen worden niet zelf op 100 gezet: tijdens het invullen klopt de
+    lijst zelden meteen, dus de app waarschuwt in plaats van te blokkeren.
+    """
+    if conn.execute("SELECT 1 FROM release_items WHERE id = ? AND release_id = ?",
+                    (item_id, release_id)).fetchone() is None:
+        return None
+    splits = _parse_splits(conn, (payload or {}).get("splits"))
+    with conn:
+        conn.execute("DELETE FROM release_splits WHERE item_id = ?", (item_id,))
+        now = time.time()
+        conn.executemany(
+            "INSERT INTO release_splits(item_id, contact_id, name, role, share, status, "
+            "                           created_at) VALUES(?, ?, ?, ?, ?, ?, ?)",
+            [(item_id, split["contact_id"], split["name"], split["role"],
+              split["share"], split["state"], now) for split in splits],
+        )
+        conn.execute("UPDATE release_plans SET updated_at = ? WHERE id = ?",
+                     (time.time(), release_id))
+        # Het project had nog geen credits? Dan bewaart het deze, voor de volgende release.
+        row = conn.execute("SELECT project_id FROM release_items WHERE id = ?", (item_id,)).fetchone()
+        if splits and row and row["project_id"] and not conn.execute(
+                "SELECT 1 FROM project_credits WHERE project_id = ?", (row["project_id"],)).fetchone():
+            _write_project_credits(conn, row["project_id"], splits)
+    return release_plan(conn, release_id)
+
+
+def _parse_splits(conn: sqlite3.Connection, raw_splits) -> list[dict]:
+    """Makers uit een verzoek: naam (of contactkaart), rol en aandeel, nagekeken."""
+    if raw_splits is None:
+        raw_splits = []
+    if not isinstance(raw_splits, (list, tuple)):
+        raise ValueError("send the writers as a list")
+    if len(raw_splits) > 40:
+        raise ValueError("that is too many writers for one track")
+    splits = []
+    for raw in raw_splits:
+        if not isinstance(raw, dict):
+            continue
+        name = _music_text(raw.get("name"), MUSIC_NAME_MAX)
+        contact_id = None
+        if raw.get("contact_id") not in (None, ""):
+            try:
+                contact_id = int(raw.get("contact_id"))
+            except (TypeError, ValueError):
+                raise ValueError("that contact is not in your address book") from None
+            found = conn.execute("SELECT id, name FROM contacts WHERE id = ?",
+                                 (contact_id,)).fetchone()
+            if found is None:
+                raise ValueError("that contact is not in your address book (any more)")
+            name = name or " ".join(str(found["name"]).split())
+        if not name:
+            raise ValueError("give every writer a name")
+        if contact_id is None:
+            # Dezelfde naam als een contactkaart? Dan blijft die kaart gekoppeld.
+            match = contact_by_name(conn, name)
+            contact_id = match["id"] if match else None
+        splits.append({"contact_id": contact_id, "name": name,
+                       "role": _split_role(raw.get("role")),
+                       "share": _share_number(raw.get("share", 0)),
+                       "state": _split_state(raw.get("status") or raw.get("state"))})
+    return splits
+
+
+def _write_project_credits(conn: sqlite3.Connection, project_id: int, splits: list[dict]) -> None:
+    conn.execute("DELETE FROM project_credits WHERE project_id = ?", (project_id,))
+    now = time.time()
+    conn.executemany(
+        "INSERT INTO project_credits(project_id, contact_id, name, role, share, created_at) "
+        "VALUES(?, ?, ?, ?, ?, ?)",
+        [(project_id, split["contact_id"], split["name"], split["role"], split["share"], now)
+         for split in splits],
+    )
+
+
+def project_credits(conn: sqlite3.Connection, project_id: int) -> dict:
+    """De makers van een project, met het totaal en of dat 100% is."""
+    credits = [dict(row) for row in conn.execute(
+        "SELECT id, contact_id, name, role, share FROM project_credits WHERE project_id = ? ORDER BY id",
+        (project_id,))]
+    total = round(sum(item["share"] for item in credits), 2)
+    return {"credits": credits, "total": total, "complete": abs(total - 100) < 0.01 if credits else False}
+
+
+def replace_project_credits(conn: sqlite3.Connection, project_id: int, payload: dict) -> dict | None:
+    """Vervang de makers van een project in één keer. Net als bij een release
+    waarschuwt de app als het niet op 100% uitkomt; hij vult niets zelf aan."""
+    if conn.execute("SELECT 1 FROM projects WHERE id = ?", (project_id,)).fetchone() is None:
+        return None
+    splits = _parse_splits(conn, (payload or {}).get("credits"))
+    with conn:
+        _write_project_credits(conn, project_id, splits)
+    return project_credits(conn, project_id)
+
+
+def _copy_credits_to_item(conn: sqlite3.Connection, item_id: int, project_id: int | None) -> None:
+    """Een project op een release: zijn credits worden de splits van dat nummer."""
+    if not project_id:
+        return
+    rows = conn.execute("SELECT contact_id, name, role, share FROM project_credits WHERE project_id = ? ORDER BY id",
+                        (project_id,)).fetchall()
+    if not rows or conn.execute("SELECT 1 FROM release_splits WHERE item_id = ?", (item_id,)).fetchone():
+        return
+    now = time.time()
+    conn.executemany(
+        "INSERT INTO release_splits(item_id, contact_id, name, role, share, status, created_at) "
+        "VALUES(?, ?, ?, ?, ?, 'pending', ?)",
+        [(item_id, row["contact_id"], row["name"], row["role"], row["share"], now) for row in rows],
+    )
 
 
 def music_albums(conn: sqlite3.Connection) -> list[dict]:
@@ -2477,20 +3230,25 @@ def _inside(root: str, path: str) -> bool:
 SHARED_AUDIO_SUFFIXES = (".wav", ".mp3", ".aiff", ".aif", ".flac", ".m4a", ".ogg", ".opus")
 
 
-def prune_shared_audio(conn: sqlite3.Connection, root: str) -> dict:
-    """Haal de audio van verwijderde gedeelde albums van je schijf.
+def prune_shared_audio(conn: sqlite3.Connection, root: str,
+                       folder: str | None = None) -> dict:
+    """Haal de bestanden van één verwijderd gedeeld pakket van je schijf.
 
-    Alleen binnen ``root`` — de map waar ontvangen albums uitgepakt worden — en
-    alleen bestanden waar geen enkel album of pakket in de index meer naar
-    wijst. Zet je een ontvangen nummer in je eigen album, dan blijft het dus
-    staan. De lege mappen van een verwijderd album gaan mee, de hoofdmap niet.
+    Alleen binnen ``folder`` — de map van dat ene pakket, die binnen ``root``
+    moet liggen — en alleen bestanden waar geen enkel album of pakket in de
+    index meer naar wijst. Zonder ``folder`` gebeurt er niets: het verwijderen
+    van het ene pakket mag nooit de hoes of het manifest van een ander pakket
+    meenemen. De lege mappen van het pakket gaan mee, ``root`` zelf niet.
     """
     counts = {"removed": 0, "folders": 0}
     raw = str(root or "").strip()
-    if not raw:
+    if not raw or not folder:
         return counts
     root = os.path.realpath(os.path.expanduser(raw))
     if not os.path.isdir(root):
+        return counts
+    target = os.path.realpath(os.path.expanduser(str(folder)))
+    if target == root or not _inside(root, target) or not os.path.isdir(target):
         return counts
     referenced = _referenced_track_paths(conn)
     # De index bewaart het pad zoals het binnenkwam; op macOS ( /var tegenover
@@ -2500,12 +3258,27 @@ def prune_shared_audio(conn: sqlite3.Connection, root: str) -> dict:
     for row in conn.execute("SELECT id, path FROM music_tracks"):
         if row["path"]:
             rows_by_real.setdefault(os.path.realpath(row["path"]), []).append(row["id"])
+    # Staat er nog een bestand van een bestaand album of pakket in deze map,
+    # dan blijft de map leven: alleen losse audio mag weg, het manifest en de
+    # hoes horen bij dat pakket. Anders is de map van een verdwenen pakket en
+    # gaat alles mee.
+    live = False
+    for base, _dirs, files in os.walk(target):
+        for name in files:
+            if os.path.realpath(os.path.join(base, name)) in referenced:
+                live = True
+                break
+        if live:
+            break
     removed: list[str] = []
-    for base, _dirs, files in os.walk(root):
+    for base, _dirs, files in os.walk(target):
         for name in files:
             path = os.path.join(base, name)
             real = os.path.realpath(path)
-            if real in referenced or not _inside(root, real):
+            if real in referenced or not _inside(target, real):
+                continue
+            extension = os.path.splitext(real)[1].lower()
+            if live and extension not in SHARED_AUDIO_SUFFIXES:
                 continue
             try:
                 os.remove(real)
@@ -2514,7 +3287,7 @@ def prune_shared_audio(conn: sqlite3.Connection, root: str) -> dict:
             removed.append(real)
             # Het manifest van de zip telt niet als audio: alleen wat je hoort
             # is een bestand dat de gebruiker ziet verdwijnen.
-            if os.path.splitext(real)[1].lower() in SHARED_AUDIO_SUFFIXES:
+            if extension in SHARED_AUDIO_SUFFIXES:
                 counts["removed"] += 1
     gone = [track_id for real in removed for track_id in rows_by_real.get(real, [])]
     if gone:
@@ -2522,9 +3295,9 @@ def prune_shared_audio(conn: sqlite3.Connection, root: str) -> dict:
         with conn:
             conn.executemany("DELETE FROM music_tracks WHERE id = ?",
                              [(track_id,) for track_id in gone])
-    for base, _dirs, files in os.walk(root, topdown=False):
+    for base, _dirs, files in os.walk(target, topdown=False):
         real = os.path.realpath(base)
-        if real == root or not _inside(root, real):
+        if real == root or not _inside(target, real):
             continue
         try:
             if not os.listdir(real):
@@ -2683,13 +3456,14 @@ SORT_SQL = {
     "recent": "p.mtime",
     "name": "p.name COLLATE NOCASE",
     "title": "COALESCE(NULLIF(p.title, ''), p.name) COLLATE NOCASE",
-    "bpm": "p.tempo",
+    "bpm": "COALESCE(NULLIF(p.tempo, 0), p.audio_bpm)",
     "category": "p.category COLLATE NOCASE",
     "plugins": "(SELECT COUNT(*) FROM plugins pl WHERE pl.project_id = p.id)",
     "samples": "p.samples_total",
     "size": "p.size",
     "missing": "p.samples_missing",
     "plays": "COALESCE(p.plays, 0)",
+    "key": "NULLIF(p.musical_key, '') COLLATE NOCASE",
 }
 
 
@@ -2697,16 +3471,20 @@ def query_projects(conn: sqlite3.Connection, params: dict) -> dict:
     where = []
     args: list = []
     search = (params.get("q") or "").strip()
-    if search:
-        like = f"%{search}%"
+    # Elk woord apart: "havana calliente" vindt "Havana - Calliente", ook al
+    # staat er een streepje tussen. Alle woorden moeten ergens voorkomen.
+    # % en _ zijn gewone tekens in een naam, geen jokers. Je eigen notities
+    # tellen mee: "hook te zacht" vindt het project waar je dat bij schreef.
+    for word in search.split()[:8]:
+        like = "%" + re.sub(r"([\\%_])", r"\\\1", word) + "%"
         where.append(
-            "(p.name LIKE ? OR p.title LIKE ? OR p.path LIKE ? OR p.author LIKE ? "
-            "OR p.genre LIKE ? OR EXISTS (SELECT 1 FROM plugins pl "
-            "WHERE pl.project_id = p.id AND pl.name LIKE ?) "
-            "OR EXISTS (SELECT 1 FROM project_tags t "
-            "WHERE t.project_id = p.id AND t.tag LIKE ?))"
+            "(p.name LIKE ? ESCAPE '\\' OR p.title LIKE ? ESCAPE '\\' OR p.path LIKE ? ESCAPE '\\' "
+            "OR p.author LIKE ? ESCAPE '\\' OR p.genre LIKE ? ESCAPE '\\' "
+            "OR EXISTS (SELECT 1 FROM plugins pl WHERE pl.project_id = p.id AND pl.name LIKE ? ESCAPE '\\') "
+            "OR EXISTS (SELECT 1 FROM project_tags t WHERE t.project_id = p.id AND t.tag LIKE ? ESCAPE '\\') "
+            "OR EXISTS (SELECT 1 FROM project_notes n WHERE n.project_id = p.id AND n.body LIKE ? ESCAPE '\\'))"
         )
-        args.extend([like] * 7)
+        args.extend([like] * 8)
     if params.get("category"):
         where.append("p.category = ?")
         args.append(params["category"])
@@ -2727,7 +3505,8 @@ def query_projects(conn: sqlite3.Connection, params: dict) -> dict:
         args.append(tag_filter)
     # Eerst omzetten, dan pas de voorwaarde toevoegen: anders bleef er bij
     # "abc" een ? zonder waarde in de query staan en gaf de server een 500.
-    for key, clause in (("bpm_min", "p.tempo >= ?"), ("bpm_max", "p.tempo <= ?")):
+    for key, clause in (("bpm_min", "COALESCE(NULLIF(p.tempo, 0), p.audio_bpm) >= ?"),
+                        ("bpm_max", "COALESCE(NULLIF(p.tempo, 0), p.audio_bpm) <= ?")):
         if params.get(key) in (None, ""):
             continue
         try:
@@ -2738,6 +3517,16 @@ def query_projects(conn: sqlite3.Connection, params: dict) -> dict:
             continue
         where.append(clause)
         args.append(value)
+    key_filter = normalise_key(str(params.get("key") or ""))
+    if key_filter:
+        where.append("p.musical_key = ?")
+        args.append(key_filter)
+    kind_filter = str(params.get("kind") or "").strip()
+    if kind_filter in ("flp", "logic"):
+        where.append("p.kind = ?")
+        args.append(kind_filter)
+    if str(params.get("preview") or "") in ("0", "no"):
+        where.append(f"{PREVIEW_SQL} IS NULL")
     if str(params.get("favorite") or "") in ("1", "true"):
         where.append("p.favorite = 1")
     if str(params.get("missing") or "") in ("1", "true"):
@@ -2828,12 +3617,26 @@ def query_projects(conn: sqlite3.Connection, params: dict) -> dict:
     else:
         from_sql = f"projects p{clause}"
         total = conn.execute(f"SELECT COUNT(*) FROM {from_sql}", args).fetchone()[0]
+    groups: dict[int, list[int]] = {}
+    if str(params.get("versions") or "") in ("1", "true"):
+        # Versies samen: één rij per nummer (de nieuwste echte opslag), de
+        # andere versies en autosaves eronder. Werkt bovenop "één per inhoud".
+        candidates = [dict(row) for row in conn.execute(
+            f"SELECT p.id, p.dir, p.name, p.path, p.mtime FROM {from_sql}", args)]
+        groups = version_groups(candidates)
+        conn.execute("CREATE TEMP TABLE IF NOT EXISTS version_keep (id INTEGER PRIMARY KEY)")
+        conn.execute("DELETE FROM temp.version_keep")
+        conn.executemany("INSERT INTO temp.version_keep(id) VALUES(?)", [(keeper,) for keeper in groups])
+        from_sql = "projects p WHERE p.id IN (SELECT id FROM temp.version_keep)"
+        args = []
+        total = len(groups)
     rows = conn.execute(
         f"""
         SELECT p.id, p.path, p.kind, p.root, p.name, p.dir, p.size, p.mtime, p.title, p.author,
                p.genre, p.version, p.tempo, p.channels, p.category, p.preview,
                p.linked_render, p.favorite, p.samples_total, p.samples_missing, p.hash,
-               p.error, p.label_id, p.channels, p.version, p.extra, p.plays, p.played_at
+               p.error, p.label_id, p.channels, p.version, p.extra, p.plays, p.played_at,
+               p.musical_key, p.audio_bpm
         FROM {from_sql}
         ORDER BY {sort} {direction}, p.name COLLATE NOCASE ASC
         LIMIT ? OFFSET ?
@@ -2851,7 +3654,45 @@ def query_projects(conn: sqlite3.Connection, params: dict) -> dict:
             item["extra"] = json.loads(item.get("extra") or "{}") or {}
         except ValueError:
             item["extra"] = {}
-    return {"items": items, "total": total, "page": page, "page_size": page_size}
+        if groups:
+            item["versions"] = len(groups.get(item["id"]) or [item["id"]])
+    result = {"items": items, "total": total, "page": page, "page_size": page_size}
+    if not total and search:
+        suggestion = _search_suggestion(conn, search)
+        if suggestion:
+            result["suggestion"] = suggestion
+    return result
+
+
+def _search_suggestion(conn: sqlite3.Connection, search: str) -> str | None:
+    """Bij 0 treffers: het woord uit je titels dat het meest lijkt op wat je typte.
+
+    "caliente" → "calliente". Alleen woorden van 3+ letters, en alleen een
+    voorstel als het echt dichtbij ligt (difflib, ratio ≥ 0,75).
+    """
+    import difflib
+
+    words: set[str] = set()
+    for (title,) in conn.execute(
+        "SELECT COALESCE(NULLIF(title, ''), name) FROM projects LIMIT 20000"
+    ):
+        words.update(w for w in re.split(r"[^\w']+", str(title or "").lower()) if len(w) >= 3)
+    if not words:
+        return None
+    pool = sorted(words)
+    changed = False
+    fixed = []
+    for word in search.lower().split()[:8]:
+        if word in words or len(word) < 3 or any(word in w for w in pool):
+            fixed.append(word)
+            continue
+        match = difflib.get_close_matches(word, pool, n=1, cutoff=0.75)
+        if match:
+            fixed.append(match[0])
+            changed = True
+        else:
+            fixed.append(word)
+    return " ".join(fixed) if changed else None
 
 
 def _playable_conditions() -> list[str]:
@@ -3117,6 +3958,10 @@ def query_albums(conn: sqlite3.Connection, params: dict) -> dict:
     except (TypeError, ValueError):
         page_size = 25
     search = (params.get("q") or "").strip().casefold()
+    try:
+        min_tracks = max(1, int(params.get("min_tracks") or 1))
+    except (TypeError, ValueError):
+        min_tracks = 1
 
     groups: dict[str, dict] = {}
     for row in conn.execute(
@@ -3142,9 +3987,13 @@ def query_albums(conn: sqlite3.Connection, params: dict) -> dict:
         row["id"]: _label_dict(row) for row in conn.execute("SELECT id, name, color FROM labels")
     }
     items = []
+    hidden = 0
     for group in groups.values():
         path = group["path"]
         if search and search not in path.casefold():
+            continue
+        if len(group["contents"]) < min_tracks:
+            hidden += 1
             continue
         root = group["root"]
         rel = path[len(root) + 1:] if path.startswith(root.rstrip(os.sep) + os.sep) else path
@@ -3186,6 +4035,7 @@ def query_albums(conn: sqlite3.Connection, params: dict) -> dict:
         "reviewed": sum(item["reviewed"] for item in items),
         "unlabeled": sum(item["unlabeled"] for item in items),
         "bytes": sum(item["bytes"] for item in items),
+        "hidden": hidden,
     }
     start = page * page_size
     return {
@@ -3482,6 +4332,41 @@ def _sample_token(raw: str) -> tuple[str, str] | None:
     return normalized[: end + 1].casefold(), normalized[end + 1:].lstrip("/")
 
 
+def fl_factory_dirs() -> list[str]:
+    """Waar FL Studio zijn eigen samples (``%FLStudioFactoryData%``) bewaart.
+
+    Nieuwste installatie eerst. ``SCANNER_FL_FACTORY`` gaat voor alles (een
+    andere schijf, of een test).
+    """
+    import glob
+
+    found: list[str] = []
+    override = os.environ.get("SCANNER_FL_FACTORY", "").strip()
+    if override:
+        found.append(override)
+    patterns = (
+        "/Applications/FL Studio*.app/Contents/Resources/FL",
+        os.path.expanduser("~/Applications/FL Studio*.app/Contents/Resources/FL"),
+        "C:/Program Files/Image-Line/FL Studio*",
+        "C:/Program Files (x86)/Image-Line/FL Studio*",
+    )
+    for pattern in patterns:
+        found.extend(sorted(glob.glob(pattern), reverse=True))
+    return [path for path in found if os.path.isdir(path)]
+
+
+def factory_sample_path(raw: str) -> str | None:
+    """Een ``%FLStudioFactoryData%``-sample in de FL-installatie op deze computer."""
+    parts = _sample_token(raw)
+    if parts is None or parts[0] not in FACTORY_TOKENS or not parts[1]:
+        return None
+    for root in fl_factory_dirs():
+        candidate = os.path.normpath(os.path.join(root, parts[1]))
+        if os.path.isfile(candidate):
+            return candidate
+    return None
+
+
 def fl_user_data_dir(project_dir: str) -> str | None:
     """De FL Studio-gebruikersmap: het deel vóór de map “Projects”.
 
@@ -3554,7 +4439,9 @@ def resolve_sample(raw: str, project_dir: str, mappings: list[dict],
     """Return (status, resolved path). status is ok / missing / factory."""
     lowered = raw.casefold()
     if any(token in lowered for token in FACTORY_TOKENS):
-        return "factory", None
+        # Staat FL Studio op deze computer, dan is de factory-sample gewoon daar.
+        found = factory_sample_path(raw)
+        return ("ok", found) if found else ("factory", None)
     expanded = _expand_sample_tokens(raw, project_dir)
     if expanded and os.path.isfile(expanded):
         return "ok", expanded
@@ -3768,7 +4655,90 @@ def _link_sample_files(conn: sqlite3.Connection, folder: str, wanted: str | None
         "linked": linked,
         "names": len(linked),
         "projects": len(touched),
+        "project_ids": sorted(touched),
     }
+
+
+AUTO_SAMPLE_FILE_LIMIT = 600_000  # zoveel bestanden per keer hooguit; daarna stopt het zoeken
+
+
+def sample_search_folders(settings: dict, home: str | None = None) -> list[str]:
+    """Waar samples meestal staan: je samplemappen, je projectmappen en de vaste
+    plekken van FL Studio, Splice, Muziek en Downloads (wat bestaat, dubbel eruit)."""
+    home = home or os.path.expanduser("~")
+    candidates = list(settings.get("sample_roots") or []) + list(settings.get("roots") or [])
+    candidates += [
+        os.path.join(home, "Splice"),
+        os.path.join(home, "Documents", "Image-Line"),
+        os.path.join(home, "Music"),
+        os.path.join(home, "Downloads"),
+        os.path.join(home, "Desktop"),
+    ]
+    if sys.platform == "darwin":
+        try:
+            apps = sorted(name for name in os.listdir("/Applications") if name.startswith("FL Studio"))
+        except OSError:
+            apps = []
+        candidates += [os.path.join("/Applications", app, "Contents", "Resources", "FL", "Data", "Patches")
+                       for app in apps]
+    elif sys.platform.startswith("win"):
+        base = os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "Image-Line")
+        try:
+            candidates += [os.path.join(base, app, "Data", "Patches") for app in os.listdir(base)
+                           if app.startswith("FL Studio")]
+        except OSError:
+            pass
+    seen: list[str] = []
+    for folder in candidates:
+        path = clean_path(folder)
+        if path and os.path.isdir(path) and not any(path == s or path.startswith(s.rstrip(os.sep) + os.sep) for s in seen):
+            # Een map binnen een map die al op de lijst staat, hoeft niet nog eens.
+            seen = [s for s in seen if not s.startswith(path.rstrip(os.sep) + os.sep)]
+            seen.append(path)
+    return seen
+
+
+def link_samples_auto(conn: sqlite3.Connection, folders: list[str]) -> dict:
+    """Zoek elke ontbrekende samplenaam op in deze mappen en koppel wat er staat.
+
+    Eén wandeling door alle mappen samen (met een maximum aantal bestanden),
+    dan dezelfde koppeling als "Link a library…". Wat niet gevonden wordt,
+    blijft gewoon op ontbrekend staan.
+    """
+    pending = _missing_name_ids(conn)
+    if not pending:
+        return {"folders": folders, "linked": [], "names": 0, "projects": 0, "searched": 0}
+    found: dict[str, str] = {}
+    searched = 0
+    for folder in folders:
+        for dirpath, dirnames, filenames in os.walk(folder):
+            dirnames[:] = [item for item in dirnames if not skip_dir_name(item)]
+            searched += len(filenames)
+            for filename in filenames:
+                key = filename.casefold()
+                if key in pending and key not in found:
+                    found[key] = os.path.join(dirpath, filename)
+            if searched >= AUTO_SAMPLE_FILE_LIMIT or len(found) == len(pending):
+                break
+        if searched >= AUTO_SAMPLE_FILE_LIMIT or len(found) == len(pending):
+            break
+    total = {"folders": folders, "linked": [], "names": 0, "projects": 0, "searched": searched}
+    # Per map koppelen met de bestaande code, zodat de koppeling net zo bewaard wordt.
+    by_folder: dict[str, list[str]] = {}
+    for key, path in found.items():  # noqa: B007 - de map telt, de naam staat in pending
+        by_folder.setdefault(os.path.dirname(path), []).append(key)
+    projects: set[int] = set()
+    # Diepste mappen eerst: dan koppelt een bovenliggende map niet per ongeluk een andere kopie.
+    for folder in sorted(by_folder, key=lambda path: -path.count(os.sep)):
+        try:
+            result = _link_sample_files(conn, folder, None)
+        except ValueError:
+            continue  # intussen al gekoppeld, of niet meer ontbrekend
+        total["linked"] += result["linked"]
+        total["names"] += result["names"]
+        projects.update(result.get("project_ids", []))
+    total["projects"] = len(projects)
+    return total
 
 
 def link_sample_folder(conn: sqlite3.Connection, name: str, folder: str) -> dict:
@@ -5550,6 +6520,10 @@ def insights(conn: sqlite3.Connection) -> dict:
         "SELECT CAST(tempo AS INTEGER) AS bpm, COUNT(*) AS count FROM projects "
         "WHERE tempo BETWEEN 40 AND 240 GROUP BY bpm ORDER BY bpm"
     )]
+    musical_keys = [dict(row) for row in conn.execute(
+        "SELECT musical_key AS key, COUNT(*) AS count FROM projects "
+        "WHERE musical_key IS NOT NULL AND musical_key != '' GROUP BY musical_key ORDER BY count DESC LIMIT 24"
+    )]
     months = [dict(row) for row in conn.execute(
         "SELECT strftime('%Y-%m', datetime(mtime, 'unixepoch')) AS month, COUNT(*) AS count "
         "FROM projects WHERE mtime > 0 GROUP BY month ORDER BY month DESC LIMIT 24"
@@ -5588,6 +6562,7 @@ def insights(conn: sqlite3.Connection) -> dict:
         "audio_size": audio_size,
         "kinds": kinds,
         "bpm": bpm,
+        "keys": musical_keys,
         "months": months,
         "labels": labels,
         "tags": tags,
@@ -5673,6 +6648,46 @@ def project_note(conn: sqlite3.Connection, project_id: int) -> dict:
     return {"body": row["body"], "updated_at": row["updated_at"]} if row else {"body": "", "updated_at": None}
 
 
+MAX_MOMENTS = 200
+
+
+def project_moments(conn: sqlite3.Connection, project_id: int) -> list[dict]:
+    """De notities met tijd van een project, op volgorde in het nummer."""
+    return [dict(row) for row in conn.execute(
+        "SELECT id, seconds, body, author, created_at FROM project_moments "
+        "WHERE project_id = ? ORDER BY seconds, id", (project_id,))]
+
+
+def add_project_moment(db_path: str, project_id: int, seconds, body: str, author: str = "") -> dict | None:
+    """Een notitie op een plek in het nummer; ``None`` als het project er niet is."""
+    try:
+        at = float(seconds)
+    except (TypeError, ValueError):
+        raise ValueError("the moment needs a time in seconds") from None
+    if not math.isfinite(at) or at < 0 or at > 24 * 3600:
+        raise ValueError("the moment needs a time in seconds")
+    text = " ".join(str(body or "").split())[:500]
+    if not text:
+        raise ValueError("write something for this moment")
+    with session(db_path) as conn, conn:
+        if conn.execute("SELECT 1 FROM projects WHERE id = ?", (project_id,)).fetchone() is None:
+            return None
+        count = conn.execute("SELECT COUNT(*) FROM project_moments WHERE project_id = ?", (project_id,)).fetchone()[0]
+        if count >= MAX_MOMENTS:
+            raise ValueError(f"a project can hold {MAX_MOMENTS} moments; remove a few first")
+        conn.execute("INSERT INTO project_moments(project_id, seconds, body, author, created_at) VALUES(?, ?, ?, ?, ?)",
+                     (project_id, round(at, 2), text, str(author or "")[:80], time.time()))
+        return {"moments": project_moments(conn, project_id)}
+
+
+def remove_project_moment(db_path: str, project_id: int, moment_id) -> dict | None:
+    with session(db_path) as conn, conn:
+        if conn.execute("SELECT 1 FROM projects WHERE id = ?", (project_id,)).fetchone() is None:
+            return None
+        conn.execute("DELETE FROM project_moments WHERE id = ? AND project_id = ?", (int(moment_id), project_id))
+        return {"moments": project_moments(conn, project_id)}
+
+
 def set_project_note(db_path: str, project_id: int, body: str | None) -> dict:
     """Bewaar de notitie; een lege notitie haalt hem weg."""
     clean = str(body or "").strip()[:MAX_NOTE]
@@ -5747,6 +6762,145 @@ def normalised_version_name(name: str) -> str:
     return " ".join(base.replace("_", " ").replace("-", " ").split()).casefold()
 
 
+_KEY_TONICS = {"c": "C", "c#": "C#", "db": "Db", "d": "D", "d#": "Eb", "eb": "Eb", "e": "E",
+               "f": "F", "f#": "F#", "gb": "F#", "g": "G", "g#": "G#", "ab": "Ab", "a": "A",
+               "a#": "Bb", "bb": "Bb", "b": "B"}
+_MINOR_FLAT = {"Db": "C#", "Ab": "G#"}   # mineur schrijf je zo, zoals engine/keys.py
+_MAJOR_SHARP = {"C#": "Db", "G#": "Ab"}  # majeur zo
+
+
+def normalise_key(text: str) -> str:
+    """"am", "A minor", "F#m", "ebmaj" → "A minor", "F# minor", "Eb major"; anders ""."""
+    raw = str(text or "").strip().casefold().replace(" ", "")
+    match = re.fullmatch(r"([a-g][#b]?)(m|min|minor|maj|major)?", raw)
+    if not match:
+        return ""
+    tonic = _KEY_TONICS.get(match.group(1))
+    if not tonic:
+        return ""
+    minor = match.group(2) in ("m", "min", "minor")
+    if minor:
+        return f"{_MINOR_FLAT.get(tonic, tonic)} minor"
+    return f"{_MAJOR_SHARP.get(tonic, tonic)} major"
+
+
+def projects_needing_key(conn: sqlite3.Connection, limit: int = 5000) -> list[dict]:
+    """Projecten met audio waarvan de toonsoort nog niet (of voor een oudere render) bepaald is."""
+    out = []
+    for row in conn.execute(
+        f"SELECT p.id, p.kind, p.extra, p.preview, p.linked_render, p.key_checked FROM projects p "
+        f"WHERE {PREVIEW_SQL} IS NOT NULL ORDER BY p.mtime DESC"
+    ):
+        audio = row["linked_render"] or row["preview"]
+        try:
+            mtime = os.path.getmtime(audio)
+        except OSError:
+            continue
+        if row["key_checked"] is not None and (row["key_checked"] < 0 or abs(row["key_checked"] - mtime) < 1):
+            continue  # al bekeken voor deze render, of zelf ingesteld (-1)
+        out.append({"id": row["id"], "path": audio, "mtime": mtime})
+        if len(out) >= limit:
+            break
+    return out
+
+
+def tracks_needing_analysis(conn: sqlite3.Connection, limit: int = 5000) -> list[dict]:
+    """Muziektracks (bounces, ontvangen muziek) zonder BPM/toonsoort voor deze versie van het bestand."""
+    out = []
+    for row in conn.execute("SELECT id, path, key_checked FROM music_tracks ORDER BY added_at DESC"):
+        try:
+            mtime = os.path.getmtime(row["path"])
+        except OSError:
+            continue
+        if row["key_checked"] is not None and (row["key_checked"] < 0 or abs(row["key_checked"] - mtime) < 1):
+            continue
+        out.append({"id": row["id"], "path": row["path"], "mtime": mtime})
+        if len(out) >= limit:
+            break
+    return out
+
+
+def set_track_analysis(conn: sqlite3.Connection, track_id: int, key: str | None, bpm, checked: float) -> None:
+    conn.execute("UPDATE music_tracks SET musical_key = ?, bpm = ?, key_checked = ? "
+                 "WHERE id = ? AND (key_checked IS NULL OR key_checked >= 0)",
+                 (key or "", bpm, checked, track_id))
+
+
+def set_project_key(conn: sqlite3.Connection, project_id: int, key: str | None, checked: float,
+                    bpm=None) -> None:
+    """De gevonden toonsoort (en het tempo uit de render) opslaan; een
+    toonsoort die je zelf koos blijft staan, het tempo uit de render wordt
+    alleen gebruikt waar het project zelf geen tempo heeft."""
+    conn.execute("UPDATE projects SET audio_bpm = ? WHERE id = ?", (bpm, project_id))
+    conn.execute("UPDATE projects SET musical_key = ?, key_checked = ? "
+                 "WHERE id = ? AND (key_checked IS NULL OR key_checked >= 0)",
+                 (key or "", checked, project_id))
+
+
+def set_manual_key(db_path: str, project_id: int, text: str) -> dict | None:
+    """Zelf de toonsoort instellen ("Am", "F# minor"); leeg = weer automatisch laten bepalen."""
+    key = normalise_key(text)
+    if str(text or "").strip() and not key:
+        raise ValueError("that is not a key — try something like Am, F#m or Eb")
+    with session(db_path) as conn:
+        if conn.execute("SELECT 1 FROM projects WHERE id = ?", (project_id,)).fetchone() is None:
+            return None
+        conn.execute("UPDATE projects SET musical_key = ?, key_checked = ? WHERE id = ?",
+                     (key, -1.0 if key else None, project_id))
+        conn.commit()
+    return {"id": project_id, "key": key or None, "manual": bool(key)}
+
+
+_AUTOSAVE_TAIL = re.compile(r"\s*\((?:autosaved|overwritten)[^)]*\)\s*$", re.IGNORECASE)
+_BACKUP_DIRS = {"backup", "backups", "autosave", "autosaves"}
+
+
+def _last_dir(item: dict) -> str:
+    return os.path.basename(str(item.get("dir") or "").rstrip("/\\")).casefold()
+
+
+def is_autosave(item: dict) -> bool:
+    """Een autosave of back-up van FL (naam of map), zoals ``AUTOSAVE_SQL``."""
+    name = str(item.get("name") or "").casefold()
+    parts = {part.casefold() for part in re.split(r"[\\/]", str(item.get("dir") or "")) if part}
+    return "autosave" in name or "(overwritten at " in name or bool(parts & _BACKUP_DIRS)
+
+
+def version_groups(items: list[dict]) -> dict[int, list[int]]:
+    """Projecten per nummer: {id van de rij die je ziet: [alle ids, nieuwste eerst]}.
+
+    Hetzelfde nummer = dezelfde map en dezelfde naam zonder _v3, final, (1) of
+    "(autosaved at …)". Een autosave in een Backup-map (vaak de vaste map van
+    FL, niet naast het project) hoort bij het project met die naam als er
+    precies één is; anders vormen de autosaves een eigen groep. De rij die je
+    ziet is de nieuwste echte opslag, geen autosave.
+    """
+    by_key: dict[tuple[str, str], list[dict]] = {}
+    loose: list[dict] = []
+    for item in items:
+        stem = _AUTOSAVE_TAIL.sub("", os.path.splitext(str(item.get("name") or ""))[0])
+        base = normalised_version_name(stem)
+        item = dict(item, _base=base, _auto=is_autosave(item))
+        if item["_auto"] and _last_dir(item) in _BACKUP_DIRS:
+            loose.append(item)
+            continue
+        by_key.setdefault((str(item.get("dir") or ""), base), []).append(item)
+    by_base: dict[str, list[tuple[str, str]]] = {}
+    for key in by_key:
+        by_base.setdefault(key[1], []).append(key)
+    for item in loose:
+        homes = by_base.get(item["_base"]) or []
+        key = homes[0] if len(homes) == 1 else (str(item.get("dir") or ""), item["_base"])
+        by_key.setdefault(key, []).append(item)
+    groups: dict[int, list[int]] = {}
+    for members in by_key.values():
+        members.sort(key=lambda entry: entry.get("mtime") or 0, reverse=True)
+        real = [entry for entry in members if not entry["_auto"]]
+        keeper = (real or members)[0]
+        groups[int(keeper["id"])] = [int(entry["id"]) for entry in members]
+    return groups
+
+
 def project_versions(conn: sqlite3.Connection, project_id: int,
                      limit: int = 20) -> dict | None:
     """Broers en zussen van dit project: zelfde map, zelfde genormaliseerde naam."""
@@ -5754,16 +6908,24 @@ def project_versions(conn: sqlite3.Connection, project_id: int,
     if row is None:
         return None
     current = dict(row)
-    base = normalised_version_name(current.get("name") or "")
+
+    def base_of(name: str) -> str:
+        # Zoals in de lijst: ook "(autosaved at …)" en "(overwritten at …)" eraf.
+        return normalised_version_name(_AUTOSAVE_TAIL.sub("", os.path.splitext(str(name or ""))[0]))
+
+    base = base_of(current.get("name") or "")
     folder = current.get("dir") or ""
+    first_word = (base.split() or [""])[0]
+    # Dezelfde map, plus autosaves in een Backup-map (vaak de vaste map van FL).
     siblings = conn.execute(
-        "SELECT id, name, path, mtime, tempo, samples_total, samples_missing, "
+        "SELECT id, name, path, dir, mtime, tempo, samples_total, samples_missing, "
         "preview, linked_render, favorite, label_id FROM projects "
-        "WHERE dir = ? AND id != ? ORDER BY mtime DESC LIMIT 200",
-        (folder, project_id),
+        "WHERE id != ? AND (dir = ? OR ((LOWER(dir) LIKE '%backup' OR LOWER(dir) LIKE '%autosave%') "
+        "AND LOWER(name) LIKE ?)) ORDER BY mtime DESC LIMIT 300",
+        (project_id, folder, f"{first_word}%"),
     ).fetchall()
     group = [current] + [dict(item) for item in siblings
-                         if normalised_version_name(item["name"]) == base]
+                         if base_of(item["name"]) == base]
     group = group[:limit]
     newest = max(group, key=lambda item: item.get("mtime") or 0)
     versions = []

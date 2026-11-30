@@ -337,6 +337,9 @@ def _merge(left, right):
         if key in merged["constraints"] and merged["constraints"][key] != value:
             return None
         merged["constraints"][key] = value
+    if left["exact"] is not None and right["exact"] is not None \
+            and left["exact"] != right["exact"]:
+        return None
     merged["exact"] = right["exact"] if right["exact"] is not None else left["exact"]
     merged["method"] = right["method"] or left["method"]
     if merged["exact"] is not None and merged["constraints"]:
@@ -392,6 +395,16 @@ def states_for(test):
     """
     if test is None:
         return None
+    if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.Or):
+        # ``a or b``: elke tak is een eigen route (``known = (...) or (...)``).
+        union = []
+        for value in test.values:
+            result = states_for(value)
+            if result is None:
+                # Een tak die niets over het pad zegt, laat alles open.
+                return None
+            union.extend(result)
+        return union
     if isinstance(test, ast.BoolOp):
         states = [_new_state()]
         for value in test.values:
@@ -438,6 +451,19 @@ def states_for(test):
         return [state]
 
     if isinstance(left, ast.Name) and left.id == "parts":
+        if isinstance(op, ast.In) and isinstance(right, (ast.List, ast.Tuple, ast.Set)):
+            # ``parts in (["api", "live", "share"], ["api", "live", "stop"])``
+            result = []
+            for option in right.elts:
+                items = _literal_items(option)
+                if items is None:
+                    return None
+                state = _new_state()
+                for offset, item in enumerate(items):
+                    state["constraints"][offset] = item
+                state["exact"] = len(items)
+                result.append(state)
+            return result
         values = _literal_items(right)
         if values is not None and isinstance(op, ast.Eq):
             state = _new_state()
@@ -578,6 +604,35 @@ def _segments_route(fn):
     return None
 
 
+def _dispatch_table(stmts):
+    """``action = parts[3]`` plus ``handlers = {"save": self.app.x, ...}``.
+
+    Geeft (index, {sleutel: handler}) als een tak zijn routes uit een tabel
+    kiest in plaats van één ``if`` per pad; anders None.
+    """
+    index = None
+    table = {}
+    for stmt in stmts:
+        if not (isinstance(stmt, ast.Assign) and len(stmt.targets) == 1
+                and isinstance(stmt.targets[0], ast.Name)):
+            continue
+        got = _sub_parts(stmt.value)
+        if got and got[1] is None:
+            index = got[0]
+            continue
+        if isinstance(stmt.value, ast.Dict) and stmt.value.keys and all(
+                isinstance(key, ast.Constant) and isinstance(key.value, str)
+                for key in stmt.value.keys):
+            for key, value in zip(stmt.value.keys, stmt.value.values):
+                name = ""
+                if isinstance(value, ast.Attribute) and _is_self_app(value.value):
+                    name = value.attr
+                table[key.value] = name
+    if index is None or not table:
+        return None
+    return index, table
+
+
 def _walk_block(stmts, states, verb, source_lines, found, depth=0, prefix=None):
     """Loopt een blok statements in volgorde door en laat condities doorwerken.
 
@@ -593,7 +648,24 @@ def _walk_block(stmts, states, verb, source_lines, found, depth=0, prefix=None):
             own = states_for(stmt.test)
             merged = _merge_all(states, own) if own else list(states)
             refusal = _is_guard_only(stmt)
-            if not refusal:
+            table = None if refusal else _dispatch_table(stmt.body)
+            if table:
+                index, entries = table
+                guards, errors = _guards_and_errors(source_lines, stmt)
+                for state in merged:
+                    route_verb = state["method"] or verb
+                    for key, handler in entries.items():
+                        pinned = _new_state()
+                        pinned["constraints"][index] = key
+                        narrowed = _merge(state, pinned)
+                        template = build_template(narrowed, prefix) if narrowed else None
+                        if not route_verb or not template:
+                            continue
+                        found.append({
+                            "method": route_verb, "path": template, "handler": handler,
+                            "guards": guards, "errors": errors, "line": stmt.lineno,
+                        })
+            elif not refusal:
                 handlers = _called_names(stmt.body)
                 guards, errors = _guards_and_errors(source_lines, stmt)
                 for state in merged:

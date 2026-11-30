@@ -38,8 +38,8 @@
     "--line-strong": "#33415a",
     "--text": "#e8edf6",
     "--text-soft": "#b9c4d6",
-    "--muted": "#8b97ab",
-    "--muted-2": "#637086",
+    "--muted": "#9ba7ba",
+    "--muted-2": "#8592a7",
     "--accent": "#ff9f1c",
     "--accent-rgb": "255, 159, 28",
     "--accent-2": "#ffb43c",
@@ -68,6 +68,7 @@
    * van de accentkleur als die een andere mag zijn — een zwart thema met
    * elektrisch blauw, of een violet thema met cyaan. */
   const BUILTIN = [
+    { id: "systeem", name: "System", hue: 212, mode: "dark", system: true },
     { id: "middernacht", name: "Midnight", hue: 32, mode: "dark", vars: MIDDERNACHT },
     { id: "studio", name: "Studio", hue: 212, mode: "dark" },
     { id: "mint", name: "Mint", hue: 162, mode: "dark" },
@@ -222,8 +223,9 @@
         "--line-strong": hex(h, 20, 29),
         "--text": hex(h, 16, 94),
         "--text-soft": hex(h, 14, 82),
-        "--muted": hex(h, 12, 63),
-        "--muted-2": hex(h, 10, 45),
+        // Grijze tekst haalt zo op elke tint minstens 4,5:1 (WCAG AA).
+        "--muted": hex(h, 12, 70),
+        "--muted-2": hex(h, 10, 60),
         "--accent": accent,
         "--accent-rgb": triple(a, 92, 58),
         "--accent-2": hex(a, 92, 68),
@@ -261,8 +263,9 @@
       "--line-strong": hex(h, 18, 74),
       "--text": hex(h, 26, 14),
       "--text-soft": hex(h, 16, 30),
-      "--muted": hex(h, 10, 42),
-      "--muted-2": hex(h, 9, 55),
+      // Grijze tekst haalt zo op elke tint minstens 4,5:1 (WCAG AA).
+      "--muted": hex(h, 10, 36),
+      "--muted-2": hex(h, 9, 39),
       // Op een lichte achtergrond moet het accent donker genoeg zijn om als
       // tekst te lezen; daarom zit het hier lager in helderheid dan in donker.
       "--accent": hex(a, 76, 38),
@@ -298,6 +301,17 @@
       && (value.mode === "dark" || value.mode === "light");
   }
 
+  function systemMode() {
+    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+
+  /* Een thema met `system: true` volgt de lichte of donkere stand van het
+   * systeem; de opgeslagen keuze blijft "systeem", zodat hij bij de volgende
+   * start opnieuw de dan geldende stand pakt. */
+  function shown(theme) {
+    return theme && theme.system ? { ...theme, mode: systemMode() } : theme;
+  }
+
   function readJSON(key, fallback) {
     try {
       const raw = window.localStorage.getItem(key);
@@ -321,14 +335,15 @@
   }
 
   function apply(theme) {
-    const vars = varsFor(theme);
+    const look = shown(theme);
+    const vars = varsFor(look);
     const root = document.documentElement;
     for (const [name, value] of Object.entries(vars)) {
       if (name === "--scheme") continue;
       root.style.setProperty(name, value);
     }
-    root.dataset.scheme = theme.mode;
-    root.dataset.theme = theme.id || "eigen";
+    root.dataset.scheme = look.mode;
+    root.dataset.theme = look.id || "eigen";
     root.dataset.surface = surface();
     writeJSON(ACTIVE_KEY, theme);
     return vars;
@@ -374,7 +389,7 @@
   }
 
   function boot() {
-    const theme = current();
+    const theme = shown(current());
     const vars = varsFor(theme);
     const root = document.documentElement;
     for (const [name, value] of Object.entries(vars)) {
@@ -384,6 +399,13 @@
     root.dataset.scheme = theme.mode;
     root.dataset.theme = theme.id || "eigen";
     root.dataset.surface = surface();
+  }
+
+  if (window.matchMedia) {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const follow = () => { if (current().system) apply(current()); };
+    if (media.addEventListener) media.addEventListener("change", follow);
+    else if (media.addListener) media.addListener(follow);
   }
 
   window.ScannerThemes = window.ScanurThemes = {
