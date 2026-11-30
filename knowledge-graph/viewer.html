@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Scanur — knowledge graph</title>
+<title>DAWScanner — knowledge graph</title>
 <style>
   :root {
     --bg: #0d1015;
@@ -113,7 +113,7 @@
 </head>
 <body>
 <header>
-  <h1>Scanur <span>knowledge graph</span></h1>
+  <h1>DAWScanner <span>knowledge graph</span></h1>
   <span class="stat" id="stats">laden…</span>
   <span class="stat stale" id="stale"></span>
   <span class="spacer"></span>
@@ -409,7 +409,7 @@ function build() {
     `${graph.stats.nodes} knopen · ${graph.stats.edges} randen · ` +
     `${graph.stats.python_modules} modules · ${graph.stats.endpoints} endpoints · ` +
     `${graph.stats.decisions} beslissingen`;
-  document.title = `Scanur — knowledge graph (${graph.stats.nodes})`;
+  document.title = `DAWScanner — knowledge graph (${graph.stats.nodes})`;
   buildLegend();
   if (selected && byId.has(selected)) select(selected);
   else clearDetails();

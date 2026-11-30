@@ -272,7 +272,7 @@ CREATE TABLE IF NOT EXISTS contacts (
     note TEXT,
     -- De code waarmee je deze persoon over Tailscale bereikt
     -- (adres:poort:sleutel). Eén adresboek: dezelfde kaart die je voor
-    -- leveringen gebruikt, wijst ook de weg naar de andere Scanner. De sleutel
+    -- leveringen gebruikt, wijst ook de weg naar de andere DAWScanner. De sleutel
     -- is een geheim en gaat nooit naar de pagina; die blijft in de index.
     tailscale TEXT,
     created_at REAL,
@@ -398,7 +398,7 @@ CREATE TABLE IF NOT EXISTS release_splits (
 );
 CREATE INDEX IF NOT EXISTS idx_release_splits ON release_splits(item_id, id);
 
--- Beatpacks die deze Scanner maakte: alleen feedback met een bekend token
+-- Beatpacks die deze DAWScanner maakte: alleen feedback met een bekend token
 -- (en alleen voor de projecten in dat pack) wordt ingelezen.
 CREATE TABLE IF NOT EXISTS beatpacks (
     token TEXT PRIMARY KEY,
@@ -518,7 +518,7 @@ CREATE TABLE IF NOT EXISTS render_peaks (
     updated_at REAL NOT NULL
 );
 
--- Wat de andere Scanner in zijn bibliotheek heeft. Alleen gegevens: geen
+-- Wat de andere DAWScanner in zijn bibliotheek heeft. Alleen gegevens: geen
 -- bestanden en geen paden, zodat je elkaars werk ziet zonder iets te kopiëren.
 CREATE TABLE IF NOT EXISTS peer_projects (
     fingerprint TEXT PRIMARY KEY,
@@ -568,10 +568,10 @@ DEFAULT_SETTINGS = {
     # WeTransfer te slepen. Leeg betekent: de zip-knop staat uit.
     "export_dir": "",
     # Delen: je naam in een pakket, en waar ontvangen projecten uitgepakt worden
-    # (leeg = ~/Music/Scanner Received).
+    # (leeg = ~/Music/DAWScanner Received).
     "share_name": "",
     # Het adres waarmee je verstuurt (WeTransfer vraagt er elke keer naar).
-    # Scanner zet het bij het versturen op het klembord.
+    # DAWScanner zet het bij het versturen op het klembord.
     "send_email": "",
     # Delen van muziek: mag de ontvanger de tracklist aanpassen? Dit is de
     # standaard die de deelvensters alvast invullen.
@@ -582,7 +582,7 @@ DEFAULT_SETTINGS = {
     "language": "",
     # Handleiding: de stappen die je een ster gaf, bovenaan de lijst.
     "manual_favorites": [],
-    # Waar een kopie van elke klare render heen gaat ("" = alleen Scanners eigen map).
+    # Waar een kopie van elke klare render heen gaat ("" = alleen de eigen map van DAWScanner).
     "render_dest": "",
     # Losse sporen: mixer-inserts die standaard niet mee hoeven (bijv. 1 = altijd de beat).
     "render_skip_tracks": [],
@@ -690,7 +690,7 @@ def default_db_path() -> str:
         base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
     else:
         base = os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share")
-    return os.path.join(base, "flp-scanner", "index.db")
+    return os.path.join(base, "dawscanner", "index.db")
 
 
 # Hoe lang een schrijfactie op de index mag wachten op een lopende scan. De
@@ -2022,7 +2022,7 @@ def music_add_track(conn: sqlite3.Connection, path: str,
     real = os.path.realpath(os.path.expanduser(str(path or "").strip()))
     extension = os.path.splitext(real)[1].lower()
     if extension not in MUSIC_AUDIO_EXTS:
-        raise ValueError(f"{os.path.basename(real) or 'that file'} is not an audio file Scanner can play")
+        raise ValueError(f"{os.path.basename(real) or 'that file'} is not an audio file DAWScanner can play")
     try:
         info = os.stat(real)
     except OSError:
@@ -4335,13 +4335,13 @@ def _sample_token(raw: str) -> tuple[str, str] | None:
 def fl_factory_dirs() -> list[str]:
     """Waar FL Studio zijn eigen samples (``%FLStudioFactoryData%``) bewaart.
 
-    Nieuwste installatie eerst. ``SCANNER_FL_FACTORY`` gaat voor alles (een
+    Nieuwste installatie eerst. ``DAWSCANNER_FL_FACTORY`` gaat voor alles (een
     andere schijf, of een test).
     """
     import glob
 
     found: list[str] = []
-    override = os.environ.get("SCANNER_FL_FACTORY", "").strip()
+    override = os.environ.get("DAWSCANNER_FL_FACTORY", "").strip()
     if override:
         found.append(override)
     patterns = (
@@ -4455,7 +4455,7 @@ def resolve_sample(raw: str, project_dir: str, mappings: list[dict],
             return "ok", candidate
     elif os.path.isfile(normalized):
         return "ok", normalized
-    # Een gedeeld project (Scanner-zip) heeft zijn samples in Samples/ ernaast;
+    # Een gedeeld project (DAWScanner-zip) heeft zijn samples in Samples/ ernaast;
     # die gaan voor een bestand met dezelfde naam ergens anders in de bibliotheek.
     base = os.path.basename(raw.replace("\\", "/")).strip()
     if base:
@@ -5298,7 +5298,7 @@ class ErrorLog:
         return lines
 
 
-class Scanner:
+class DAWScanner:
     """Runs scans in a background thread and exposes progress."""
 
     def __init__(self, db_path: str, speed=None):
@@ -6159,7 +6159,7 @@ def export_backup(conn: sqlite3.Connection) -> dict:
             item["opens"] = row["opens"]
         projects.append(item)
     return {
-        "app": "Scanner",
+        "app": "DAWScanner",
         "version": BACKUP_VERSION,
         "exported_at": time.time(),
         "labels": labels,
@@ -6174,11 +6174,11 @@ def import_backup(conn: sqlite3.Connection, data: dict) -> dict:
     rest van de back-up gaat gewoon door.
     """
     if not isinstance(data, dict):
-        raise ValueError("This is not a Scanner backup.")
+        raise ValueError("This is not a DAWScanner backup.")
     if data.get("projects") is not None and not isinstance(data.get("projects"), list):
-        raise ValueError("This is not a Scanner backup.")
-    if data.get("app") not in (None, "Scanur", "Scanner"):
-        raise ValueError("This is not a Scanner backup.")
+        raise ValueError("This is not a DAWScanner backup.")
+    if data.get("app") not in (None, "DAWScanner"):
+        raise ValueError("This is not a DAWScanner backup.")
 
     label_ids = {
         row["name"].casefold(): row["id"]
@@ -6350,7 +6350,7 @@ PEER_FIELDS = ("name", "title", "kind", "tempo", "category", "size", "mtime",
 
 
 def peer_index_rows(conn: sqlite3.Connection, limit: int = 4000) -> list[dict]:
-    """De catalogus die deze Scanner aan de andere kant laat zien.
+    """De catalogus die deze DAWScanner aan de andere kant laat zien.
 
     Geen paden en geen bestanden, alleen wat de lijst nodig heeft. De
     vingerafdruk is hetzelfde SHA-256 als waarmee de lijst dubbelen herkent,
@@ -6410,7 +6410,7 @@ def save_peer_projects(db_path: str, peer: str, rows, fingerprints=None) -> dict
     die vingerafdrukken. Wat al in de lijst stond blijft staan, zodat je later
     nog een keer kunt bijvullen.
     """
-    name = " ".join(str(peer or "").split())[:80] or "the other Scanner"
+    name = " ".join(str(peer or "").split())[:80] or "the other DAWScanner"
     allowed = None if fingerprints is None else {str(value) for value in fingerprints}
     marks = ",".join("?" for _ in PEER_FIELDS)
     kept = 0
@@ -6435,12 +6435,12 @@ def save_peer_projects(db_path: str, peer: str, rows, fingerprints=None) -> dict
 
 
 def replace_peer_projects(db_path: str, peer: str, rows) -> dict:
-    """Vervang de catalogus van één Scanner in plaats van hem aan te vullen.
+    """Vervang de catalogus van één DAWScanner in plaats van hem aan te vullen.
 
     Alleen deze bewaarde lijst wordt vervangen. Aan de projecten op deze
     computer verandert niets.
     """
-    name = " ".join(str(peer or "").split())[:80] or "the other Scanner"
+    name = " ".join(str(peer or "").split())[:80] or "the other DAWScanner"
     with session(db_path) as conn, conn:
         conn.execute("DELETE FROM peer_projects WHERE peer = ?", (name,))
     return save_peer_projects(db_path, name, rows)

@@ -141,7 +141,7 @@ def make_ico(out: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Teken het icoon van Scanner.")
+    parser = argparse.ArgumentParser(description="Teken het icoon van DAWScanner.")
     parser.add_argument("--out", default=str(HERE), help="map voor de icoonbestanden")
     parser.add_argument("--png-only", action="store_true", help="alleen de PNG van 1024x1024")
     args = parser.parse_args(argv)
@@ -150,8 +150,8 @@ def main(argv: list[str] | None = None) -> int:
     out.mkdir(parents=True, exist_ok=True)
     make_png(out / "icon-1024.png")
     if not args.png_only:
-        make_ico(out / "FLPScanner.ico")
-        make_icns(out / "FLPScanner.icns")
+        make_ico(out / "DAWScanner.ico")
+        make_icns(out / "DAWScanner.icns")
     return 0
 
 

@@ -1,21 +1,21 @@
 [Unit]
-Description=Scanur - index and search FL Studio and Logic projects (web UI)
-Documentation=file:///usr/share/scanur/doc/README.md
+Description=DAWScanner - index and search FL Studio and Logic projects (web UI)
+Documentation=file:///usr/share/dawscanner/doc/README.md
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-User=scanur
-Group=scanur
-WorkingDirectory=/var/lib/scanur
+User=dawscanner
+Group=dawscanner
+WorkingDirectory=/var/lib/dawscanner
 Environment=PYTHONDONTWRITEBYTECODE=1
 Environment=PYTHONUNBUFFERED=1
-Environment=XDG_DATA_HOME=/var/lib/scanur
-ExecStart=/usr/bin/scanur --no-open --no-window --host 127.0.0.1 --port 8765 --db /var/lib/scanur/index.db
+Environment=XDG_DATA_HOME=/var/lib/dawscanner
+ExecStart=/usr/bin/dawscanner --no-open --no-window --host 127.0.0.1 --port 8765 --db /var/lib/dawscanner/index.db
 Restart=on-failure
 RestartSec=5
-StateDirectory=scanur
+StateDirectory=dawscanner
 StateDirectoryMode=0750
 
 # De app leest je projecten en schrijft alleen in zijn eigen map.

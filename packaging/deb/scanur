@@ -1,6 +1,0 @@
-#!/bin/sh
-# Start Scanur vanaf de plek waar dit pakket hem neerzet.
-# Alle opties van server.py werken: --port, --host, --db, --open, --window.
-set -eu
-
-exec /usr/bin/python3 /usr/lib/scanur/server.py "$@"

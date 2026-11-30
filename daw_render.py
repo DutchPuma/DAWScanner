@@ -1,6 +1,6 @@
 """Een volledige render door FL Studio zelf, met alle effecten en plugins.
 
-Scanners eigen engine rendert rauw (zonder effecten). Wie het project wil horen
+De eigen engine van DAWScanner rendert rauw (zonder effecten). Wie het project wil horen
 zoals het in FL klinkt — Auto-Tune, mixer, sends, alles — laat FL het doen. FL
 kan dat vanaf de opdrachtregel (Image-Line, "Exporting Audio & MIDI"):
 
@@ -11,10 +11,10 @@ Op de Mac werkt het alleen zo: het programma in de app rechtstreeks starten,
 met een *map* (getest met FL Studio 2025 op 5 nov 2026). Via ``open … --args``
 negeert FL de opdracht en opent hij alleen zijn welkomstscherm.
 
-Scanner rendert een *kopie* van het project, alleen in een eigen tijdelijke
+DAWScanner rendert een *kopie* van het project, alleen in een eigen tijdelijke
 map; de map van de gebruiker wordt niet aangeraakt. FL schrijft de wav naast
 die kopie. Op de Mac blijft FL daarna openstaan: zodra de wav een paar
-seconden niet meer groeit, sluit Scanner de FL die hij zelf startte.
+seconden niet meer groeit, sluit DAWScanner de FL die hij zelf startte.
 
 Logic Pro heeft geen opdrachtregel om te renderen; daar blijft de engine.
 """
@@ -33,7 +33,7 @@ import uuid
 
 # Geen punt vooraan: een verborgen bestand (".naam.flp") laat FL op de Mac links
 # liggen; hij opende dan alleen het welkomstscherm en renderde niets.
-PREFIX = "scanner-render-"
+PREFIX = "dawscanner-render-"
 DEFAULT_TIMEOUT = 30 * 60  # seconden; een lange track met zware plugins
 OUTPUT_EXTS = (".wav", ".mp3", ".ogg", ".flac")
 
@@ -52,9 +52,9 @@ def _version_key(path: str) -> tuple:
 def find_fl_studio() -> dict | None:
     """De nieuwste FL Studio op deze computer, of None.
 
-    ``SCANNER_FL_APP`` wijst er een aan (een andere schijf, of een test).
+    ``DAWSCANNER_FL_APP`` wijst er een aan (een andere schijf, of een test).
     """
-    override = os.environ.get("SCANNER_FL_APP", "").strip()
+    override = os.environ.get("DAWSCANNER_FL_APP", "").strip()
     if override and os.path.exists(override):
         if override.lower().endswith(".app"):
             return {"platform": "mac", "app": override, "name": os.path.basename(override)[:-4]}
@@ -132,7 +132,7 @@ def _staging(flp: str) -> tuple[str, str]:
     map van de gebruiker blijft zo helemaal onaangeroerd. Samples staan in FL
     met een absoluut pad; die vindt FL vanuit elke map.
     """
-    temp = tempfile.mkdtemp(prefix="scanner-fl-")
+    temp = tempfile.mkdtemp(prefix="dawscanner-fl-")
     target = os.path.join(temp, f"{PREFIX}{uuid.uuid4().hex[:10]}.flp")
     shutil.copy2(flp, target)
     return target, temp
@@ -153,7 +153,7 @@ def _outputs(staged: str) -> list[str]:
 
 
 def _cleanup(staged: str, temp_dir: str) -> None:
-    """Ruim alleen op wat Scanner zelf maakte: namen die met de eigen prefix beginnen."""
+    """Ruim alleen op wat DAWScanner zelf maakte: namen die met de eigen prefix beginnen."""
     stem = os.path.basename(os.path.splitext(staged)[0])
     folder = os.path.dirname(staged)
     if not stem.startswith(PREFIX):
@@ -169,7 +169,7 @@ def _cleanup(staged: str, temp_dir: str) -> None:
 
 
 def _stop(proc) -> None:
-    """De FL die Scanner zelf startte netjes sluiten, en anders hard."""
+    """De FL die DAWScanner zelf startte netjes sluiten, en anders hard."""
     if proc.poll() is not None:
         return
     try:

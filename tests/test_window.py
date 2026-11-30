@@ -245,26 +245,26 @@ class LinuxWindowTests(unittest.TestCase):
             set_prgname=lambda name: None, set_application_name=lambda name: None
         )
         with mock.patch.object(window, "_gtk_context", return_value=None), \
-                mock.patch.object(window, "app_icon", return_value="/usr/share/pixmaps/scanur.png"):
-            result = window._gtk_window("http://127.0.0.1:8765/", "Scanur",
+                mock.patch.object(window, "app_icon", return_value="/usr/share/pixmaps/dawscanner.png"):
+            result = window._gtk_window("http://127.0.0.1:8765/", "DAWScanner",
                                         (FakeGtk, FakeWebKit2, glib))
         return result, created
 
-    def test_the_window_has_the_title_scanur_and_the_size_we_asked_for(self):
+    def test_the_window_has_the_title_dawscanner_and_the_size_we_asked_for(self):
         (gtk_window, view), created = self.build()
         self.assertIs(gtk_window, created["window"])
         self.assertIs(view, created["view"])
-        self.assertEqual(created["window"].props["title"], "Scanur")
+        self.assertEqual(created["window"].props["title"], "DAWScanner")
         self.assertEqual(created["window"].props["size"], (window.WIDTH, window.HEIGHT))
         self.assertEqual(created["window"].props["min"], window.MIN_SIZE)
 
     def test_the_wm_class_matches_the_desktop_entry(self):
         (_, _), created = self.build()
-        self.assertEqual(created["window"].props["wmclass"], ("scanur", "Scanur"))
+        self.assertEqual(created["window"].props["wmclass"], ("dawscanner", "DAWScanner"))
 
     def test_the_window_has_the_app_icon(self):
         (_, _), created = self.build()
-        self.assertEqual(created["window"].props["icon"], "/usr/share/pixmaps/scanur.png")
+        self.assertEqual(created["window"].props["icon"], "/usr/share/pixmaps/dawscanner.png")
 
     def test_the_webview_is_in_the_window_and_closing_it_quits(self):
         (gtk_window, view), created = self.build()
@@ -292,10 +292,10 @@ class LinuxWindowTests(unittest.TestCase):
                 get_user_cache_dir=lambda: cache,
             )
             window._gtk_context(webkit, glib)
-            self.assertTrue(os.path.isdir(os.path.join(data, "scanur", "webkit")))
-            self.assertTrue(os.path.isdir(os.path.join(cache, "scanur", "webkit")))
+            self.assertTrue(os.path.isdir(os.path.join(data, "dawscanner", "webkit")))
+            self.assertTrue(os.path.isdir(os.path.join(cache, "dawscanner", "webkit")))
         self.assertEqual(manager_calls["base_data_directory"],
-                         os.path.join(data, "scanur", "webkit"))
+                         os.path.join(data, "dawscanner", "webkit"))
 
     def test_on_linux_show_dispatches_to_the_gtk_window(self):
         with mock.patch.object(window.sys, "platform", "linux"), \

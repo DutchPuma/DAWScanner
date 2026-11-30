@@ -1,10 +1,10 @@
 #!/bin/bash
-# Bouwt Scanner.app en de .dmg in dist/. Dubbelklik in Finder om te starten.
+# Bouwt DAWScanner.app en de .dmg in dist/. Dubbelklik in Finder om te starten.
 cd "$(dirname "$0")" || exit 1
 mkdir -p .logs
 PY=packaging/.venv/bin/python3
 [ -x "$PY" ] || PY=$(command -v python3.12 || command -v python3)
-echo "Scanner bouwen met $PY — dit duurt een paar minuten."
+echo "DAWScanner bouwen met $PY — dit duurt een paar minuten."
 "$PY" mkapp.py --target macos 2>&1 | tee .logs/build.log
 status=${PIPESTATUS[0]}
 echo

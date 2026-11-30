@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bouwt de knowledge graph van Scanur: code in, graph.json + KNOWLEDGE_GRAPH.md uit.
+"""Bouwt de knowledge graph van DAWScanner: code in, graph.json + KNOWLEDGE_GRAPH.md uit.
 
 Geen dependencies, geen installatie: ``python3 knowledge-graph/scan_graph.py``.
 
@@ -1194,7 +1194,7 @@ def build_graph(root):
     graph = {
         "meta": {
             "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
-            "root": os.path.basename(root.rstrip(os.sep)),
+            "root": "DAWScanner",
             "tool": "scan_graph.py",
             "version": TOOL_VERSION,
             "python": sys.version.split()[0],
@@ -1361,7 +1361,7 @@ def write_markdown(graph, modules, endpoints, tables, usage, served, decisions, 
     lines = []
     add = lines.append
 
-    add("# Knowledge graph — Scanur")
+    add("# Knowledge graph — DAWScanner")
     add("")
     add("> Automatisch gegenereerd uit de code op **%s** door `knowledge-graph/scan_graph.py`."
         % graph["meta"]["generated_at"].replace("T", " "))

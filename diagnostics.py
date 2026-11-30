@@ -19,7 +19,7 @@ import threading
 import time
 from pathlib import Path
 
-APP_NAME = "Scanner"
+APP_NAME = "DAWScanner"
 VERSION_FALLBACK = "dev"
 
 # Hoeveel van het log er in een rapport gaat. Lang genoeg om een crash te
@@ -44,9 +44,9 @@ def app_version() -> str:
 
     In een .app staat het in de Info.plist; PyInstaller zet het daar neer bij
     het bouwen (zie ``mkapp.py``). Een ontwikkelaar ziet ``dev``, en een test of
-    een nightly kan het met ``SCANNER_VERSION`` overschrijven.
+    een nightly kan het met ``DAWSCANNER_VERSION`` overschrijven.
     """
-    override = os.environ.get("SCANNER_VERSION", "").strip()
+    override = os.environ.get("DAWSCANNER_VERSION", "").strip()
     if override:
         return override[:40]
     if getattr(sys, "frozen", False):
@@ -54,7 +54,7 @@ def app_version() -> str:
             exe = Path(sys.executable).resolve()
         except OSError:
             return VERSION_FALLBACK
-        # Contents/MacOS/Scanner -> Contents/Info.plist
+        # Contents/MacOS/DAWScanner -> Contents/Info.plist
         for folder in list(exe.parents)[:4]:
             plist = folder / "Info.plist"
             if not plist.is_file():

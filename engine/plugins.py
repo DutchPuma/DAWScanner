@@ -112,8 +112,8 @@ EXTRA_DIRS: list[str] = []  # door de server gezet uit Instellingen
 
 
 def extra_directories() -> list[str]:
-    """Extra pluginmappen uit Instellingen (het renderproces krijgt ze als SCANNER_PLUGIN_DIRS)."""
-    from_env = [d for d in os.environ.get("SCANNER_PLUGIN_DIRS", "").split(os.pathsep) if d.strip()]
+    """Extra pluginmappen uit Instellingen (het renderproces krijgt ze als DAWSCANNER_PLUGIN_DIRS)."""
+    from_env = [d for d in os.environ.get("DAWSCANNER_PLUGIN_DIRS", "").split(os.pathsep) if d.strip()]
     return list(dict.fromkeys([*EXTRA_DIRS, *from_env]))
 
 
@@ -287,11 +287,11 @@ _HEALTH: dict[str, dict] | None = None
 
 
 def _health_path() -> Path:
-    base = os.environ.get("SCANNER_CACHE_DIR")
+    base = os.environ.get("DAWSCANNER_CACHE_DIR")
     if base:
         return Path(base) / "plugin-health.json"
     if sys.platform == "darwin":
-        return Path.home() / "Library" / "Caches" / "Scanner" / "plugin-health.json"
+        return Path.home() / "Library" / "Caches" / "DAWScanner" / "plugin-health.json"
     return Path.home() / ".cache" / "scanner" / "plugin-health.json"
 
 
@@ -323,7 +323,7 @@ def health(item: PluginFile) -> dict:
     import subprocess
 
     global _HEALTH
-    if os.environ.get("SCANNER_PLUGIN_PROBE", "1") == "0":
+    if os.environ.get("DAWSCANNER_PLUGIN_PROBE", "1") == "0":
         return {"ok": True}
     path = _health_path()
     key = _health_key(item)
@@ -830,7 +830,7 @@ def safe_state_label(item: PluginFile, state: bytes) -> str | None:
             return _HEALTH[key].get("label")
     skip: list[str] = []
     label = None
-    handle, state_file = tempfile.mkstemp(prefix="scanner-state-", suffix=".bin")
+    handle, state_file = tempfile.mkstemp(prefix="dawscanner-state-", suffix=".bin")
     try:
         with os.fdopen(handle, "wb") as fh:
             fh.write(state)
@@ -898,7 +898,7 @@ def load_with_state(
         candidates = all_candidates(state, plugin, item) if state else []
         label = None
         if candidates:
-            if os.environ.get("SCANNER_PLUGIN_PROBE", "1") == "0":
+            if os.environ.get("DAWSCANNER_PLUGIN_PROBE", "1") == "0":
                 label = restore_state(plugin, candidates)
             else:
                 # Een verkeerde blob kan een plugin laten crashen: eerst in een los proces

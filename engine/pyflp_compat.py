@@ -23,7 +23,7 @@ def _patch_tracks() -> None:
     PyFLP bouwt de hele arrangement in één keer en stopt bij het eerste blok
     waarvan het patroon- of kanaalnummer niet (meer) bestaat: ``KeyError: 7232``.
     Dan viel het hele project om. Nu wordt zo'n blok overgeslagen en onthoudt de
-    arrangement welke nummers het waren (``_scanner_missing``), zodat de importer
+    arrangement welke nummers het waren (``_dawscanner_missing``), zodat de importer
     er een waarschuwing van kan maken.
     """
     global _tracks_patched
@@ -41,7 +41,7 @@ def _patch_tracks() -> None:
         max_idx = 499 if self._kw["version"] >= FLVersion(12, 9, 1) else 198
         channels = {channel.iid: channel for channel in self._kw["channels"]}
         patterns = {pattern.iid: pattern for pattern in self._kw["patterns"]}
-        missing = self.__dict__.setdefault("_scanner_missing", [])
+        missing = self.__dict__.setdefault("_dawscanner_missing", [])
         if ArrangementID.Playlist in self.events.ids:
             pl_evt = cast(PlaylistEvent, self.events.first(ArrangementID.Playlist))
         for track_idx, ed in enumerate(self.events.divide(TrackID.Data, *TrackID)):

@@ -1,16 +1,16 @@
-"""Reacties van een artiest op een beatpack terug in Scanner.
+"""Reacties van een artiest op een beatpack terug in DAWScanner.
 
 Een beatpack krijgt een luisterpagina mee (``Listen & pick.html``). De artiest
 opent die op zijn telefoon of computer, luistert, kiest per beat "wil ik",
 "misschien" of "pas" en kan notities op een tijd zetten. Eén knop deelt
 daarna een feedbackcode (WhatsApp, mail, wat dan ook). Die code plak je in
-Scanner en de reacties komen bij de juiste projecten:
+DAWScanner en de reacties komen bij de juiste projecten:
 
 * het oordeel als tag: ``Puma: want``, ``Puma: maybe`` of ``Puma: pass``;
 * notities met tijd als momenten met de naam van de artiest erbij.
 
 Geen server, geen account, niets in de cloud: de pagina werkt los, de code is
-gewone tekst. Scanner neemt alleen codes aan van packs die hij zelf maakte
+gewone tekst. DAWScanner neemt alleen codes aan van packs die hij zelf maakte
 (het token staat in de index); zo kan een vreemde code niets aan je projecten
 veranderen. Opnieuw inlezen vervangt wat die artiest eerder bij dat pack zei.
 """
@@ -27,7 +27,7 @@ import time
 
 import indexer
 
-PREFIX = "SCANNER-FEEDBACK:"
+PREFIX = "DAWSCANNER-FEEDBACK:"
 MAX_CODE = 300_000
 VERDICTS = {"want": "want", "maybe": "maybe", "pass": "pass"}
 
@@ -50,13 +50,13 @@ def encode(data: dict) -> str:
 
 
 def decode(code: str) -> dict:
-    """De feedbackcode terug naar gegevens; ValueError als het geen code van Scanner is."""
+    """De feedbackcode terug naar gegevens; ValueError als het geen code van DAWScanner is."""
     text = str(code or "")
     if len(text) > MAX_CODE:
         raise ValueError("that feedback code is too long")
     found = re.search(re.escape(PREFIX) + r"\s*([A-Za-z0-9_\-\s]+)", text)
     if not found:
-        raise ValueError("this is not a feedback code from a Scanner listening page")
+        raise ValueError("this is not a feedback code from a DAWScanner listening page")
     body = re.sub(r"\s+", "", found.group(1))
     try:
         raw = base64.urlsafe_b64decode(body + "=" * (-len(body) % 4))
@@ -74,7 +74,7 @@ def apply(conn: sqlite3.Connection, db_path: str, code: str) -> dict:
     token = str(data.get("pack") or "")
     row = conn.execute("SELECT name, project_ids FROM beatpacks WHERE token = ?", (token,)).fetchone()
     if row is None:
-        raise ValueError("this feedback is for a beatpack this Scanner did not make")
+        raise ValueError("this feedback is for a beatpack this DAWScanner did not make")
     allowed = set(json.loads(row["project_ids"] or "[]"))
     artist = " ".join(str(data.get("artist") or "").split())[:60] or "Artist"
     summary = {"artist": artist, "pack": row["name"], "want": [], "maybe": [], "pass": [], "moments": 0, "projects": 0}
@@ -186,7 +186,7 @@ textarea, input { width:100%; font:inherit; color:var(--text); background:var(--
 </div></div>
 <script>
 const PACK = /*PACK*/null;
-const KEY = "scanner-pick-" + PACK.pack;
+const KEY = "dawscanner-pick-" + PACK.pack;
 let picks = {};
 try { picks = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { picks = {}; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(picks)); } catch (e) {} };
@@ -195,7 +195,7 @@ const fmt = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStar
 const el = (tag, props = {}, kids = []) => { const n = document.createElement(tag); Object.assign(n, props); kids.forEach((k) => n.append(k)); return n; };
 document.getElementById("title").textContent = PACK.name || "Listen & pick";
 document.getElementById("from").textContent = (PACK.from ? "From " + PACK.from + " · " : "") + PACK.beats.length + " beats. Pick what you want, note what should change, then press Send my picks.";
-try { document.getElementById("artist").value = localStorage.getItem("scanner-artist") || ""; } catch (e) {}
+try { document.getElementById("artist").value = localStorage.getItem("dawscanner-artist") || ""; } catch (e) {}
 const box = document.getElementById("beats");
 for (const beat of PACK.beats) {
   const state = pick(beat.id);
@@ -237,15 +237,15 @@ function feedbackCode() {
   const json = JSON.stringify({ pack: PACK.pack, artist, items });
   const bytes = new TextEncoder().encode(json);
   let bin = ""; bytes.forEach((b) => { bin += String.fromCharCode(b); });
-  return "SCANNER-FEEDBACK:" + btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return "DAWSCANNER-FEEDBACK:" + btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 document.getElementById("share").onclick = async () => {
   const status = document.getElementById("status");
   const artist = document.getElementById("artist").value.trim();
   if (!artist) { status.textContent = "Fill in your name first."; document.getElementById("artist").focus(); return; }
-  try { localStorage.setItem("scanner-artist", artist); } catch (e) {}
+  try { localStorage.setItem("dawscanner-artist", artist); } catch (e) {}
   const code = feedbackCode();
-  const text = "My picks for " + (PACK.name || "your beats") + " — paste this in Scanner:\n" + code;
+  const text = "My picks for " + (PACK.name || "your beats") + " — paste this in DAWScanner:\n" + code;
   const area = document.getElementById("code"); area.value = text; area.style.display = "block";
   if (navigator.share) { try { await navigator.share({ text }); status.textContent = "Sent."; return; } catch (e) {} }
   try { await navigator.clipboard.writeText(text); status.textContent = "Copied — paste it in a message to " + (PACK.from || "the producer") + "."; }

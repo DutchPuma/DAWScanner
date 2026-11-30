@@ -315,14 +315,14 @@ class DataPathTests(unittest.TestCase):
                 mock.patch.dict(os.environ, {"LOCALAPPDATA": r"C:\Users\puma\AppData\Local"}):
             self.assertEqual(
                 indexer.default_db_path(),
-                os.path.join(r"C:\Users\puma\AppData\Local", "flp-scanner", "index.db"),
+                os.path.join(r"C:\Users\puma\AppData\Local", "dawscanner", "index.db"),
             )
 
     def test_macos_and_linux_keep_the_old_location(self):
         # Een bestaande index mag na deze wijziging niet ineens ergens anders staan.
         with mock.patch.object(indexer.os, "name", "posix"), \
                 mock.patch.dict(os.environ, {"XDG_DATA_HOME": "/tmp/xdg"}):
-            self.assertEqual(indexer.default_db_path(), "/tmp/xdg/flp-scanner/index.db")
+            self.assertEqual(indexer.default_db_path(), "/tmp/xdg/dawscanner/index.db")
 
 
 class HomeFolderTests(unittest.TestCase):
@@ -356,9 +356,9 @@ class IconTests(unittest.TestCase):
         packaging = os.path.join(resources.source_dir(), "packaging")
         with open(os.path.join(packaging, "icon-1024.png"), "rb") as handle:
             self.assertEqual(handle.read(8), b"\x89PNG\r\n\x1a\n")
-        with open(os.path.join(packaging, "FLPScanner.icns"), "rb") as handle:
+        with open(os.path.join(packaging, "DAWScanner.icns"), "rb") as handle:
             self.assertEqual(handle.read(4), b"icns")
-        with open(os.path.join(packaging, "FLPScanner.ico"), "rb") as handle:
+        with open(os.path.join(packaging, "DAWScanner.ico"), "rb") as handle:
             self.assertEqual(handle.read(4), b"\x00\x00\x01\x00")
 
 
@@ -405,13 +405,13 @@ class BuildScriptTests(unittest.TestCase):
         self.assertEqual(mkapp.build_windows("1.0.0"), 0)
 
         args = calls[0]
-        self.assertEqual(args[args.index("--name") + 1], f"Scanner-{bits}bit")
+        self.assertEqual(args[args.index("--name") + 1], f"DAWScanner-{bits}bit")
         self.assertIn("--onefile", args, "één bestand om weg te geven")
         self.assertIn("--windowed", args, "geen zwart consolevenster naast de app")
-        self.assertIn(str(mkapp.PACKAGING / "FLPScanner.ico"), args)
+        self.assertIn(str(mkapp.PACKAGING / "DAWScanner.ico"), args)
         data = args[args.index("--add-data") + 1]
         self.assertEqual(data, f"{mkapp.WEB_DIR}{os.pathsep}web")
-        self.assertTrue((self.dist / f"Scanner-{bits}bit.exe").is_file())
+        self.assertTrue((self.dist / f"DAWScanner-{bits}bit.exe").is_file())
 
     def test_macos_build_makes_an_app_and_a_dmg(self):
         calls = self.fake_installer("macos")
@@ -425,7 +425,7 @@ class BuildScriptTests(unittest.TestCase):
         self.assertEqual(args[args.index("--name") + 1], mkapp.APP_NAME)
         self.assertIn("--onedir", args, "een .app is altijd een map")
         self.assertIn("--windowed", args)
-        self.assertIn(str(mkapp.PACKAGING / "FLPScanner.icns"), args)
+        self.assertIn(str(mkapp.PACKAGING / "DAWScanner.icns"), args)
         self.assertEqual(args[args.index("--osx-bundle-identifier") + 1], mkapp.BUNDLE_ID)
         self.assertEqual(len(dmgs), 1)
         self.assertTrue(dmgs[0].name.endswith(".dmg"), dmgs[0].name)

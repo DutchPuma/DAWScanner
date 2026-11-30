@@ -8,11 +8,11 @@ render tot de time-out en kwam er niets uit. Nu gaat elke externe plugin
 * het eerste stuk loopt in een eigen thread met een tijdslimiet: blijft de
   plugin hangen (een licentievenster, iLok), dan gaat het geluid er droog
   doorheen en rendert de rest gewoon verder;
-* na een paar stukken weet Scanner hoe snel de plugin is; zou hij het hele
+* na een paar stukken weet DAWScanner hoe snel de plugin is; zou hij het hele
   nummer langer dan ``PLUGIN_BUDGET`` seconden bezig houden, dan wordt hij
   overgeslagen;
 * wat overgeslagen is, komt in de waarschuwingen van de render en wordt
-  onthouden (``SCANNER_SLOW_PLUGINS``), zodat de volgende render hem meteen
+  onthouden (``DAWSCANNER_SLOW_PLUGINS``), zodat de volgende render hem meteen
   overslaat in plaats van opnieuw te wachten.
 
 Ingebouwde effecten (EQ, compressor van pedalboard) zijn snel en gaan zoals
@@ -36,7 +36,7 @@ _slow: set[str] | None = None
 
 
 def _memory_path() -> str:
-    return os.environ.get("SCANNER_SLOW_PLUGINS", "")
+    return os.environ.get("DAWSCANNER_SLOW_PLUGINS", "")
 
 
 def _known_slow() -> set[str]:

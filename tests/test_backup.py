@@ -30,14 +30,14 @@ class BackupTests(unittest.TestCase):
         self.assertEqual(row[0], "bewaard")
         self.assertEqual([item["name"] for item in backup.list_backups(self.db)],
                          [result["backup"]["name"]])
-        self.assertTrue(result["backup"]["name"].startswith("scanner-index-"))
+        self.assertTrue(result["backup"]["name"].startswith("dawscanner-index-"))
 
     def test_only_the_last_backups_are_kept(self):
         folder = backup.backup_folder(self.db)
         os.makedirs(folder, exist_ok=True)
         # Bestaande kopieën met een eigen tijd, zodat de volgorde vastligt.
         for day in range(1, 6):
-            path = os.path.join(folder, f"scanur-index-2026-01-0{day}_120000.sqlite3")
+            path = os.path.join(folder, f"dawscanner-index-2026-01-0{day}_120000.sqlite3")
             with open(path, "wb") as fh:
                 fh.write(b"x")
             stamp = time.mktime((2026, 1, day, 12, 0, 0, 0, 0, -1))
@@ -50,7 +50,7 @@ class BackupTests(unittest.TestCase):
         names = [item["name"] for item in backup.list_backups(self.db)]
         self.assertEqual(len(names), 2)
         self.assertIn(result["backup"]["name"], names)
-        self.assertIn("scanur-index-2026-01-05_120000.sqlite3", names)
+        self.assertIn("dawscanner-index-2026-01-05_120000.sqlite3", names)
         self.assertIn("notes.txt", os.listdir(folder))
 
     def test_missing_index_is_not_replaced_by_an_empty_file(self):
@@ -62,7 +62,7 @@ class BackupTests(unittest.TestCase):
         """Standaard blijft er één kopie staan: ruimte boven geschiedenis."""
         folder = backup.backup_folder(self.db)
         os.makedirs(folder, exist_ok=True)
-        old = os.path.join(folder, "scanur-index-2026-01-01_120000.sqlite3")
+        old = os.path.join(folder, "dawscanner-index-2026-01-01_120000.sqlite3")
         with open(old, "wb") as fh:
             fh.write(b"x")
         stamp = time.mktime((2026, 1, 1, 12, 0, 0, 0, 0, -1))
@@ -72,7 +72,7 @@ class BackupTests(unittest.TestCase):
 
         names = [item["name"] for item in backup.list_backups(self.db)]
         self.assertEqual(names, [result["backup"]["name"]])
-        self.assertEqual(result["removed"], ["scanur-index-2026-01-01_120000.sqlite3"])
+        self.assertEqual(result["removed"], ["dawscanner-index-2026-01-01_120000.sqlite3"])
         self.assertFalse(os.path.exists(old))
         self.assertEqual(os.listdir(folder), [result["backup"]["name"]])
 
@@ -113,7 +113,7 @@ class BackupTests(unittest.TestCase):
     def test_a_wal_and_shm_of_an_old_copy_go_along(self):
         folder = backup.backup_folder(self.db)
         os.makedirs(folder, exist_ok=True)
-        name = "scanur-index-2026-01-01_120000.sqlite3"
+        name = "dawscanner-index-2026-01-01_120000.sqlite3"
         for suffix in ("", "-wal", "-shm"):
             with open(os.path.join(folder, name + suffix), "wb") as fh:
                 fh.write(b"x")
@@ -180,7 +180,7 @@ class BackupTests(unittest.TestCase):
         real = backup.create_backup(self.db, keep=9)
         old = []
         for day in range(1, 5):
-            name = f"scanur-index-2026-01-0{day}_120000.sqlite3"
+            name = f"dawscanner-index-2026-01-0{day}_120000.sqlite3"
             path = os.path.join(folder, name)
             with open(path, "wb") as fh:
                 fh.write(b"x")
@@ -199,7 +199,7 @@ class BackupTests(unittest.TestCase):
         folder = backup.backup_folder(self.db)
         os.makedirs(folder, exist_ok=True)
         for day in range(1, 4):
-            with open(os.path.join(folder, f"scanur-index-2026-01-0{day}_120000.sqlite3"), "wb") as fh:
+            with open(os.path.join(folder, f"dawscanner-index-2026-01-0{day}_120000.sqlite3"), "wb") as fh:
                 fh.write(b"geen database")
 
         job = backup.AutoBackup(self.db)

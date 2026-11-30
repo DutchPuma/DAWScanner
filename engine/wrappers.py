@@ -54,7 +54,7 @@ def file_wrappers(path: str | Path) -> list[dict]:
     """Alle plugin-wrappers in het bestand, in volgorde (los van pyflp gelezen)."""
     try:
         import flp_parse
-    except ImportError:  # in een pakket zonder de scanner-modules
+    except ImportError:  # in een pakket zonder de dawscanner-modules
         return []
     try:
         data = Path(path).read_bytes()

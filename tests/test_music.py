@@ -37,7 +37,7 @@ def album_zip(path: str, *, title="Album", artist="", note="", sender="", tracks
               files=None) -> str:
     """Een klein albumzip zoals albums.build hem maakt."""
     manifest = {
-        "format": 1, "app": "Scanner", "type": "album",
+        "format": 1, "app": "DAWScanner", "type": "album",
         "title": title, "artist": artist, "note": note,
         "from": sender or None, "created": 1,
         "tracks": tracks or [],

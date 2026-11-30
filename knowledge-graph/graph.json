@@ -1,7 +1,7 @@
 {
  "meta": {
-  "generated_at": "2026-11-30T14:49:14",
-  "root": "Scanur",
+  "generated_at": "2026-11-30T15:18:21",
+  "root": "DAWScanner",
   "tool": "scan_graph.py",
   "version": "1",
   "python": "3.12.4",
@@ -253,7 +253,7 @@
    "path": "inbox.py",
    "subsystem": "delivery",
    "lines": 166,
-   "doc": "Een gedeeld project ontvangen: een Scanner-zip uitpakken in de ontvangstmap.\n\nHet pakket komt van iemand anders, dus elke naam in de zip wordt gecontroleerd\nvoordat er iets op schijf komt: geen absolute paden, geen ``..``, geen\nsymlinks, en een plafond op het aantal bestanden en de uitgepakte grootte.\nEr wordt nooit iets overschreven; een tweede keer hetzelfde project krijgt\neen nieuwe map (\"Titel 2\").",
+   "doc": "Een gedeeld project ontvangen: een DAWScanner-zip uitpakken in de ontvangstmap.\n\nHet pakket komt van iemand anders, dus elke naam in de zip wordt gecontroleerd\nvoordat er iets op schijf komt: geen absolute paden, geen ``..``, geen\nsymlinks, en een plafond op het aantal bestanden en de uitgepakte grootte.\nEr wordt nooit iets overschreven; een tweede keer hetzelfde project krijgt\neen nieuwe map (\"Titel 2\").",
    "public": [
     "default_inbox",
     "_safe_name",
@@ -298,7 +298,7 @@
    "path": "engine/__init__.py",
    "subsystem": "engine",
    "lines": 10,
-   "doc": "Render-engine van Scanner: speelt een FLP offline af met mixer, effecten en VST3.\n\nOvergenomen uit het losse project flp_player (zonder de PySide-interface). De\nengine heeft numpy, pyflp, pedalboard en soundfile nodig; Scanner zelf niet.\nDaarom wordt dit pakket alleen in het renderproces geïmporteerd\n(``engine.cli``), nooit in de server: een plugin die crasht neemt zo alleen dat\nproces mee.",
+   "doc": "Render-engine van DAWScanner: speelt een FLP offline af met mixer, effecten en VST3.\n\nOvergenomen uit het losse project flp_player (zonder de PySide-interface). De\nengine heeft numpy, pyflp, pedalboard en soundfile nodig; DAWScanner zelf niet.\nDaarom wordt dit pakket alleen in het renderproces geïmporteerd\n(``engine.cli``), nooit in de server: een plugin die crasht neemt zo alleen dat\nproces mee.",
    "public": [],
    "classes": [],
    "constants": [],
@@ -316,7 +316,7 @@
    "path": "engine/cli.py",
    "subsystem": "engine",
    "lines": 418,
-   "doc": "Renderproces: één FLP of Logic-project naar één wav.\n\nScanner start dit als los proces (zie ``render_jobs.py``), zodat een plugin die\ncrasht of blijft hangen alleen dit proces meeneemt. Voortgang gaat als één\nJSON-object per regel naar stdout; het laatste object is het resultaat.\n\n    python -m engine.cli --flp song.flp --out song.wav [--samples map.json]\n\n``--samples`` is een JSON-object ``{\"<kanaal-iid>\": \"/pad/naar/sample.wav\"}``:\nde paden die Scanner al gevonden of gekoppeld heeft. Zo klinkt een project\nwaarvan de samples verhuisd zijn even goed als in de lijst.",
+   "doc": "Renderproces: één FLP of Logic-project naar één wav.\n\nDAWScanner start dit als los proces (zie ``render_jobs.py``), zodat een plugin die\ncrasht of blijft hangen alleen dit proces meeneemt. Voortgang gaat als één\nJSON-object per regel naar stdout; het laatste object is het resultaat.\n\n    python -m engine.cli --flp song.flp --out song.wav [--samples map.json]\n\n``--samples`` is een JSON-object ``{\"<kanaal-iid>\": \"/pad/naar/sample.wav\"}``:\nde paden die DAWScanner al gevonden of gekoppeld heeft. Zo klinkt een project\nwaarvan de samples verhuisd zijn even goed als in de lijst.",
    "public": [
     "emit",
     "apply_sample_map",
@@ -608,7 +608,7 @@
    "path": "engine/guard.py",
    "subsystem": "engine",
    "lines": 162,
-   "doc": "Trage of hangende plugins overslaan in plaats van de hele render te laten vastlopen.\n\nEen effectketen ging altijd in één keer over het hele nummer. Hing één plugin\n(Auto-Tune Pro deed dat in 13 van de 19 vastgelopen renders), dan wachtte de\nrender tot de time-out en kwam er niets uit. Nu gaat elke externe plugin\n(VST3/AU) apart en in stukken:\n\n* het eerste stuk loopt in een eigen thread met een tijdslimiet: blijft de\n  plugin hangen (een licentievenster, iLok), dan gaat het geluid er droog\n  doorheen en rendert de rest gewoon verder;\n* na een paar stukken weet Scanner hoe snel de plugin is; zou hij het hele\n  nummer langer dan ``PLUGIN_BUDGET`` seconden bezig houden, dan wordt hij\n  overgeslagen;\n* wat overgeslagen is, komt in de waarschuwingen van de render en wordt\n  onthouden (``SCANNER_SLOW_PLUGINS``), zodat de volgende render hem meteen\n  overslaat in plaats van opnieuw te wachten.\n\nIngebouwde effecten (EQ, compressor van pedalboard) zijn snel en gaan zoals\naltijd in één keer.",
+   "doc": "Trage of hangende plugins overslaan in plaats van de hele render te laten vastlopen.\n\nEen effectketen ging altijd in één keer over het hele nummer. Hing één plugin\n(Auto-Tune Pro deed dat in 13 van de 19 vastgelopen renders), dan wachtte de\nrender tot de time-out en kwam er niets uit. Nu gaat elke externe plugin\n(VST3/AU) apart en in stukken:\n\n* het eerste stuk loopt in een eigen thread met een tijdslimiet: blijft de\n  plugin hangen (een licentievenster, iLok), dan gaat het geluid er droog\n  doorheen en rendert de rest gewoon verder;\n* na een paar stukken weet DAWScanner hoe snel de plugin is; zou hij het hele\n  nummer langer dan ``PLUGIN_BUDGET`` seconden bezig houden, dan wordt hij\n  overgeslagen;\n* wat overgeslagen is, komt in de waarschuwingen van de render en wordt\n  onthouden (``DAWSCANNER_SLOW_PLUGINS``), zodat de volgende render hem meteen\n  overslaat in plaats van opnieuw te wachten.\n\nIngebouwde effecten (EQ, compressor van pedalboard) zijn snel en gaan zoals\naltijd in één keer.",
    "public": [
     "_memory_path",
     "_known_slow",
@@ -721,7 +721,7 @@
    "path": "engine/keys.py",
    "subsystem": "engine",
    "lines": 195,
-   "doc": "De toonsoort van een render schatten: \"C# minor\", \"F major\".\n\nHoe: het geluid in stukken (een STFT met numpy), elke frequentie naar zijn\ntoon (C, C#, … B), opgeteld over het hele nummer: een chromagram. Dat profiel\nwordt vergeleken met de bekende toonsoortprofielen van Krumhansl en Kessler\nvoor alle 24 toonsoorten; de beste is het antwoord. De afstand tot de\ntweede-beste is de zekerheid: een nummer dat tussen twee toonsoorten zweeft\n(of alleen drums heeft) krijgt een lage zekerheid en dan toont Scanner niets.\n\nGeen nieuwe dependency: numpy zit al in de engine. Een wav wordt zonder\nsoundfile gelezen als die er niet is; mp3 en flac gaan via soundfile.",
+   "doc": "De toonsoort van een render schatten: \"C# minor\", \"F major\".\n\nHoe: het geluid in stukken (een STFT met numpy), elke frequentie naar zijn\ntoon (C, C#, … B), opgeteld over het hele nummer: een chromagram. Dat profiel\nwordt vergeleken met de bekende toonsoortprofielen van Krumhansl en Kessler\nvoor alle 24 toonsoorten; de beste is het antwoord. De afstand tot de\ntweede-beste is de zekerheid: een nummer dat tussen twee toonsoorten zweeft\n(of alleen drums heeft) krijgt een lage zekerheid en dan toont DAWScanner niets.\n\nGeen nieuwe dependency: numpy zit al in de engine. Een wav wordt zonder\nsoundfile gelezen als die er niet is; mp3 en flac gaan via soundfile.",
    "public": [
     "short_name",
     "chroma",
@@ -1375,7 +1375,7 @@
    "label": "backup.py",
    "path": "backup.py",
    "subsystem": "index",
-   "lines": 270,
+   "lines": 268,
    "doc": "Kopieën van de index, zodat beoordelingen nooit aan één bestand hangen.\n\nDe index bevat je labels, favorieten en open-tellingen. Die staan nergens\nanders. Dit maakt wekelijks een kopie in ``backups/`` naast de index en houdt\nalleen de nieuwste: de vorige verdwijnt zodra de nieuwe geschreven én geopend\nis, zodat oude kopieën van honderden megabytes geen ruimte blijven innemen.\nEen kopie die niet te openen is wordt weggegooid en de vorige blijft staan —\nmet één kopie bewaard is een kapotte nieuwe net zo erg als geen kopie. Bij het\nstarten worden kopieën boven die ene meteen opgeruimd, zodat ruimte van een\noudere versie niet een week blijft staan.",
    "public": [
     "backup_folder",
@@ -1393,7 +1393,6 @@
    "constants": [
     "BACKUP_FOLDER",
     "BACKUP_PREFIX",
-    "OLD_PREFIXES",
     "BACKUP_SUFFIX",
     "DEFAULT_KEEP",
     "DEFAULT_INTERVAL_HOURS",
@@ -1643,7 +1642,7 @@
     "ScanPace",
     "IdCache",
     "ErrorLog",
-    "Scanner"
+    "DAWScanner"
    ],
    "constants": [
     "PROJECT_EXT",
@@ -1864,7 +1863,7 @@
    "path": "albums.py",
    "subsystem": "overig",
    "lines": 340,
-   "doc": "Muziekalbums als één zip delen en ontvangen.\n\nEen album is een lijst nummers: mp3's, wav's, aiff's, demo's en bounces. Dit\nbestand maakt daar één zip van voor WeTransfer, met een klein manifest erin\nzodat een andere Scanner de titels, artiest en volgorde terugziet. Andersom\npakt :func:`receive` zo'n zip weer uit.\n\nNet als bij een gedeeld project komt de zip van iemand anders: elke naam wordt\ngecontroleerd (geen absolute paden, geen ``..``, geen symlinks), er is een\nplafond op het aantal bestanden en de uitgepakte grootte, en er wordt nooit\niets overschreven. Een gewone zip met alleen audio wordt ook geaccepteerd, want\nniet iedereen heeft Scanner.",
+   "doc": "Muziekalbums als één zip delen en ontvangen.\n\nEen album is een lijst nummers: mp3's, wav's, aiff's, demo's en bounces. Dit\nbestand maakt daar één zip van voor WeTransfer, met een klein manifest erin\nzodat een andere DAWScanner de titels, artiest en volgorde terugziet. Andersom\npakt :func:`receive` zo'n zip weer uit.\n\nNet als bij een gedeeld project komt de zip van iemand anders: elke naam wordt\ngecontroleerd (geen absolute paden, geen ``..``, geen symlinks), er is een\nplafond op het aantal bestanden en de uitgepakte grootte, en er wordt nooit\niets overschreven. Een gewone zip met alleen audio wordt ook geaccepteerd, want\nniet iedereen heeft DAWScanner.",
    "public": [
     "zip_name",
     "_clean_file_name",
@@ -1985,7 +1984,7 @@
    "path": "daw_render.py",
    "subsystem": "overig",
    "lines": 280,
-   "doc": "Een volledige render door FL Studio zelf, met alle effecten en plugins.\n\nScanners eigen engine rendert rauw (zonder effecten). Wie het project wil horen\nzoals het in FL klinkt — Auto-Tune, mixer, sends, alles — laat FL het doen. FL\nkan dat vanaf de opdrachtregel (Image-Line, \"Exporting Audio & MIDI\"):\n\n    macOS:   \".../FL Studio 2025.app/Contents/MacOS/OsxFL\" -R -Ewav -F\"<map>/\"\n    Windows: FL64.exe /R /Ewav \"<project.flp>\"\n\nOp de Mac werkt het alleen zo: het programma in de app rechtstreeks starten,\nmet een *map* (getest met FL Studio 2025 op 5 nov 2026). Via ``open … --args``\nnegeert FL de opdracht en opent hij alleen zijn welkomstscherm.\n\nScanner rendert een *kopie* van het project, alleen in een eigen tijdelijke\nmap; de map van de gebruiker wordt niet aangeraakt. FL schrijft de wav naast\ndie kopie. Op de Mac blijft FL daarna openstaan: zodra de wav een paar\nseconden niet meer groeit, sluit Scanner de FL die hij zelf startte.\n\nLogic Pro heeft geen opdrachtregel om te renderen; daar blijft de engine.",
+   "doc": "Een volledige render door FL Studio zelf, met alle effecten en plugins.\n\nDe eigen engine van DAWScanner rendert rauw (zonder effecten). Wie het project wil horen\nzoals het in FL klinkt — Auto-Tune, mixer, sends, alles — laat FL het doen. FL\nkan dat vanaf de opdrachtregel (Image-Line, \"Exporting Audio & MIDI\"):\n\n    macOS:   \".../FL Studio 2025.app/Contents/MacOS/OsxFL\" -R -Ewav -F\"<map>/\"\n    Windows: FL64.exe /R /Ewav \"<project.flp>\"\n\nOp de Mac werkt het alleen zo: het programma in de app rechtstreeks starten,\nmet een *map* (getest met FL Studio 2025 op 5 nov 2026). Via ``open … --args``\nnegeert FL de opdracht en opent hij alleen zijn welkomstscherm.\n\nDAWScanner rendert een *kopie* van het project, alleen in een eigen tijdelijke\nmap; de map van de gebruiker wordt niet aangeraakt. FL schrijft de wav naast\ndie kopie. Op de Mac blijft FL daarna openstaan: zodra de wav een paar\nseconden niet meer groeit, sluit DAWScanner de FL die hij zelf startte.\n\nLogic Pro heeft geen opdrachtregel om te renderen; daar blijft de engine.",
    "public": [
     "_version_key",
     "find_fl_studio",
@@ -2022,6 +2021,51 @@
     "tempfile",
     "time",
     "uuid"
+   ],
+   "deferred": [],
+   "parse_error": null,
+   "entry": false
+  },
+  {
+   "id": "module:dawscanner.py",
+   "kind": "module",
+   "key": "dawscanner.py",
+   "label": "dawscanner.py",
+   "path": "dawscanner.py",
+   "subsystem": "overig",
+   "lines": 253,
+   "doc": "Command line for DAWScanner.\n\nSearching and counting read the index directly, so they work without the app\nrunning. Starting a render goes through the running app (``http://127.0.0.1:8765``\nby default), because only the server starts processes.\n\n    python3 dawscanner.py search \"bpm:>120 cat:Techno\"\n    python3 dawscanner.py search --bpm-min 120 --category Techno --json\n    python3 dawscanner.py stats\n    python3 dawscanner.py samples \"kick.wav\"\n    python3 dawscanner.py unused --limit 20\n    python3 dawscanner.py render 123\n    python3 dawscanner.py render 123 --stems\n    python3 dawscanner.py status",
+   "public": [
+    "parse_query",
+    "search",
+    "stats",
+    "sample_usage",
+    "unused_samples",
+    "render",
+    "render_status",
+    "_print_rows",
+    "main"
+   ],
+   "classes": [],
+   "constants": [
+    "DEFAULT_URL",
+    "TOKEN"
+   ],
+   "imports": [
+    {
+     "module": "indexer.py",
+     "names": [
+      "indexer"
+     ]
+    }
+   ],
+   "external": [
+    "argparse",
+    "json",
+    "os",
+    "re",
+    "sys",
+    "urllib"
    ],
    "deferred": [],
    "parse_error": null,
@@ -2081,7 +2125,7 @@
    "path": "feedback.py",
    "subsystem": "overig",
    "lines": 257,
-   "doc": "Reacties van een artiest op een beatpack terug in Scanner.\n\nEen beatpack krijgt een luisterpagina mee (``Listen & pick.html``). De artiest\nopent die op zijn telefoon of computer, luistert, kiest per beat \"wil ik\",\n\"misschien\" of \"pas\" en kan notities op een tijd zetten. Eén knop deelt\ndaarna een feedbackcode (WhatsApp, mail, wat dan ook). Die code plak je in\nScanner en de reacties komen bij de juiste projecten:\n\n* het oordeel als tag: ``Puma: want``, ``Puma: maybe`` of ``Puma: pass``;\n* notities met tijd als momenten met de naam van de artiest erbij.\n\nGeen server, geen account, niets in de cloud: de pagina werkt los, de code is\ngewone tekst. Scanner neemt alleen codes aan van packs die hij zelf maakte\n(het token staat in de index); zo kan een vreemde code niets aan je projecten\nveranderen. Opnieuw inlezen vervangt wat die artiest eerder bij dat pack zei.",
+   "doc": "Reacties van een artiest op een beatpack terug in DAWScanner.\n\nEen beatpack krijgt een luisterpagina mee (``Listen & pick.html``). De artiest\nopent die op zijn telefoon of computer, luistert, kiest per beat \"wil ik\",\n\"misschien\" of \"pas\" en kan notities op een tijd zetten. Eén knop deelt\ndaarna een feedbackcode (WhatsApp, mail, wat dan ook). Die code plak je in\nDAWScanner en de reacties komen bij de juiste projecten:\n\n* het oordeel als tag: ``Puma: want``, ``Puma: maybe`` of ``Puma: pass``;\n* notities met tijd als momenten met de naam van de artiest erbij.\n\nGeen server, geen account, niets in de cloud: de pagina werkt los, de code is\ngewone tekst. DAWScanner neemt alleen codes aan van packs die hij zelf maakte\n(het token staat in de index); zo kan een vreemde code niets aan je projecten\nveranderen. Opnieuw inlezen vervangt wat die artiest eerder bij dat pack zei.",
    "public": [
     "new_token",
     "remember_pack",
@@ -2186,7 +2230,7 @@
    "path": "peers.py",
    "subsystem": "overig",
    "lines": 1052,
-   "doc": "Direct een zip naar een andere Scanner sturen, over Tailscale.\n\nGeen cloud en geen account: de ene Scanner stuurt de zip rechtstreeks naar de\nandere over het Tailscale-netwerk (WireGuard versleutelt het verkeer). De\nontvanger luistert alleen op zijn eigen Tailscale-adres, nooit op alle\ninterfaces, en eist het geheim dat in de uitwisselcode zit. Zonder dat geheim\nwordt er niets aangenomen.\n\nDe code die je uitwisselt ziet er zo uit::\n\n    100.66.85.50:8791:9f3c...\n\nAlleen een adres binnen Tailscale (100.64.0.0/10) of localhost wordt\ngeaccepteerd. De inhoud van de zip wordt niet hier uitgepakt maar door\n:mod:`inbox` of :mod:`albums`, die elke naam controleren.",
+   "doc": "Direct een zip naar een andere DAWScanner sturen, over Tailscale.\n\nGeen cloud en geen account: de ene DAWScanner stuurt de zip rechtstreeks naar de\nandere over het Tailscale-netwerk (WireGuard versleutelt het verkeer). De\nontvanger luistert alleen op zijn eigen Tailscale-adres, nooit op alle\ninterfaces, en eist het geheim dat in de uitwisselcode zit. Zonder dat geheim\nwordt er niets aangenomen.\n\nDe code die je uitwisselt ziet er zo uit::\n\n    100.66.85.50:8791:9f3c...\n\nAlleen een adres binnen Tailscale (100.64.0.0/10) of localhost wordt\ngeaccepteerd. De inhoud van de zip wordt niet hier uitgepakt maar door\n:mod:`inbox` of :mod:`albums`, die elke naam controleren.",
    "public": [
     "_tailscale_binary",
     "_local_tailscale_ip",
@@ -2384,51 +2428,6 @@
    "entry": false
   },
   {
-   "id": "module:scanur.py",
-   "kind": "module",
-   "key": "scanur.py",
-   "label": "scanur.py",
-   "path": "scanur.py",
-   "subsystem": "overig",
-   "lines": 253,
-   "doc": "Command line for Scanner.\n\nSearching and counting read the index directly, so they work without the app\nrunning. Starting a render goes through the running app (``http://127.0.0.1:8765``\nby default), because only the server starts processes.\n\n    python3 scanur.py search \"bpm:>120 cat:Techno\"\n    python3 scanur.py search --bpm-min 120 --category Techno --json\n    python3 scanur.py stats\n    python3 scanur.py samples \"kick.wav\"\n    python3 scanur.py unused --limit 20\n    python3 scanur.py render 123\n    python3 scanur.py render 123 --stems\n    python3 scanur.py status",
-   "public": [
-    "parse_query",
-    "search",
-    "stats",
-    "sample_usage",
-    "unused_samples",
-    "render",
-    "render_status",
-    "_print_rows",
-    "main"
-   ],
-   "classes": [],
-   "constants": [
-    "DEFAULT_URL",
-    "TOKEN"
-   ],
-   "imports": [
-    {
-     "module": "indexer.py",
-     "names": [
-      "indexer"
-     ]
-    }
-   ],
-   "external": [
-    "argparse",
-    "json",
-    "os",
-    "re",
-    "sys",
-    "urllib"
-   ],
-   "deferred": [],
-   "parse_error": null,
-   "entry": false
-  },
-  {
    "id": "module:session_export.py",
    "kind": "module",
    "key": "session_export.py",
@@ -2465,7 +2464,7 @@
    "path": "track_render.py",
    "subsystem": "overig",
    "lines": 297,
-   "doc": "Losse sporen renderen: elke gekozen mixer-insert solo, in één opdracht.\n\nTwee manieren, net als bij een gewone render:\n\n* **rauw** — de eigen engine (``engine.cli --tracks``): geen effecten, elke\n  gekozen insert als eigen wav.\n* **met alle effecten** — FL Studio zelf. FL kan vanaf de opdrachtregel alleen\n  een heel project renderen, dus Scanner maakt per spoor een *kopie* van het\n  project waarin alleen dat spoor klinkt: de andere inserts staan op mute, en\n  kanalen die rechtstreeks naar de master gaan ook. Inserts waar het gekozen\n  spoor naartoe loopt (een bus, de master) blijven aan, zodat de effecten op\n  die weg meeklinken. Daarna rendert FL elke kopie (``daw_render``).\n\nHet origineel wordt nooit veranderd: Scanner leest het, en schrijft alleen\nkopieën in een eigen tijdelijke map. Mute is in een FLP een bit in een event van\nvaste lengte, dus de kopie is byte voor byte gelijk aan het origineel behalve\ndie bits.",
+   "doc": "Losse sporen renderen: elke gekozen mixer-insert solo, in één opdracht.\n\nTwee manieren, net als bij een gewone render:\n\n* **rauw** — de eigen engine (``engine.cli --tracks``): geen effecten, elke\n  gekozen insert als eigen wav.\n* **met alle effecten** — FL Studio zelf. FL kan vanaf de opdrachtregel alleen\n  een heel project renderen, dus DAWScanner maakt per spoor een *kopie* van het\n  project waarin alleen dat spoor klinkt: de andere inserts staan op mute, en\n  kanalen die rechtstreeks naar de master gaan ook. Inserts waar het gekozen\n  spoor naartoe loopt (een bus, de master) blijven aan, zodat de effecten op\n  die weg meeklinken. Daarna rendert FL elke kopie (``daw_render``).\n\nHet origineel wordt nooit veranderd: DAWScanner leest het, en schrijft alleen\nkopieën in een eigen tijdelijke map. Mute is in een FLP een bit in een event van\nvaste lengte, dus de kopie is byte voor byte gelijk aan het origineel behalve\ndie bits.",
    "public": [
     "list_tracks",
     "is_vocal",
@@ -2532,7 +2531,7 @@
    "path": "mkapp.py",
    "subsystem": "packaging",
    "lines": 373,
-   "doc": "Bouw een installeerbaar pakket van Scanner: een .dmg voor macOS, een .exe voor Windows.\n\nGebruik:\n    python3.12 mkapp.py                    # bouwt voor het systeem waarop je dit draait\n    python3.12 mkapp.py --target windows   # op Windows: één .exe\n    python3.12 mkapp.py --version 1.2      # versie in de .app en in de naam\n\nmacOS levert ``dist/Scanner.app`` en een schijfkopie met daarin de app en\neen verwijzing naar Programma's, dus installeren is slepen. Vraagt de Python\nwaarmee je bouwt om beide architecturen (zoals de installatie van python.org),\ndan wordt de app universal2: één .dmg voor Intel én Apple Silicon. Een M2 en een\nM4 hebben dezelfde architectuur en gebruiken dus hetzelfde bestand.\n\nWindows levert ``dist/Scanner-<bits>bit.exe``. PyInstaller bouwt niet over\nplatforms heen, dus die .exe moet op Windows gebouwd worden; 32-bits vraagt een\n32-bits Python. Draai dit script daar twee keer, één keer met de 64-bits en één\nkeer met de 32-bits Python — de bits van de Python die het script draait komen in\nde bestandsnaam.\n\nPyInstaller wordt zo nodig in ``packaging/.venv`` gezet, zodat je eigen Python\nschoon blijft.",
+   "doc": "Bouw een installeerbaar pakket van DAWScanner: een .dmg voor macOS, een .exe voor Windows.\n\nGebruik:\n    python3.12 mkapp.py                    # bouwt voor het systeem waarop je dit draait\n    python3.12 mkapp.py --target windows   # op Windows: één .exe\n    python3.12 mkapp.py --version 1.2      # versie in de .app en in de naam\n\nmacOS levert ``dist/DAWScanner.app`` en een schijfkopie met daarin de app en\neen verwijzing naar Programma's, dus installeren is slepen. Vraagt de Python\nwaarmee je bouwt om beide architecturen (zoals de installatie van python.org),\ndan wordt de app universal2: één .dmg voor Intel én Apple Silicon. Een M2 en een\nM4 hebben dezelfde architectuur en gebruiken dus hetzelfde bestand.\n\nWindows levert ``dist/DAWScanner-<bits>bit.exe``. PyInstaller bouwt niet over\nplatforms heen, dus die .exe moet op Windows gebouwd worden; 32-bits vraagt een\n32-bits Python. Draai dit script daar twee keer, één keer met de 64-bits en één\nkeer met de 32-bits Python — de bits van de Python die het script draait komen in\nde bestandsnaam.\n\nPyInstaller wordt zo nodig in ``packaging/.venv`` gezet, zodat je eigen Python\nschoon blijft.",
    "public": [
     "ensure_builder",
     "own_arch",
@@ -3166,7 +3165,7 @@
    "path": "server.py",
    "subsystem": "server",
    "lines": 5464,
-   "doc": "Scanner - local web app around the SQLite project index.\n\nUsage:\n    python3 server.py                 # http://127.0.0.1:8765\n    python3 server.py --port 9000 --open",
+   "doc": "DAWScanner - local web app around the SQLite project index.\n\nUsage:\n    python3 server.py                 # http://127.0.0.1:8765\n    python3 server.py --port 9000 --open",
    "public": [
     "_contact_id",
     "_flag",
@@ -3231,7 +3230,7 @@
     "LaunchUnavailable",
     "App",
     "Handler",
-    "ScannerServer",
+    "DAWScannerServer",
     "InstanceRunning"
    ],
    "constants": [
@@ -3808,9 +3807,9 @@
      ]
     },
     {
-     "module": "scanur.py",
+     "module": "dawscanner.py",
      "names": [
-      "scanur"
+      "dawscanner"
      ]
     }
    ],
@@ -4212,7 +4211,7 @@
    "path": "tests/test_feedback.py",
    "subsystem": "tests",
    "lines": 83,
-   "doc": "Feedback van een artiest: luisterpagina in het beatpack, code terug in Scanner.",
+   "doc": "Feedback van een artiest: luisterpagina in het beatpack, code terug in DAWScanner.",
    "public": [],
    "classes": [
     "FeedbackTests"
@@ -4580,7 +4579,7 @@
    "constants": [
     "ROOT",
     "GRAPH_DIR",
-    "SCANNER",
+    "GRAPH_TOOL",
     "COMMITTED_JSON",
     "COMMITTED_MD",
     "VOLATILE_META"
@@ -9317,8 +9316,8 @@
     "scanned_at"
    ],
    "readers": [
+    "dawscanner.py",
     "indexer.py",
-    "scanur.py",
     "server.py",
     "tests/test_audio.py",
     "tests/test_music.py"
@@ -9438,8 +9437,8 @@
     "created_at"
    ],
    "readers": [
+    "dawscanner.py",
     "indexer.py",
-    "scanur.py",
     "server.py",
     "tests/test_indexer.py",
     "tests/test_migrations.py",
@@ -9846,10 +9845,10 @@
    "readers": [
     "artists.py",
     "cleanup.py",
+    "dawscanner.py",
     "feedback.py",
     "indexer.py",
     "render_audit.py",
-    "scanur.py",
     "server.py",
     "tests/test_audio.py",
     "tests/test_cli.py",
@@ -10264,7 +10263,7 @@
    "lines": 83,
    "tests": 3,
    "subsystem": "tests",
-   "doc": "Feedback van een artiest: luisterpagina in het beatpack, code terug in Scanner."
+   "doc": "Feedback van een artiest: luisterpagina in het beatpack, code terug in DAWScanner."
   },
   {
    "id": "test:tests/test_fl_native.py",
@@ -10676,7 +10675,7 @@
    "key": "web/index.html",
    "label": "index.html",
    "path": "web/index.html",
-   "lines": 1794,
+   "lines": 1809,
    "subsystem": "ui",
    "doc": "UI-markup"
   },
@@ -10729,7 +10728,7 @@
    "path": "ROADMAP.md",
    "subsystem": "docs",
    "lines": 269,
-   "title": "Ideeën voor LP Scanner — wat kan, wat kost het, wat eerst",
+   "title": "Ideeën voor DAWScanner — wat kan, wat kost het, wat eerst",
    "doc": "handgeschreven; de graph vult dit aan"
   },
   {
@@ -10749,13 +10748,13 @@
    "label": "argparse",
    "third_party": "no",
    "users": [
+    "dawscanner.py",
     "engine/cli.py",
     "mkapp.py",
     "mkbundle.py",
     "packaging/make_icon.py",
     "render_audit.py",
     "scan_manager.py",
-    "scanur.py",
     "server.py"
    ]
   },
@@ -10955,6 +10954,7 @@
    "users": [
     "albums.py",
     "cleanup.py",
+    "dawscanner.py",
     "delivery.py",
     "engine/cli.py",
     "engine/guard.py",
@@ -10969,7 +10969,6 @@
     "render_audit.py",
     "render_jobs.py",
     "scan_manager.py",
-    "scanur.py",
     "server.py",
     "session_export.py",
     "tests/test_cleanup.py",
@@ -11065,6 +11064,7 @@
     "backup.py",
     "cleanup.py",
     "daw_render.py",
+    "dawscanner.py",
     "delivery.py",
     "diagnostics.py",
     "engine/cli.py",
@@ -11089,7 +11089,6 @@
     "render_jobs.py",
     "resources.py",
     "scan_manager.py",
-    "scanur.py",
     "server.py",
     "session_export.py",
     "tests/logic_builder.py",
@@ -11216,6 +11215,7 @@
    "users": [
     "cleanup.py",
     "daw_render.py",
+    "dawscanner.py",
     "delivery.py",
     "engine/cli.py",
     "engine/export.py",
@@ -11227,7 +11227,6 @@
     "peers.py",
     "render_audit.py",
     "render_jobs.py",
-    "scanur.py",
     "tests/test_mkbundle.py",
     "tests/test_ui_markup.py",
     "track_render.py"
@@ -11390,6 +11389,7 @@
     "access.py",
     "audio_check.py",
     "daw_render.py",
+    "dawscanner.py",
     "diagnostics.py",
     "engine/cli.py",
     "engine/keys.py",
@@ -11402,7 +11402,6 @@
     "render_jobs.py",
     "resources.py",
     "scan_manager.py",
-    "scanur.py",
     "server.py",
     "tests/test_daw_render.py",
     "tests/test_keys.py",
@@ -11694,9 +11693,9 @@
    "third_party": "no",
    "users": [
     "backup.py",
+    "dawscanner.py",
     "peers.py",
     "places.py",
-    "scanur.py",
     "server.py",
     "tests/test_server.py",
     "webview2.py",
@@ -11897,7 +11896,7 @@
    "rationale": "Er is geen login. De server bindt op 127.0.0.1 en elke route die schrijft of een lokaal programma start, controleert `_same_origin()` (Origin/Referer tegen Host). Zo kan een andere website in je browser de API niet misbruiken. Acties die alleen op deze machine kunnen — bestandskiezer, project openen, WeTransfer, geluidsinstellingen — eisen daarnaast `is_loopback()`.",
    "invariants": [
     "Elke nieuwe schrijvende route roept `_same_origin()` aan; picker/launch-routes ook `is_loopback()`.",
-    "Uploads dragen de eigen kop `X-Scanner-Upload`, die een vreemde site niet zonder CORS-preflight kan meesturen.",
+    "Uploads dragen de eigen kop `X-DAWScanner-Upload`, die een vreemde site niet zonder CORS-preflight kan meesturen.",
     "De standaard bind is 127.0.0.1; de README waarschuwt expliciet tegen het openzetten op het netwerk.",
     "Authenticatie toevoegen betekent deze beslissing herzien en de graph bijwerken — niet stil een check toevoegen of weghalen."
    ],
@@ -12141,7 +12140,7 @@
    "label": "D17 — Verzenden over Tailscale loopt als achtergrondtaak met voortgang en stopknop",
    "title": "Verzenden over Tailscale loopt als achtergrondtaak met voortgang en stopknop",
    "status": "actief",
-   "rationale": "Een zip van een paar GB over Tailscale duurt lang. Zolang het verzoek bleef hangen, wist de gebruiker niet of er iets gebeurde en kon hij niet stoppen; ook de kaart zei 'connected' zolang er een code bewaard was, ook als de andere computer dicht was. Daarom start POST /api/peers/send met async=1 een taak in een thread, houdt App.peer_jobs de stand bij (sent/total, state) en levert GET /api/peers/send/<id> die stand op. Stoppen gaat met POST /api/peers/send/<id>/cancel: peers.send krijgt een threading.Event en controleert die tussen twee blokken van 1 MiB. GET /api/peers/reachable pingt de andere Scanner kort (2,5 s) en onthoudt het antwoord tien seconden, zodat pollen niet steeds een time-out afwacht.",
+   "rationale": "Een zip van een paar GB over Tailscale duurt lang. Zolang het verzoek bleef hangen, wist de gebruiker niet of er iets gebeurde en kon hij niet stoppen; ook de kaart zei 'connected' zolang er een code bewaard was, ook als de andere computer dicht was. Daarom start POST /api/peers/send met async=1 een taak in een thread, houdt App.peer_jobs de stand bij (sent/total, state) en levert GET /api/peers/send/<id> die stand op. Stoppen gaat met POST /api/peers/send/<id>/cancel: peers.send krijgt een threading.Event en controleert die tussen twee blokken van 1 MiB. GET /api/peers/reachable pingt de andere DAWScanner kort (2,5 s) en onthoudt het antwoord tien seconden, zodat pollen niet steeds een time-out afwacht.",
    "invariants": [
     "Het gewone POST /api/peers/send zonder async blijft synchroon werken en houdt zijn antwoord.",
     "Er loopt hoogstens één verzending tegelijk; een tweede krijgt een 400 met uitleg.",
@@ -12275,10 +12274,10 @@
    "rationale": "De engine benaderde FL's effecten en laadde plugins buiten FL; zware plugins (Auto-Tune Pro) liepen vast en routing week soms af. De gebruiker wil rauwe vocals en beats kunnen versturen, en een render met alles erop moet klinken zoals in FL. Daarom zet de engine alle effecten uit (geen plugins, geen FL-effecten, geen EQ) en stuurt elk insert naar de master, terwijl een volledige render via FL Studio's eigen opdrachtregel loopt (-R -Ewav, gedocumenteerd door Image-Line). Logic heeft geen opdrachtregel en blijft bij de engine.",
    "invariants": [
     "Rauw: geen enkel effect op een insert en elk insert naar de master; instrumenten en volume/pan van kanalen blijven.",
-    "Een volledige render rendert een kopie (prefix scanner-render-, geen punt: een verborgen bestand laat FL liggen) in een eigen tijdelijke map; de map van de gebruiker wordt niet aangeraakt.",
-    "Op de Mac start Scanner het programma in de app (Contents/MacOS/OsxFL) met -R -Ewav -F<map>/; via open --args negeert FL de opdracht (getest met FL Studio 2025, 5 nov 2026).",
-    "FL blijft op de Mac na het renderen open: staat de wav STABLE_SECONDS stil, dan sluit Scanner de FL die hij zelf startte.",
-    "Staat FL al open, dan rendert Scanner niet maar meldt dat FL eerst dicht moet.",
+    "Een volledige render rendert een kopie (prefix dawscanner-render-, geen punt: een verborgen bestand laat FL liggen) in een eigen tijdelijke map; de map van de gebruiker wordt niet aangeraakt.",
+    "Op de Mac start DAWScanner het programma in de app (Contents/MacOS/OsxFL) met -R -Ewav -F<map>/; via open --args negeert FL de opdracht (getest met FL Studio 2025, 5 nov 2026).",
+    "FL blijft op de Mac na het renderen open: staat de wav STABLE_SECONDS stil, dan sluit DAWScanner de FL die hij zelf startte.",
+    "Staat FL al open, dan rendert DAWScanner niet maar meldt dat FL eerst dicht moet.",
     "De render van FL krijgt een eigen bestandsnaam (|fl) los van de engineversie, en gaat in de speler (FX) voor op een engine-render."
    ],
    "modules": [
@@ -12298,13 +12297,13 @@
    "label": "D24 — Losse sporen: elke gekozen insert solo, rauw met de engine of met effecten via FL",
    "title": "Losse sporen: elke gekozen insert solo, rauw met de engine of met effecten via FL",
    "status": "actief",
-   "rationale": "De gebruiker wil bijvoorbeeld alleen spoor 2, 3 en 4 renderen, elk solo, in één opdracht, met of zonder effecten. Rauw doet de engine in één render (stem_sink per insert, raw_mix, fader en pan wel). FL kan vanaf de opdrachtregel alleen een heel project renderen; daarom maakt Scanner per spoor een kopie waarin alleen dat spoor klinkt (elk kanaal dat niet op dat insert zit gaat uit; automatieclips blijven aan) en rendert FL elke kopie. Aan de mixer komt Scanner niet: getest in FL 2025 laat een uitgezet insert FL niets schrijven (alleen een wav-kop), negeert FL de solo-bit bij een render vanaf de opdrachtregel, en gaven faders op 0 een stille render.",
+   "rationale": "De gebruiker wil bijvoorbeeld alleen spoor 2, 3 en 4 renderen, elk solo, in één opdracht, met of zonder effecten. Rauw doet de engine in één render (stem_sink per insert, raw_mix, fader en pan wel). FL kan vanaf de opdrachtregel alleen een heel project renderen; daarom maakt DAWScanner per spoor een kopie waarin alleen dat spoor klinkt (elk kanaal dat niet op dat insert zit gaat uit; automatieclips blijven aan) en rendert FL elke kopie. Aan de mixer komt DAWScanner niet: getest in FL 2025 laat een uitgezet insert FL niets schrijven (alleen een wav-kop), negeert FL de solo-bit bij een render vanaf de opdrachtregel, en gaven faders op 0 een stille render.",
    "invariants": [
     "Het origineel wordt nooit veranderd; een solo-kopie verschilt alleen in kanaal-aan-bytes (zelfde lengte); de mixer blijft gelijk, in een eigen tijdelijke map.",
     "Inserts waar het gekozen spoor naartoe loopt (bussen, de master) blijven aan, zodat hun effecten meeklinken.",
     "Een spoor is een insert met minstens één kanaal; kanalen die rechtstreeks naar de master gaan zijn geen spoor.",
     "Sporen gaan naar <rendermap>/<id>-tracks-raw of -fx als 'NN naam.wav'; een nieuwe keuze vervangt alleen de wavs in die eigen map.",
-    "Map tonen kan alleen voor een pad binnen Scanners eigen rendermap."
+    "Map tonen kan alleen voor een pad binnen de rendermap van DAWScanner."
    ],
    "modules": [
     "track_render.py",
@@ -12354,9 +12353,9 @@
     "Een project kiezen in de studio telt niet als openen (GET /api/projects/<id>).",
     "Een tip die zegt 'dit vak' of 'hier uitgelicht' heeft een doel dat bestaat; anders een terugvaldoel in targets.",
     "FL Studio rendert losse sporen per spoor in een eigen sessie (FL vanaf de opdrachtregel per kopie); een hele map in één sessie wacht in FL op een klik op Start en is dus niet bruikbaar zonder iemand erbij.",
-    "Een map voor renders (instelling render_dest) krijgt een kopie van elke klare render met een leesbare naam ('Titel - rauw.wav', losse sporen en stems als map); er wordt nooit iets overschreven (' (2)'). Scanners eigen render blijft staan voor de speler.",
+    "Een map voor renders (instelling render_dest) krijgt een kopie van elke klare render met een leesbare naam ('Titel - rauw.wav', losse sporen en stems als map); er wordt nooit iets overschreven (' (2)'). de eigen render van DAWScanner blijft staan voor de speler.",
     "render_dest moet een bestaande, absolute map zijn; anders weigert de instelling. Verdwijnt de map later, dan wordt er niets gekopieerd en staat dat als waarschuwing bij de render.",
-    "Map tonen bij een klare render opent de kopie in je eigen map als die er is, anders de render in Scanners eigen map; nooit een pad dat van buitenaf binnenkomt."
+    "Map tonen bij een klare render opent de kopie in je eigen map als die er is, anders de render in de eigen map van DAWScanner; nooit een pad dat van buitenaf binnenkomt."
    ],
    "modules": [
     "indexer.py",
@@ -12562,7 +12561,7 @@
    "label": "D35 — Luisterpagina in het beatpack met feedback terug",
    "title": "Luisterpagina in het beatpack met feedback terug",
    "status": "actief",
-   "rationale": "Artiesten hebben geen Scanner of Tailscale. Een beatpack krijgt 'Listen & pick.html' mee: los te openen op elke telefoon of computer, per beat wil ik / misschien / pas, een notitie en momenten op tijd. 'Send my picks' deelt een code (SCANNER-FEEDBACK:…, base64-JSON). Plakken waar dan ook in Scanner leest hem in: oordeel als tag 'Artiest: want', notities als momenten met de naam van de artiest. Geen server, geen account.",
+   "rationale": "Artiesten hebben geen DAWScanner of Tailscale. Een beatpack krijgt 'Listen & pick.html' mee: los te openen op elke telefoon of computer, per beat wil ik / misschien / pas, een notitie en momenten op tijd. 'Send my picks' deelt een code (DAWSCANNER-FEEDBACK:…, base64-JSON). Plakken waar dan ook in DAWScanner leest hem in: oordeel als tag 'Artiest: want', notities als momenten met de naam van de artiest. Geen server, geen account.",
    "invariants": [
     "Alleen feedback met een token uit de tabel beatpacks wordt ingelezen, en alleen voor de projecten in dat pack",
     "Opnieuw inlezen vervangt wat die artiest eerder zei, verdubbelt niet",
@@ -12784,6 +12783,11 @@
   },
   {
    "source": "subsystem:overig",
+   "target": "module:dawscanner.py",
+   "kind": "contains"
+  },
+  {
+   "source": "subsystem:overig",
    "target": "module:diagnostics.py",
    "kind": "contains"
   },
@@ -12810,11 +12814,6 @@
   {
    "source": "subsystem:overig",
    "target": "module:render_audit.py",
-   "kind": "contains"
-  },
-  {
-   "source": "subsystem:overig",
-   "target": "module:scanur.py",
    "kind": "contains"
   },
   {
@@ -13215,6 +13214,26 @@
    "calls": [],
    "deferred": false,
    "weight": 1
+  },
+  {
+   "source": "module:dawscanner.py",
+   "target": "module:indexer.py",
+   "kind": "imports",
+   "names": [
+    "indexer"
+   ],
+   "calls": [
+    "main -> indexer.default_db_path",
+    "sample_usage -> indexer.sample_usage",
+    "sample_usage -> indexer.session",
+    "search -> indexer.query_projects",
+    "search -> indexer.session",
+    "stats -> indexer.session",
+    "unused_samples -> indexer.session",
+    "unused_samples -> indexer.unused_samples"
+   ],
+   "deferred": false,
+   "weight": 8
   },
   {
    "source": "module:delivery.py",
@@ -14001,7 +14020,7 @@
     "run_queries_worker -> indexer.optimize_stats",
     "run_sizes_worker -> indexer.collect_folder_sizes",
     "run_sizes_worker -> indexer.optimize_stats",
-    "run_worker -> indexer.Scanner",
+    "run_worker -> indexer.DAWScanner",
     "run_worker -> indexer.optimize_stats"
    ],
    "deferred": false,
@@ -14020,26 +14039,6 @@
    ],
    "deferred": false,
    "weight": 2
-  },
-  {
-   "source": "module:scanur.py",
-   "target": "module:indexer.py",
-   "kind": "imports",
-   "names": [
-    "indexer"
-   ],
-   "calls": [
-    "main -> indexer.default_db_path",
-    "sample_usage -> indexer.sample_usage",
-    "sample_usage -> indexer.session",
-    "search -> indexer.query_projects",
-    "search -> indexer.session",
-    "stats -> indexer.session",
-    "unused_samples -> indexer.session",
-    "unused_samples -> indexer.unused_samples"
-   ],
-   "deferred": false,
-   "weight": 8
   },
   {
    "source": "module:server.py",
@@ -14795,6 +14794,24 @@
   },
   {
    "source": "module:tests/test_cli.py",
+   "target": "module:dawscanner.py",
+   "kind": "imports",
+   "names": [
+    "dawscanner"
+   ],
+   "calls": [
+    "test_main_prints_the_rows -> dawscanner.main",
+    "test_parse_query_reads_filters_and_free_text -> dawscanner.parse_query",
+    "test_sample_usage_and_unused_audio -> dawscanner.sample_usage",
+    "test_sample_usage_and_unused_audio -> dawscanner.unused_samples",
+    "test_search_uses_the_same_index_as_the_app -> dawscanner.search",
+    "test_stats_counts_the_index -> dawscanner.stats"
+   ],
+   "deferred": false,
+   "weight": 6
+  },
+  {
+   "source": "module:tests/test_cli.py",
    "target": "module:indexer.py",
    "kind": "imports",
    "names": [
@@ -14806,24 +14823,6 @@
    ],
    "deferred": false,
    "weight": 2
-  },
-  {
-   "source": "module:tests/test_cli.py",
-   "target": "module:scanur.py",
-   "kind": "imports",
-   "names": [
-    "scanur"
-   ],
-   "calls": [
-    "test_main_prints_the_rows -> scanur.main",
-    "test_parse_query_reads_filters_and_free_text -> scanur.parse_query",
-    "test_sample_usage_and_unused_audio -> scanur.sample_usage",
-    "test_sample_usage_and_unused_audio -> scanur.unused_samples",
-    "test_search_uses_the_same_index_as_the_app -> scanur.search",
-    "test_stats_counts_the_index -> scanur.stats"
-   ],
-   "deferred": false,
-   "weight": 6
   },
   {
    "source": "module:tests/test_daw_render.py",
@@ -15272,7 +15271,7 @@
     "configure -> indexer.save_settings",
     "projects -> indexer.connect",
     "projects -> indexer.query_projects",
-    "scan -> indexer.Scanner",
+    "scan -> indexer.DAWScanner",
     "session -> indexer.session",
     "setUp -> indexer.connect",
     "setUp -> indexer.init_db",
@@ -15382,7 +15381,7 @@
     "indexer"
    ],
    "calls": [
-    "scan -> indexer.Scanner",
+    "scan -> indexer.DAWScanner",
     "scan -> indexer.connect",
     "scan -> indexer.save_settings",
     "test_a_project_without_a_render_is_heard_through_its_samples -> indexer.connect"
@@ -15422,7 +15421,7 @@
    "calls": [
     "projects -> indexer.connect",
     "projects -> indexer.query_projects",
-    "scan -> indexer.Scanner",
+    "scan -> indexer.DAWScanner",
     "setUp -> indexer.connect",
     "setUp -> indexer.init_db",
     "setUp -> indexer.save_settings",
@@ -18648,6 +18647,12 @@
    "weight": 1
   },
   {
+   "source": "module:dawscanner.py",
+   "target": "table:audio_files",
+   "kind": "reads",
+   "weight": 1
+  },
+  {
    "source": "module:indexer.py",
    "target": "table:audio_files",
    "kind": "reads",
@@ -18658,12 +18663,6 @@
    "target": "table:audio_files",
    "kind": "writes",
    "weight": 2
-  },
-  {
-   "source": "module:scanur.py",
-   "target": "table:audio_files",
-   "kind": "reads",
-   "weight": 1
   },
   {
    "source": "module:server.py",
@@ -18786,6 +18785,12 @@
    "weight": 1
   },
   {
+   "source": "module:dawscanner.py",
+   "target": "table:labels",
+   "kind": "reads",
+   "weight": 1
+  },
+  {
    "source": "module:indexer.py",
    "target": "table:labels",
    "kind": "reads",
@@ -18796,12 +18801,6 @@
    "target": "table:labels",
    "kind": "writes",
    "weight": 5
-  },
-  {
-   "source": "module:scanur.py",
-   "target": "table:labels",
-   "kind": "reads",
-   "weight": 1
   },
   {
    "source": "module:server.py",
@@ -19176,6 +19175,12 @@
    "weight": 1
   },
   {
+   "source": "module:dawscanner.py",
+   "target": "table:projects",
+   "kind": "reads",
+   "weight": 7
+  },
+  {
    "source": "module:feedback.py",
    "target": "table:projects",
    "kind": "reads",
@@ -19198,12 +19203,6 @@
    "target": "table:projects",
    "kind": "reads",
    "weight": 2
-  },
-  {
-   "source": "module:scanur.py",
-   "target": "table:projects",
-   "kind": "reads",
-   "weight": 7
   },
   {
    "source": "module:server.py",
@@ -19663,17 +19662,17 @@
   },
   {
    "source": "test:tests/test_cli.py",
+   "target": "module:dawscanner.py",
+   "kind": "tests"
+  },
+  {
+   "source": "test:tests/test_cli.py",
    "target": "module:engine/cli.py",
    "kind": "tests"
   },
   {
    "source": "test:tests/test_cli.py",
    "target": "module:indexer.py",
-   "kind": "tests"
-  },
-  {
-   "source": "test:tests/test_cli.py",
-   "target": "module:scanur.py",
    "kind": "tests"
   },
   {
@@ -21214,6 +21213,11 @@
    "kind": "uses"
   },
   {
+   "source": "module:dawscanner.py",
+   "target": "external:argparse",
+   "kind": "uses"
+  },
+  {
    "source": "module:engine/cli.py",
    "target": "external:argparse",
    "kind": "uses"
@@ -21240,11 +21244,6 @@
   },
   {
    "source": "module:scan_manager.py",
-   "target": "external:argparse",
-   "kind": "uses"
-  },
-  {
-   "source": "module:scanur.py",
    "target": "external:argparse",
    "kind": "uses"
   },
@@ -21524,6 +21523,11 @@
    "kind": "uses"
   },
   {
+   "source": "module:dawscanner.py",
+   "target": "external:json",
+   "kind": "uses"
+  },
+  {
    "source": "module:delivery.py",
    "target": "external:json",
    "kind": "uses"
@@ -21590,11 +21594,6 @@
   },
   {
    "source": "module:scan_manager.py",
-   "target": "external:json",
-   "kind": "uses"
-  },
-  {
-   "source": "module:scanur.py",
    "target": "external:json",
    "kind": "uses"
   },
@@ -21894,6 +21893,11 @@
    "kind": "uses"
   },
   {
+   "source": "module:dawscanner.py",
+   "target": "external:os",
+   "kind": "uses"
+  },
+  {
    "source": "module:delivery.py",
    "target": "external:os",
    "kind": "uses"
@@ -22010,11 +22014,6 @@
   },
   {
    "source": "module:scan_manager.py",
-   "target": "external:os",
-   "kind": "uses"
-  },
-  {
-   "source": "module:scanur.py",
    "target": "external:os",
    "kind": "uses"
   },
@@ -22424,6 +22423,11 @@
    "kind": "uses"
   },
   {
+   "source": "module:dawscanner.py",
+   "target": "external:re",
+   "kind": "uses"
+  },
+  {
    "source": "module:delivery.py",
    "target": "external:re",
    "kind": "uses"
@@ -22475,11 +22479,6 @@
   },
   {
    "source": "module:render_jobs.py",
-   "target": "external:re",
-   "kind": "uses"
-  },
-  {
-   "source": "module:scanur.py",
    "target": "external:re",
    "kind": "uses"
   },
@@ -22889,6 +22888,11 @@
    "kind": "uses"
   },
   {
+   "source": "module:dawscanner.py",
+   "target": "external:sys",
+   "kind": "uses"
+  },
+  {
    "source": "module:diagnostics.py",
    "target": "external:sys",
    "kind": "uses"
@@ -22945,11 +22949,6 @@
   },
   {
    "source": "module:scan_manager.py",
-   "target": "external:sys",
-   "kind": "uses"
-  },
-  {
-   "source": "module:scanur.py",
    "target": "external:sys",
    "kind": "uses"
   },
@@ -23959,17 +23958,17 @@
    "kind": "uses"
   },
   {
+   "source": "module:dawscanner.py",
+   "target": "external:urllib",
+   "kind": "uses"
+  },
+  {
    "source": "module:peers.py",
    "target": "external:urllib",
    "kind": "uses"
   },
   {
    "source": "module:places.py",
-   "target": "external:urllib",
-   "kind": "uses"
-  },
-  {
-   "source": "module:scanur.py",
    "target": "external:urllib",
    "kind": "uses"
   },
@@ -24878,7 +24877,7 @@
    "writes": 74
   },
   "python_modules": 106,
-  "python_lines": 44548,
+  "python_lines": 44546,
   "endpoints": 175,
   "tables": 36,
   "test_files": 50,
@@ -24954,7 +24953,7 @@
     "summary": "Eén ingang die zich aanpast aan hoe de app is verpakt.",
     "steps": [
      "`run.sh` of het uitvoerbare bestand start `server.py`; `resources.py` bepaalt waar de webmap en de modules staan.",
-     "`server.main` kiest een poort (8765, anders de volgende vrije), hergebruikt een draaiend exemplaar als dat er is, en start `ScannerServer`.",
+     "`server.main` kiest een poort (8765, anders de volgende vrije), hergebruikt een draaiend exemplaar als dat er is, en start `DAWScannerServer`.",
      "De UI gaat open in een venster (`window.show`, pywebview/WebView2) of in de browser.",
      "In een pakket start hetzelfde bestand zichzelf opnieuw met `--worker` of `--render`; daarom staan die opties vooraan in `server.py`."
     ]
@@ -24968,7 +24967,7 @@
      "`POST /api/music/albums` maakt een album; `POST /api/music/albums/<id>/tracks` zet bestaande tracks erin en `.../pick` opent de native meerbestandskiezer en zet de gekozen bestanden erachter.",
      "`indexer.music_add_track` bewaart pad, duur en formaat; `audio_meta.measure` leest alleen de kop. De volgorde staat in `music_album_tracks`.",
      "De browser speelt `GET /api/music/tracks/<id>/audio` met Range-support en volgt de lijst; de compacte speler heeft een sleepbare balk.",
-     "`POST /api/music/albums/<id>/export` → `albums.build` schrijft één zip met audio en `scanner-album.json` in de exportmap.",
+     "`POST /api/music/albums/<id>/export` → `albums.build` schrijft één zip met audio en `dawscanner-album.json` in de exportmap.",
      "`POST /api/music/import` → `albums.receive` pakt de zip veilig uit in `<inbox>/Albums` en zet hem met `indexer.create_music_album` in de index."
     ]
    }

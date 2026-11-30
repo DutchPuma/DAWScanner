@@ -75,7 +75,7 @@ class LiveListenTests(unittest.TestCase):
         return json.loads(body)
 
     def pair(self):
-        """Twee Scanners die elkaar kennen, zoals na het uitwisselen van codes."""
+        """Twee DAWScanners die elkaar kennen, zoals na het uitwisselen van codes."""
         sender = self.start("sender")
         receiver = self.start("receiver")
         sender.app.peers.start(host="127.0.0.1", port=0)
@@ -151,7 +151,7 @@ class LiveListenTests(unittest.TestCase):
             indexer.save_settings(
                 conn, {"roots": list(roots), "sample_roots": list(sample_roots)}
             )
-        scanner = indexer.Scanner(db_path)
+        scanner = indexer.DAWScanner(db_path)
         self.assertTrue(scanner.start())
         deadline = time.time() + 20
         while scanner.status()["running"] and time.time() < deadline:

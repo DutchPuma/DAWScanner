@@ -584,7 +584,7 @@ def run_worker(db_path: str, kind: str = "scan", stop: threading.Event | None = 
     if kind == "queries":
         return run_queries_worker(db_path, stop)
     db_path = os.path.abspath(db_path)
-    scanner = indexer.Scanner(db_path)
+    scanner = indexer.DAWScanner(db_path)
     pid = os.getpid()
     started = pid_start_time(pid)
 
@@ -620,7 +620,7 @@ def run_worker(db_path: str, kind: str = "scan", stop: threading.Event | None = 
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Scanner - los scanproces")
+    parser = argparse.ArgumentParser(description="DAWScanner - los scanproces")
     parser.add_argument("--worker", action="store_true", help="run the scan process")
     parser.add_argument("--sizes", action="store_true", help="measure folder sizes only")
     parser.add_argument("--audio", action="store_true", help="index mp3 and wav files")

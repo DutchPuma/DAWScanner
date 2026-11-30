@@ -19,8 +19,8 @@ import threading
 import time
 import zipfile
 
-# Wat een andere Scanner uit de zip leest; zonder dit bestand is het gewoon een zip.
-MANIFEST = "scanner-share.json"
+# Wat een andere DAWScanner uit de zip leest; zonder dit bestand is het gewoon een zip.
+MANIFEST = "dawscanner-share.json"
 MANIFEST_FORMAT = 1
 
 # Welke onderdelen kun je per project aanvinken.
@@ -135,7 +135,7 @@ def plan(project: dict, contents) -> dict:
             add(os.path.basename(str(render)), render)
     sample_map: dict[str, str] = {}
     if "samples" in wanted:
-        # FL zoekt ze in Samples/ naast het project (Scanner kijkt daar eerst);
+        # FL zoekt ze in Samples/ naast het project (DAWScanner kijkt daar eerst);
         # Logic in "Audio Files" naast de bundel, waar Logic ze zelf ook zet.
         folder = "Audio Files" if project.get("kind") == "logic" else "Samples"
         for sample in project.get("samples") or []:
@@ -152,7 +152,7 @@ def plan(project: dict, contents) -> dict:
 
 
 def manifest(project: dict, planned: dict, sender: str = "", message: str = "") -> dict:
-    """De begeleidende brief voor een andere Scanner: wat het is en van wie."""
+    """De begeleidende brief voor een andere DAWScanner: wat het is en van wie."""
     def arc_of(path) -> str | None:
         for item in planned["files"]:
             if item["path"] == path:
@@ -164,7 +164,7 @@ def manifest(project: dict, planned: dict, sender: str = "", message: str = "") 
     label = project.get("label") or None
     return {
         "format": MANIFEST_FORMAT,
-        "app": "Scanner",
+        "app": "DAWScanner",
         "kind": project.get("kind") or "flp",
         "title": project_label(project),
         "project": os.path.basename(project_path.rstrip("/\\")) if "project" in planned["contents"] else None,

@@ -33,7 +33,7 @@ def _number(value, fallback: float = 0.0) -> float:
 def build_rpp(manifest: dict, folder: str) -> str:
     """De inhoud van een .rpp voor dit manifest; paden wijzen naar ``folder``."""
     tempo = _number(manifest.get("tempo"), 120.0) or 120.0
-    lines = ['<REAPER_PROJECT 0.1 "Scanner" 0', f"  TEMPO {tempo:g} 4 4"]
+    lines = ['<REAPER_PROJECT 0.1 "DAWScanner" 0', f"  TEMPO {tempo:g} 4 4"]
     for track in manifest.get("tracks") or []:
         name = track.get("name") or os.path.basename(str(track.get("file") or "Track"))
         volume = _number(track.get("volume_db"))

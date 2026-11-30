@@ -204,7 +204,7 @@
    "summary": "Eén ingang die zich aanpast aan hoe de app is verpakt.",
    "steps": [
     "`run.sh` of het uitvoerbare bestand start `server.py`; `resources.py` bepaalt waar de webmap en de modules staan.",
-    "`server.main` kiest een poort (8765, anders de volgende vrije), hergebruikt een draaiend exemplaar als dat er is, en start `ScannerServer`.",
+    "`server.main` kiest een poort (8765, anders de volgende vrije), hergebruikt een draaiend exemplaar als dat er is, en start `DAWScannerServer`.",
     "De UI gaat open in een venster (`window.show`, pywebview/WebView2) of in de browser.",
     "In een pakket start hetzelfde bestand zichzelf opnieuw met `--worker` of `--render`; daarom staan die opties vooraan in `server.py`."
    ]
@@ -218,7 +218,7 @@
     "`POST /api/music/albums` maakt een album; `POST /api/music/albums/<id>/tracks` zet bestaande tracks erin en `.../pick` opent de native meerbestandskiezer en zet de gekozen bestanden erachter.",
     "`indexer.music_add_track` bewaart pad, duur en formaat; `audio_meta.measure` leest alleen de kop. De volgorde staat in `music_album_tracks`.",
     "De browser speelt `GET /api/music/tracks/<id>/audio` met Range-support en volgt de lijst; de compacte speler heeft een sleepbare balk.",
-    "`POST /api/music/albums/<id>/export` → `albums.build` schrijft één zip met audio en `scanner-album.json` in de exportmap.",
+    "`POST /api/music/albums/<id>/export` → `albums.build` schrijft één zip met audio en `dawscanner-album.json` in de exportmap.",
     "`POST /api/music/import` → `albums.receive` pakt de zip veilig uit in `<inbox>/Albums` en zet hem met `indexer.create_music_album` in de index."
    ]
   }

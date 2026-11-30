@@ -1,6 +1,6 @@
-# Werken aan Scanur
+# Werken aan DAWScanner
 
-Scanur is een lokale web-app (Python 3.10+, `http.server` + SQLite) om
+DAWScanner is een lokale web-app (Python 3.10+, `http.server` + SQLite) om
 FL Studio- en Logic-projecten te indexeren, doorzoeken, beluisteren en
 beheren. De Engelstalige introductie staat in [README.md](README.md), de volledige
 gebruikershandleiding in [docs/HANDLEIDING.nl.md](docs/HANDLEIDING.nl.md) en de

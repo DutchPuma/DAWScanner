@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Bouw een installeerbaar pakket van Scanner: een .dmg voor macOS, een .exe voor Windows.
+"""Bouw een installeerbaar pakket van DAWScanner: een .dmg voor macOS, een .exe voor Windows.
 
 Gebruik:
     python3.12 mkapp.py                    # bouwt voor het systeem waarop je dit draait
     python3.12 mkapp.py --target windows   # op Windows: één .exe
     python3.12 mkapp.py --version 1.2      # versie in de .app en in de naam
 
-macOS levert ``dist/Scanner.app`` en een schijfkopie met daarin de app en
+macOS levert ``dist/DAWScanner.app`` en een schijfkopie met daarin de app en
 een verwijzing naar Programma's, dus installeren is slepen. Vraagt de Python
 waarmee je bouwt om beide architecturen (zoals de installatie van python.org),
 dan wordt de app universal2: één .dmg voor Intel én Apple Silicon. Een M2 en een
 M4 hebben dezelfde architectuur en gebruiken dus hetzelfde bestand.
 
-Windows levert ``dist/Scanner-<bits>bit.exe``. PyInstaller bouwt niet over
+Windows levert ``dist/DAWScanner-<bits>bit.exe``. PyInstaller bouwt niet over
 platforms heen, dus die .exe moet op Windows gebouwd worden; 32-bits vraagt een
 32-bits Python. Draai dit script daar twee keer, één keer met de 64-bits en één
 keer met de 32-bits Python — de bits van de Python die het script draait komen in
@@ -35,10 +35,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-APP_NAME = "Scanner"
+APP_NAME = "DAWScanner"
 # De bundel-ID blijft de oude: macOS koppelt toestemmingen (Volledige schijftoegang,
 # microfoon) aan deze ID; een nieuwe ID zou je die allemaal opnieuw laten geven.
-BUNDLE_ID = "com.scanur.flpscanner"
+BUNDLE_ID = "com.dutchpuma.dawscanner"
 DEFAULT_VERSION = "1.4.2"
 
 HERE = Path(__file__).resolve().parent
@@ -115,10 +115,10 @@ def target_arch() -> str | None:
     # De render-engine brengt numpy en pedalboard mee; die worden per
     # architectuur geïnstalleerd, niet universal2. Een universal2-build faalt
     # dan in PyInstaller ("not a fat binary"). Daarom bouwen we voor de chip
-    # van deze Mac, tenzij SCANNER_UNIVERSAL=1 erom vraagt (en de wheels dat
+    # van deze Mac, tenzij DAWSCANNER_UNIVERSAL=1 erom vraagt (en de wheels dat
     # ook echt zijn).
     archs = python_archs()
-    if os.environ.get("SCANNER_UNIVERSAL") == "1" and {"x86_64", "arm64"} <= set(archs):
+    if os.environ.get("DAWSCANNER_UNIVERSAL") == "1" and {"x86_64", "arm64"} <= set(archs):
         return "universal2"
     return own_arch()
 
@@ -199,7 +199,7 @@ def stamp_bundle_version(app: Path, version: str) -> None:
     info["NSAppSleepDisabled"] = True
     # Zonder deze zin stopt macOS de app zodra een sessie de microfoon vraagt.
     info["NSMicrophoneUsageDescription"] = (
-        "Scanner records vocals and instruments in a session when you press Rec."
+        "DAWScanner records vocals and instruments in a session when you press Rec."
     )
     with open(path, "wb") as handle:
         plistlib.dump(info, handle)
@@ -208,12 +208,12 @@ def stamp_bundle_version(app: Path, version: str) -> None:
 def sign_identity() -> str | None:
     """De identiteit waarmee we ondertekenen, als de bouwer er een heeft.
 
-    Zet ``SCANNER_SIGN_IDENTITY`` op bijvoorbeeld ``Developer ID Application:
+    Zet ``DAWSCANNER_SIGN_IDENTITY`` op bijvoorbeeld ``Developer ID Application:
     Jouw Naam (TEAMID)`` om met een echt Apple-certificaat te ondertekenen.
     Zonder die variabele ondertekenen we ad-hoc: geldig voor deze Mac, maar
     zonder naam die macOS herkent.
     """
-    value = os.environ.get("SCANNER_SIGN_IDENTITY") or os.environ.get("SCANUR_SIGN_IDENTITY") or ""
+    value = os.environ.get("DAWSCANNER_SIGN_IDENTITY") or ""
     return value.strip() or None
 
 
@@ -270,7 +270,7 @@ def make_dmg(app: Path, dmg: Path) -> None:
 
 
 def build_macos(version: str) -> int:
-    icns = PACKAGING / "FLPScanner.icns"
+    icns = PACKAGING / "DAWScanner.icns"
     if not icns.exists():
         print(f"{icns} ontbreekt; draai eerst: python3.12 packaging/make_icon.py", file=sys.stderr)
         return 1
@@ -299,7 +299,7 @@ def build_macos(version: str) -> int:
     label = "universal" if "arm64" in archs and "x86_64" in archs else (archs or arch or "onbekend")
     print(f"app: {app} ({archs or arch}), handtekening: {signed}")
 
-    dmg = DIST / f"Scanner-macOS-{label}.dmg"
+    dmg = DIST / f"DAWScanner-macOS-{label}.dmg"
     make_dmg(app, dmg)
     if signed == "ad-hoc":
         print(
@@ -308,19 +308,19 @@ def build_macos(version: str) -> int:
             "Mac vertrouwt. Komt hij via internet of AirDrop ergens anders binnen, dan houdt "
             "Gatekeeper hem tegen: rechtsklik op de app en kies Open, of\n"
             f"  xattr -dr com.apple.quarantine \"/Applications/{APP_NAME}.app\"\n"
-            "Ondertekenen met een Developer ID? Zet SCANNER_SIGN_IDENTITY en bouw opnieuw."
+            "Ondertekenen met een Developer ID? Zet DAWSCANNER_SIGN_IDENTITY en bouw opnieuw."
         )
     return 0
 
 
 def build_windows(version: str) -> int:
-    ico = PACKAGING / "FLPScanner.ico"
+    ico = PACKAGING / "DAWScanner.ico"
     if not ico.exists():
         print(f"{ico} ontbreekt; draai eerst: python3.12 packaging/make_icon.py", file=sys.stderr)
         return 1
 
     bits = struct.calcsize("P") * 8
-    name = f"Scanner-{bits}bit"
+    name = f"DAWScanner-{bits}bit"
     args = pyinstaller_args(name, windowed=True, onefile=True)
     args += ["--icon", str(ico)]
     run_pyinstaller(args)
@@ -341,7 +341,7 @@ def build_windows(version: str) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Bouw een pakket van Scanner.")
+    parser = argparse.ArgumentParser(description="Bouw een pakket van DAWScanner.")
     parser.add_argument("--target", choices=("macos", "windows"), default=None,
                         help="waarvoor je bouwt (standaard: dit systeem)")
     parser.add_argument("--version", default=DEFAULT_VERSION, help=f"versienummer (standaard {DEFAULT_VERSION})")

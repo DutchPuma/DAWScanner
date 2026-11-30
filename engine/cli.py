@@ -1,13 +1,13 @@
 """Renderproces: één FLP of Logic-project naar één wav.
 
-Scanner start dit als los proces (zie ``render_jobs.py``), zodat een plugin die
+DAWScanner start dit als los proces (zie ``render_jobs.py``), zodat een plugin die
 crasht of blijft hangen alleen dit proces meeneemt. Voortgang gaat als één
 JSON-object per regel naar stdout; het laatste object is het resultaat.
 
     python -m engine.cli --flp song.flp --out song.wav [--samples map.json]
 
 ``--samples`` is een JSON-object ``{"<kanaal-iid>": "/pad/naar/sample.wav"}``:
-de paden die Scanner al gevonden of gekoppeld heeft. Zo klinkt een project
+de paden die DAWScanner al gevonden of gekoppeld heeft. Zo klinkt een project
 waarvan de samples verhuisd zijn even goed als in de lijst.
 """
 
@@ -27,7 +27,7 @@ def emit(**data) -> None:
 
 
 def apply_sample_map(song, mapping: dict[str, str]) -> int:
-    """Zet de door Scanner gevonden samplepaden op de kanalen. Geeft het aantal terug."""
+    """Zet de door DAWScanner gevonden samplepaden op de kanalen. Geeft het aantal terug."""
     applied = 0
     for channel in song.channels:
         path = mapping.get(str(channel.iid))
@@ -322,7 +322,7 @@ def write_stems(flp: str, out_dir: str, samples: dict[str, str] | None = None) -
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Scanner render engine")
+    parser = argparse.ArgumentParser(description="DAWScanner render engine")
     parser.add_argument("--flp", default="")
     parser.add_argument("--out", default="")
     parser.add_argument("--samples", default="", help="JSON-bestand met kanaal -> samplepad")
@@ -407,7 +407,7 @@ def main(argv: list[str] | None = None) -> int:
     except ModuleNotFoundError as exc:
         emit(ok=False, error=f"The render engine is not installed ({exc.name} is missing).")
         return 3
-    except Exception as exc:  # noqa: BLE001 - alles terug naar Scanner
+    except Exception as exc:  # noqa: BLE001 - alles terug naar DAWScanner
         emit(ok=False, error=f"{type(exc).__name__}: {exc}", trace=traceback.format_exc(limit=-12))  # de diepste regels: daar zit de fout
         return 1
     emit(**result)

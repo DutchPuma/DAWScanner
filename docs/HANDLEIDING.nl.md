@@ -1,4 +1,4 @@
-# Scanner
+# DAWScanner
 
 Lokale web-app om FL Studio-projecten (`.flp`) en Logic Pro-projecten
 (`.logicx`, `.logic`) op je eigen schijf en op een gemounte netwerkshare te
@@ -292,7 +292,7 @@ draait op `127.0.0.1`.
   begint — `?kick`, `?808 bass`, `?snare tight` — en de tekst na het
   vraagteken is de zoekterm. **Zoek nieuwe mappen** leest je mappen (alleen
   mappen, geen bestanden, dus veel sneller dan een projectscan) en daarna
-  zoekt Scanur de term in alle geïndexeerde mp3- en wav-bestanden. Elk woord
+  zoekt DAWScanner de term in alle geïndexeerde mp3- en wav-bestanden. Elk woord
   van de term moet in de bestandsnaam voorkomen; namen die met de term beginnen
   staan bovenaan, daarna de kortste naam. Per zoekmap zie je de eerste treffers
   met lengte en **▶**, en **Alle N tonen** opent de volledige lijst. Er wordt
@@ -399,7 +399,7 @@ draait op `127.0.0.1`.
   als het uit een gedeeld pakket komt. De pijltjes veranderen de volgorde en
   de balk onderaan speelt het album achter elkaar, met een sleepbare
   voortgangsbalk. **Zip maken** schrijft één zip met de audio en
-  `scanner-album.json` naar de exportmap.
+  `dawscanner-album.json` naar de exportmap.
 - **Muziek delen en ontvangen**: **Selectie delen…** maakt van aangevinkte
   nummers één zip, zonder dat je er eerst een album van hoeft te maken — handig
   voor een demo of een paar stems. Wat een andere producer je stuurt, open je
@@ -420,21 +420,21 @@ draait op `127.0.0.1`.
   verbinden één klik uit de lijst — met per contact of je verbonden bent en of
   daar iets live te horen is. Daarna verstuurt **Tailscale** bij
   een zip onder *Verzonden*, of **Via Tailscale versturen** bij een album, het
-  bestand rechtstreeks naar de andere Scanner. De ontvanger pakt het meteen
+  bestand rechtstreeks naar de andere DAWScanner. De ontvanger pakt het meteen
   uit — een project in de ontvangstmap, een album onder *Gedeeld met jou* — en
   zet het in de index; er hoeft niets gedownload te worden. De ontvanger
   luistert alleen op het Tailscale-adres, nooit op je wifi, en eist de sleutel
   uit de code. Beide apps moeten openstaan; Tailscale versleutelt het verkeer.
-  De eerste keer kan macOS vragen of Scanner inkomende verbindingen mag
+  De eerste keer kan macOS vragen of DAWScanner inkomende verbindingen mag
   aannemen — sta dat toe, anders komt er niets binnen.
 - **Live luisteren** in plaats van zippen: open een project en klik in **Dit
   project versturen** op **Deel live**. Zorg dat de verbinding beide kanten op
   staat (ieder plakt de code van de ander), want de luisteraar haalt de audio
-  bij jou op. De andere Scanner ziet het project dan
+  bij jou op. De andere DAWScanner ziet het project dan
   onder *Direct via Tailscale* staan met de renders en opnames erbij; één klik
   op een track en je hoort hem, zonder dat er een zip heen gaat en zonder dat
   er iets wordt opgeslagen. Je kiest per project wat je deelt, **×** trekt het
-  meteen in, en sluit je Scanner, dan is het weg. Alleen de renders en opnames
+  meteen in, en sluit je DAWScanner, dan is het weg. Alleen de renders en opnames
   gaan over de lijn — de samples van het project blijven thuis — en de andere
   kant kan niets anders van je schijf opvragen dan wat je zelf openzet. De
   andere computer moet openstaan: live is luisteren, geen kopie om te bewaren.
@@ -452,7 +452,7 @@ draait op `127.0.0.1`.
 python3 server.py --open
 ```
 
-Scanner vraagt **Python 3.10 of nieuwer** (getest met 3.12). Staat `python3`
+DAWScanner vraagt **Python 3.10 of nieuwer** (getest met 3.12). Staat `python3`
 op je Mac nog op 3.9, start dan met `python3.12 server.py`; anders stopt de
 app met een melding over de versie in plaats van een `TypeError`.
 
@@ -468,8 +468,8 @@ Standaard op <http://127.0.0.1:8765>. Opties:
 | `--window` | eigen venster in plaats van een browsertab |
 | `--no-window` | juist geen eigen venster (een pakket opent er standaard één) |
 
-De index staat standaard in `~/.local/share/flp-scanner/index.db` (of onder
-`$XDG_DATA_HOME`), en op Windows in `%LOCALAPPDATA%\flp-scanner\index.db`. Elke
+De index staat standaard in `~/.local/share/dawscanner/index.db` (of onder
+`$XDG_DATA_HOME`), en op Windows in `%LOCALAPPDATA%\dawscanner\index.db`. Elke
 laptop houdt zijn eigen index bij; de app leest de share alleen. De scanstatus en het scanlogboek staan naast die database
 (`index.db.scan.json` en `index.db.scan.log`).
 
@@ -501,7 +501,7 @@ database. Na een nieuwe scan, een herinstallatie of een verplaatste index komt
 alles dus weer op de juiste plek. Projecten die niet meer in de index staan
 worden overgeslagen en netjes geteld.
 
-Daarnaast maakt Scanur **automatisch een kopie van de index zelf**: bij het
+Daarnaast maakt DAWScanner **automatisch een kopie van de index zelf**: bij het
 starten, en daarna zodra de nieuwste kopie ouder is dan **een week**. Die
 kopieën staan in `backups/` naast `index.db`; **er blijft er één staan**: zodra
 de nieuwe kopie geschreven is, verdwijnt de vorige, zodat oude kopieën van een
@@ -531,19 +531,19 @@ migratie laat de oude index intact.
 Wil je liever zelf een kopie van het hele bestand maken:
 
 ```bash
-cp ~/.local/share/flp-scanner/index.db ~/flp-index-backup.db
+cp ~/.local/share/dawscanner/index.db ~/flp-index-backup.db
 ```
 
 ### Eerste keer
 
-De eerste keer opent Scanur zelf het welkomstvenster; dat kan niet worden
+De eerste keer opent DAWScanner zelf het welkomstvenster; dat kan niet worden
 weggeklikt voordat er een projectmap is gekozen. De verkenner opent daarbij
 meteen, zodat je in één keer toegang geeft tot de schijf of share. Die vraag
-komt daarna niet terug: Scanur bewaart dat de installatie is ingesteld.
+komt daarna niet terug: DAWScanner bewaart dat de installatie is ingesteld.
 
 1. Kies je projectmap met **Verkenner…**; je kunt het pad ook intypen,
    bijvoorbeeld `/mnt/laptop2/FL Projects`.
-2. Scanur controleert of de map leesbaar is. Pas daarna gaat **Opslaan en
+2. DAWScanner controleert of de map leesbaar is. Pas daarna gaat **Opslaan en
    scannen** verder; bij een grote share kan de eerste scan even duren, daarna
    is hij incrementeel.
 3. Later voeg je in **Instellingen** optioneel extra samplebibliotheken en
@@ -551,7 +551,7 @@ komt daarna niet terug: Scanur bewaart dat de installatie is ingesteld.
 
 Op macOS gebruikt **Verkenner…** de Verkenner-dialoog via `osascript` (aanwezig
 op elke Mac, geen installatie nodig); op Linux is `zenity` of `kdialog` nodig.
-Vindt Scanur geen enkele systeemkiezer, dan opent automatisch **Bladeren…** in
+Vindt DAWScanner geen enkele systeemkiezer, dan opent automatisch **Bladeren…** in
 de app.
 
 ### Toegang
@@ -562,7 +562,7 @@ toegang, niet gevonden, alleen-lezen voor de exportmap — en met **Ask again…
 start je dezelfde vraag als bij de eerste start: de verkenner opent in die map
 en macOS vraagt om toegang als dat nog niet gebeurd is.
 
-De stand wordt gemeten, niet onthouden. Scanur opent de map en leest het eerste
+De stand wordt gemeten, niet onthouden. DAWScanner opent de map en leest het eerste
 mapitem, precies wat de scanner doet; voor de exportmap schrijft hij een leeg
 bestand van nul bytes dat meteen weer weg is. Zo zie je meteen of een share
 geweigerd is in plaats van pas na een scan zonder treffers.
@@ -571,7 +571,7 @@ Eén ding kan de app niet meten: of macOS de vraag al dan niet gesteld heeft.
 Zeg je één keer **Nee**, dan komt dat venster niet terug — dat is een keuze van
 het systeem, niet van de app. Daarom staat eronder wat je dan doet: **Open
 System Settings** brengt je naar *Privacy en beveiliging → Bestanden en mappen*,
-waar je Scanur alsnog aanzet; voor een schijf waar macOS nooit naar vroeg is
+waar je DAWScanner alsnog aanzet; voor een schijf waar macOS nooit naar vroeg is
 **Volledige schijftoegang** de route. Op Windows en Linux staat er een uitleg in
 plaats van een knop.
 
@@ -586,7 +586,7 @@ het scanproces zelf afgebroken (bijvoorbeeld door het systeem af te sluiten),
 dan meldt de app **onderbroken** en kun je opnieuw starten. Kies je zelf
 **Afbreken**, dan meldt de app **gestopt** en blijft de index bruikbaar.
 
-Op een gedeelde Mac-schijf slaat Scanur de systeemmappen over: `~/Library`,
+Op een gedeelde Mac-schijf slaat DAWScanner de systeemmappen over: `~/Library`,
 `/Library`, `/System`, `/Applications` en de andere vaste mappen van een
 opstartschijf. Daar staan geen projecten in, en macOS geeft er via SMB vaak
 `Operation not permitted` op. Een projectmap die zelf `Library` heet blijft
@@ -596,7 +596,7 @@ mappen worden niet ingelopen.
 
 Is een share niet gemount, dan meldt de scan dat bovenaan en blijft de
 bestaande index staan. In de scanbalk verschijnt dan **Opnieuw verbinden**:
-Scanur koppelt een gvfs-share (SMB of SFTP) opnieuw via `gio mount` en start
+DAWScanner koppelt een gvfs-share (SMB of SFTP) opnieuw via `gio mount` en start
 daarna meteen de scan. Een gewone schijf die niet gemount is kan de app zonder
 beheerdersrechten niet koppelen; die koppel je in je bestandsbeheer en daarna
 klik je opnieuw op **Scan**.
@@ -636,7 +636,7 @@ kopieert alleen dat ene bestand, zonder losse mappen of dependencies.
 
 ```bash
 ./mkbundle.py "/mnt/laptop2/FL Projects"          # pad naar de map
-./mkbundle.py . --name "Scanner" --version 0.1.0 --gui-app
+./mkbundle.py . --name "DAWScanner" --version 0.1.0 --gui-app
 ```
 
 Zonder pad opent een zenity-mappenkiezer (als zenity geïnstalleerd is); met een
@@ -681,12 +681,12 @@ die doelmap overgeslagen. Persoonlijke app-status gaat nooit mee: `index.db`,
 `*.db-wal`, `*.db-shm`, `*.scan.json`, `*.scan.log`, `*.sqlite` en `.env`
 worden uit het pakket geweerd. Een `.env.example` mag wel mee. Je
 projectmappen, favorieten en beoordelingen staan dus niet in de installer;
-Scanur gebruikt na installatie de index in `~/.local/share/flp-scanner/`.
+DAWScanner gebruikt na installatie de index in `~/.local/share/dawscanner/`.
 
 Let op: het pakket installeert in `<prefix>/share/<slug>`. Kies een slug die
 niet botst met de map waarin je app zelf data bewaart — de scanner bewaart zijn
-index in `~/.local/share/flp-scanner/`, dus de meegeleverde bundel gebruikt de
-slug `flp-scanner-app` en laat die index met rust.
+index in `~/.local/share/dawscanner/`, dus de meegeleverde bundel gebruikt de
+slug `dawscanner-app` en laat die index met rust.
 
 ## Een .dmg voor macOS en een .exe voor Windows
 
@@ -703,8 +703,8 @@ Wat er in `dist/` komt:
 
 | Platform | Resultaat |
 | --- | --- |
-| macOS | `Scanner.app` en `Scanner-macOS-universal.dmg` |
-| Windows | `Scanner-32bit.exe` of `Scanner-64bit.exe` |
+| macOS | `DAWScanner.app` en `DAWScanner-macOS-universal.dmg` |
+| Windows | `DAWScanner-32bit.exe` of `DAWScanner-64bit.exe` |
 
 **Eén dmg voor elke Mac.** Een M2 en een M4 zijn beide Apple Silicon (arm64),
 dus dezelfde app werkt op allebei. Is de Python waarmee je bouwt voor beide
@@ -737,7 +737,7 @@ WebKitGTK via PyGObject, die Ubuntu 24.04 en Linux Mint zelf leveren
 `Recommends` en niet in `Depends`, dus zonder die pakketten start de app gewoon
 en opent hij de pagina in de browser, met de reden in het log. Vanuit het menu
 komt de pagina in een venster van 1280×860 (minimaal 900×600) met het
-Scanur-icoon en een eigen WebKit-opslagmap, zodat thema en instellingen blijven
+DAWScanner-icoon en een eigen WebKit-opslagmap, zodat thema en instellingen blijven
 staan. Draait de service al op 127.0.0.1:8765, dan toont het venster dat adres
 in plaats van een tweede server te beginnen; het venster opent dus altijd in je
 eigen sessie en nooit vanuit de service.
@@ -761,13 +761,13 @@ maar komt hij via internet of AirDrop ergens anders binnen, dan houdt Gatekeeper
 hem tegen. Rechtsklik op de app en kies **Open**, of haal het label weg:
 
 ```bash
-xattr -dr com.apple.quarantine "/Applications/Scanner.app"
+xattr -dr com.apple.quarantine "/Applications/DAWScanner.app"
 ```
 
 **De .exe bouwen.** Het gewone adres is een Windows-pc: PyInstaller neemt de
 Python van dat systeem mee en bouwt niet over platforms heen. Draai het script
-daar met 64-bits Python voor `Scanner-64bit.exe`, of met 32-bits Python voor
-`Scanner-32bit.exe`; de bits van de gebruikte Python komen in de
+daar met 64-bits Python voor `DAWScanner-64bit.exe`, of met 32-bits Python voor
+`DAWScanner-32bit.exe`; de bits van de gebruikte Python komen in de
 bestandsnaam. De app zelf werkt op Python 3.10 en hoger.
 
 Vanaf een Mac kan het ook, met Wine. Zo is de 64-bits versie in deze repo
@@ -777,7 +777,7 @@ gebouwd: een eigen Wine-omgeving met een 64-bits Windows-Python erin (de
 `get-pip.py`, en dan:
 
 ```bash
-export WINEPREFIX="$HOME/.wine-scanur-build"
+export WINEPREFIX="$HOME/.wine-dawscanner-build"
 wine 'C:\PyEmb\python.exe' mkapp.py --target windows --version 1.4.0
 ```
 
@@ -806,7 +806,7 @@ macOS).
 
 Eén bestand, geen installatieprogramma en geen beheerdersrechten:
 
-1. Kopieer `Scanner-64bit.exe` naar die pc (USB-stick, netwerk, mail).
+1. Kopieer `DAWScanner-64bit.exe` naar die pc (USB-stick, netwerk, mail).
 2. Dubbelklik. Windows SmartScreen zegt de eerste keer dat het scherm heeft
    tegengehouden: kies **Meer informatie → Toch uitvoeren**. De app is niet met
    een code-signing-certificaat ondertekend, dus die vraag komt bij elke nieuwe
@@ -817,16 +817,16 @@ Eén bestand, geen installatieprogramma en geen beheerdersrechten:
 Ontbreekt **WebView2** (op een uitgeklede of heel oude Windows-installatie), dan
 vraagt de app eerst of hij het zelf mag installeren; zeg je ja, dan regelt hij
 dat en start hij daarna door. Zeg je nee, of lukt het niet (bijvoorbeeld zonder
-internet), dan komt er geen venster en staat in `Scanner.log` precies wat er
+internet), dan komt er geen venster en staat in `DAWScanner.log` precies wat er
 misging, met de reden van de mislukte installatie erbij. Zegt het rapport iets
 anders, stuur dan het hele blok door — daar staat alles in wat nodig is om het
 op te lossen.
 
-De index, de instellingen en het logboek staan in `%LOCALAPPDATA%\flp-scanner\`
-(`index.db`, `index.db.scan.json`, `Scanner.log`). De app zelf staat nergens
+De index, de instellingen en het logboek staan in `%LOCALAPPDATA%\dawscanner\`
+(`index.db`, `index.db.scan.json`, `DAWScanner.log`). De app zelf staat nergens
 anders: je kunt het bestand verplaatsen of weggooien zonder die map aan te
 raken, en een nieuwe versie eroverheen zetten laat je index staan. Start hij
-niet op, kijk dan in `Scanner.log` — een venster-app heeft geen console,
+niet op, kijk dan in `DAWScanner.log` — een venster-app heeft geen console,
 dus daar staat wat er misging.
 
 Twee dingen die alleen Windows raken: een mappenkiezer van het bureaublad is er
@@ -968,12 +968,12 @@ Windows-tests van `mkapp.py` draaien zonder PyInstaller.
 - Een contactkaart is een `.vcf`, geen synchronisatie: je telefoon voegt de
   kaarten toe als je het bestand opent of naar jezelf mailt. De app stuurt zelf
   geen e-mail.
-- Direct delen via Tailscale werkt alleen zolang beide Scanners openstaan en
+- Direct delen via Tailscale werkt alleen zolang beide DAWScanners openstaan en
   Tailscale op beide computers aan staat. De ontvanger luistert op zijn
   Tailscale-adres (poort 8791, of het eerstvolgende vrije nummer); de code
   bevat dat adres en die poort. De sleutel in de code is een geheim: deel hem
   alleen met de persoon die je vertrouwt. Er gaat niets via een server van
-  Scanner of een derde partij.
+  DAWScanner of een derde partij.
 
 ## Structuur
 

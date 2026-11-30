@@ -203,7 +203,7 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(os.path.basename(first["delivered"]), "J Jordan- Haters - raw.wav")
         second = self.finish(render, {"raw": True})
         self.assertEqual(os.path.basename(second["delivered"]), "J Jordan- Haters - raw (2).wav")
-        self.assertTrue(os.path.isfile(render))  # Scanners eigen render blijft voor de speler
+        self.assertTrue(os.path.isfile(render))  # de eigen render van DAWScanner blijft voor de speler
 
     def test_separate_tracks_go_into_their_own_folder(self):
         folder = os.path.join(self.tmp.name, "7-tracks-fx")

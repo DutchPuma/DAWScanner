@@ -234,7 +234,7 @@
       restore();
     } else {
       state.lang = "nl";
-      if (window.SCANNER_NL) load(window.SCANNER_NL);
+      if (window.DAWSCANNER_NL) load(window.DAWSCANNER_NL);
       translateTree(document.body);
       document.title = "DAWScanner";
     }

@@ -1,6 +1,6 @@
-"""Direct een zip naar een andere Scanner sturen, over Tailscale.
+"""Direct een zip naar een andere DAWScanner sturen, over Tailscale.
 
-Geen cloud en geen account: de ene Scanner stuurt de zip rechtstreeks naar de
+Geen cloud en geen account: de ene DAWScanner stuurt de zip rechtstreeks naar de
 andere over het Tailscale-netwerk (WireGuard versleutelt het verkeer). De
 ontvanger luistert alleen op zijn eigen Tailscale-adres, nooit op alle
 interfaces, en eist het geheim dat in de uitwisselcode zit. Zonder dat geheim
@@ -41,8 +41,8 @@ import delivery
 
 DEFAULT_PORT = 8791
 PORT_SPAN = 10
-TOKEN_HEADER = "X-Scanner-Peer"
-KIND_HEADER = "X-Scanner-Kind"
+TOKEN_HEADER = "X-DAWScanner-Peer"
+KIND_HEADER = "X-DAWScanner-Kind"
 MAX_BYTES = 64 * 1024 ** 3
 CHUNK = 1024 * 1024
 PING_TIMEOUT = 5.0
@@ -61,7 +61,7 @@ _HOSTNAME = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
 
 
 class PeerError(ValueError):
-    """Iets aan de code, het netwerk of de andere Scanner klopt niet."""
+    """Iets aan de code, het netwerk of de andere DAWScanner klopt niet."""
 
 
 def _tailscale_binary() -> str | None:
@@ -128,7 +128,7 @@ def detect(timeout: float = 4.0) -> dict:
     als het niet lukt. De CLI is de betrouwbaarste bron (die weet ook de naam
     die andere computers zien); zonder CLI kijken we naar de interfaces.
     """
-    host = socket.gethostname().split(".")[0] or "Scanner"
+    host = socket.gethostname().split(".")[0] or "DAWScanner"
     binary = _tailscale_binary()
     if binary:
         try:
@@ -175,18 +175,18 @@ def _is_tailscale(value: str) -> bool:
 
 
 def parse_code(text: str) -> tuple[str, int, str]:
-    """Lees ``adres:poort:geheim`` en controleer dat het een Scanner-code is."""
+    """Lees ``adres:poort:geheim`` en controleer dat het een DAWScanner-code is."""
     code = str(text or "").strip()
-    if code.startswith("scanner://"):
-        code = code[len("scanner://"):]
+    if code.startswith("dawscanner://"):
+        code = code[len("dawscanner://"):]
     if code.startswith("//"):
         code = code[2:]
     parts = code.rsplit(":", 2)
     if len(parts) != 3:
-        raise PeerError("That is not a Scanner code (it looks like 100.x.x.x:8791:abc123).")
+        raise PeerError("That is not a DAWScanner code (it looks like 100.x.x.x:8791:abc123).")
     host, port_text, token = (part.strip() for part in parts)
     if not host or any(char in host for char in " /\\@?#"):
-        raise PeerError("That is not a Scanner code (the address is missing or invalid).")
+        raise PeerError("That is not a DAWScanner code (the address is missing or invalid).")
     if _IPV4.match(host):
         try:
             address = ipaddress.ip_address(host)
@@ -199,11 +199,11 @@ def parse_code(text: str) -> tuple[str, int, str]:
     try:
         port = int(port_text)
     except ValueError:
-        raise PeerError("That is not a Scanner code (the port is missing).") from None
+        raise PeerError("That is not a DAWScanner code (the port is missing).") from None
     if not 1 <= port <= 65535:
         raise PeerError("That port number is not valid.")
     if len(token) < 16 or not re.match(r"^[A-Za-z0-9_-]+$", token):
-        raise PeerError("That is not a Scanner code (the key is missing or too short).")
+        raise PeerError("That is not a DAWScanner code (the key is missing or too short).")
     return host, port, token
 
 
@@ -248,7 +248,7 @@ class _PeerServer(ThreadingHTTPServer):
 
 
 class _PeerHandler(BaseHTTPRequestHandler):
-    server_version = "ScannerPeer/1.0"
+    server_version = "DAWScannerPeer/1.0"
     protocol_version = "HTTP/1.1"
 
     @property
@@ -286,12 +286,12 @@ class _PeerHandler(BaseHTTPRequestHandler):
         parts = [part for part in urlparse(self.path).path.strip("/").split("/") if part]
         if parts == ["api", "peer", "index"]:
             if not self._token_ok():
-                return self._json({"error": "this Scanner does not accept that code"}, 403)
+                return self._json({"error": "this DAWScanner does not accept that code"}, 403)
             return self._json(self.share.index_payload())
         if parts[:3] != ["api", "peer", "live"]:
             return self._json({"error": "not found"}, 404)
         if not self._token_ok():
-            return self._json({"error": "this Scanner does not accept that code"}, 403)
+            return self._json({"error": "this DAWScanner does not accept that code"}, 403)
         if len(parts) == 3:
             return self._json({"ok": True, "live": self.share.live_list()})
         record = self.share.live_get(parts[3])
@@ -371,7 +371,7 @@ class _PeerHandler(BaseHTTPRequestHandler):
         if path not in ("/api/peer/ping", "/api/peer/receive"):
             return self._json({"error": "not found"}, 404)
         if not self._token_ok():
-            return self._json({"error": "this Scanner does not accept that code"}, 403)
+            return self._json({"error": "this DAWScanner does not accept that code"}, 403)
         if path == "/api/peer/ping":
             length = self.headers.get("Content-Length")
             if length and length != "0":
@@ -397,7 +397,7 @@ class _PeerHandler(BaseHTTPRequestHandler):
             return self._json({"error": "there is no file in this request"}, 400)
         if length > MAX_BYTES:
             return self._json({"error": "this file is too big to accept"}, 413)
-        handle, temp = tempfile.mkstemp(prefix="scanner-peer-", suffix=".zip")
+        handle, temp = tempfile.mkstemp(prefix="dawscanner-peer-", suffix=".zip")
         os.close(handle)
         try:
             remaining = length
@@ -411,7 +411,7 @@ class _PeerHandler(BaseHTTPRequestHandler):
             try:
                 with open(temp, "rb") as probe:
                     if probe.read(2) != b"PK":
-                        return self._json({"error": "this is not a zip Scanner can open"}, 400)
+                        return self._json({"error": "this is not a zip DAWScanner can open"}, 400)
                 kind = self._kind(temp)
                 if kind == "album":
                     result = self.share.receive_album(temp)
@@ -455,7 +455,7 @@ class _PeerHandler(BaseHTTPRequestHandler):
 
 
 class PeerShare:
-    """De ontvanger op dit adres en de verbinding met de andere Scanner."""
+    """De ontvanger op dit adres en de verbinding met de andere DAWScanner."""
 
     def __init__(self, db_path: str, receive_project, receive_album, display_name=None,
                  index_provider=None):
@@ -487,7 +487,7 @@ class PeerShare:
 
     # -- eigen gegevens ----------------------------------------------------
     def index_payload(self) -> dict:
-        """De catalogus van deze bibliotheek voor de andere Scanner.
+        """De catalogus van deze bibliotheek voor de andere DAWScanner.
 
         Alleen gegevens die de lijst nodig heeft; de bestanden en de paden
         blijven op deze computer.
@@ -501,10 +501,10 @@ class PeerShare:
                 "at": int(time.time())}
 
     def pull_index(self, timeout: float = 30.0) -> dict:
-        """Haal de catalogus van de verbonden Scanner op."""
+        """Haal de catalogus van de verbonden DAWScanner op."""
         peer = self._peer()
         if peer is None:
-            raise PeerError("connect a Scanner first (paste their code under Direct via Tailscale)")
+            raise PeerError("connect a DAWScanner first (paste their code under Direct via Tailscale)")
         code = str((self._state.get("peer") or {}).get("code") or "")
         host, port, token = parse_code(code)
         data = self._get(host, port, token, "/api/peer/index", timeout=timeout)
@@ -658,7 +658,7 @@ class PeerShare:
                     continue
                 server.share = self
                 thread = threading.Thread(target=server.serve_forever,
-                                          name="scanner-peer", daemon=True)
+                                          name="dawscanner-peer", daemon=True)
                 thread.start()
                 self._server = server
                 self._thread = thread
@@ -726,7 +726,7 @@ class PeerShare:
         peer = self._state.get("peer")
         if not isinstance(peer, dict) or not peer.get("code"):
             return None
-        return {"name": str(peer.get("name") or "the other Scanner"),
+        return {"name": str(peer.get("name") or "the other DAWScanner"),
                 "host": str(peer.get("host") or ""),
                 "port": int(peer.get("port") or 0)}
 
@@ -758,14 +758,14 @@ class PeerShare:
     def ping(self, code: str, timeout: float = PING_TIMEOUT) -> dict:
         host, port, token = parse_code(code)
         data = self._request(host, port, token, "/api/peer/ping", b"", timeout=timeout)
-        name = str(data.get("name") or "the other Scanner")[:80]
+        name = str(data.get("name") or "the other DAWScanner")[:80]
         return {"name": name, "host": host, "port": port, "token": token}
 
     def connected_peer(self) -> dict | None:
         return self._peer()
 
     def peer_reachable(self, max_age: float = 10.0) -> dict:
-        """Antwoordt de andere Scanner nu echt?
+        """Antwoordt de andere DAWScanner nu echt?
 
         De kaart zei altijd "connected" zolang er een code bewaard was, ook als
         de andere computer dicht was. Dit klopt op met een korte ping en
@@ -775,7 +775,7 @@ class PeerShare:
         peer = self._peer()
         if peer is None:
             return {"reachable": False, "name": "", "host": "",
-                    "reason": "no Scanner connected", "at": int(time.time())}
+                    "reason": "no DAWScanner connected", "at": int(time.time())}
         with self._lock:
             cached = self._reach
             if cached and time.time() - cached[0] < max_age:
@@ -793,10 +793,10 @@ class PeerShare:
         return result
 
     def reachable_code(self, code: str, max_age: float = 20.0) -> dict:
-        """Antwoordt de Scanner achter deze bewaarde code nu echt?
+        """Antwoordt de DAWScanner achter deze bewaarde code nu echt?
 
         Hetzelfde als :meth:`peer_reachable`, maar voor een contact waarmee je
-        niet verbonden bent: het boekje laat zo per persoon zien of zijn Scanner
+        niet verbonden bent: het boekje laat zo per persoon zien of zijn DAWScanner
         openstaat voordat je iets stuurt.
         """
         clean = str(code or "").strip()
@@ -817,7 +817,7 @@ class PeerShare:
 
     # -- live kijken naar de andere kant ---------------------------------
     def live_remote(self, max_age: float = LIVE_CACHE_SECONDS) -> dict:
-        """Wat de verbonden Scanner live deelt.
+        """Wat de verbonden DAWScanner live deelt.
 
         De pagina polt dit, dus het antwoord wordt heel even onthouden; met
         ``max_age=0`` vraag je het meteen opnieuw (na het intrekken van een
@@ -826,7 +826,7 @@ class PeerShare:
         peer = self._peer()
         if peer is None:
             return {"ok": False, "name": "", "items": [],
-                    "reason": "no Scanner connected"}
+                    "reason": "no DAWScanner connected"}
         with self._lock:
             cached = self._live_cache
             if cached and max_age > 0 and time.time() - cached[0] < max_age:
@@ -846,14 +846,14 @@ class PeerShare:
 
     def live_open(self, share_id: str, index: int, range_header: str = "",
                   timeout: float = 30.0):
-        """Open één live track bij de andere Scanner.
+        """Open één live track bij de andere DAWScanner.
 
         Geeft ``(connection, response)`` terug; de aanroeper leest en sluit
         beide. De aanvraag gaat met hetzelfde geheim als de rest.
         """
         peer = self._peer()
         if peer is None:
-            raise PeerError("no Scanner is connected")
+            raise PeerError("no DAWScanner is connected")
         code = str((self._state.get("peer") or {}).get("code") or "")
         host, port, token = parse_code(code)
         try:
@@ -871,11 +871,11 @@ class PeerShare:
         except ConnectionRefusedError:
             conn.close()
             raise PeerError(
-                f"{host} refuses the connection. Is Scanner open there, with Tailscale on?"
+                f"{host} refuses the connection. Is DAWScanner open there, with Tailscale on?"
             ) from None
         except socket.timeout:
             conn.close()
-            raise PeerError("the other Scanner did not answer in time") from None
+            raise PeerError("the other DAWScanner did not answer in time") from None
         except OSError as exc:
             conn.close()
             raise PeerError(f"could not reach {host}: {exc.strerror or exc}") from None
@@ -888,7 +888,7 @@ class PeerShare:
                 message = str(data.get("error") or "") if isinstance(data, dict) else ""
             except (UnicodeDecodeError, ValueError):
                 message = ""
-            raise PeerError(message or f"the other Scanner could not send this track (HTTP {response.status})")
+            raise PeerError(message or f"the other DAWScanner could not send this track (HTTP {response.status})")
         return conn, response
 
     def _get(self, host: str, port: int, token: str, path: str, timeout: float) -> dict:
@@ -901,10 +901,10 @@ class PeerShare:
                 status = response.status
             except ConnectionRefusedError:
                 raise PeerError(
-                    f"{host} refuses the connection. Is Scanner open there, with Tailscale on?"
+                    f"{host} refuses the connection. Is DAWScanner open there, with Tailscale on?"
                 ) from None
             except socket.timeout:
-                raise PeerError("the other Scanner did not answer in time") from None
+                raise PeerError("the other DAWScanner did not answer in time") from None
             except OSError as exc:
                 raise PeerError(f"could not reach {host}: {exc.strerror or exc}") from None
         finally:
@@ -912,10 +912,10 @@ class PeerShare:
         try:
             data = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, ValueError):
-            raise PeerError(f"the other Scanner answered strangely (HTTP {status})") from None
+            raise PeerError(f"the other DAWScanner answered strangely (HTTP {status})") from None
         if status != 200 or not isinstance(data, dict):
             message = data.get("error") if isinstance(data, dict) else ""
-            raise PeerError(str(message or f"the other Scanner refused this request (HTTP {status})"))
+            raise PeerError(str(message or f"the other DAWScanner refused this request (HTTP {status})"))
         return data
 
     def connect(self, code: str) -> dict:
@@ -945,14 +945,14 @@ class PeerShare:
         return self.status()
 
     def send(self, zip_path: str, kind: str = "", progress=None, cancel=None) -> dict:
-        """Stuur één zip naar de verbonden Scanner en geef zijn antwoord terug.
+        """Stuur één zip naar de verbonden DAWScanner en geef zijn antwoord terug.
 
         ``progress(sent, total)`` wordt per blok aangeroepen en ``cancel`` is een
         ``threading.Event`` waarmee de verzending halverwege stopt.
         """
         peer = self._state.get("peer")
         if not isinstance(peer, dict) or not peer.get("code"):
-            raise PeerError("connect a Scanner first (paste their code under Direct via Tailscale)")
+            raise PeerError("connect a DAWScanner first (paste their code under Direct via Tailscale)")
         path = os.path.realpath(os.path.expanduser(str(zip_path or "")))
         if not os.path.isfile(path) or not path.lower().endswith(".zip"):
             raise PeerError("that zip is not on this disk (any more)")
@@ -962,7 +962,7 @@ class PeerShare:
         if size > MAX_BYTES:
             raise PeerError(f"this zip is too big to send ({delivery.fmt_bytes(size)})")
         host, port, token = parse_code(str(peer.get("code") or ""))
-        name = str(peer.get("name") or "the other Scanner")
+        name = str(peer.get("name") or "the other DAWScanner")
         data = self._send_file(host, port, token, path, size, kind,
                                progress=progress, cancel=cancel)
         return {
@@ -1002,10 +1002,10 @@ class PeerShare:
                 status = response.status
             except ConnectionRefusedError:
                 raise PeerError(
-                    f"{host} refuses the connection. Is Scanner open there, with Tailscale on?"
+                    f"{host} refuses the connection. Is DAWScanner open there, with Tailscale on?"
                 ) from None
             except socket.timeout:
-                raise PeerError("the other Scanner did not answer in time") from None
+                raise PeerError("the other DAWScanner did not answer in time") from None
             except OSError as exc:
                 raise PeerError(f"could not reach {host}: {exc.strerror or exc}") from None
         finally:
@@ -1013,10 +1013,10 @@ class PeerShare:
         try:
             data = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, ValueError):
-            raise PeerError(f"the other Scanner answered strangely (HTTP {status})") from None
+            raise PeerError(f"the other DAWScanner answered strangely (HTTP {status})") from None
         if status != 200 or not isinstance(data, dict) or not data.get("ok"):
             message = data.get("error") if isinstance(data, dict) else ""
-            raise PeerError(str(message or f"the other Scanner refused this zip (HTTP {status})"))
+            raise PeerError(str(message or f"the other DAWScanner refused this zip (HTTP {status})"))
         return data
 
     def _request(self, host: str, port: int, token: str, path: str,
@@ -1034,10 +1034,10 @@ class PeerShare:
                 status = response.status
             except ConnectionRefusedError:
                 raise PeerError(
-                    f"{host} refuses the connection. Is Scanner open there, with Tailscale on?"
+                    f"{host} refuses the connection. Is DAWScanner open there, with Tailscale on?"
                 ) from None
             except socket.timeout:
-                raise PeerError("the other Scanner did not answer in time") from None
+                raise PeerError("the other DAWScanner did not answer in time") from None
             except OSError as exc:
                 raise PeerError(f"could not reach {host}: {exc.strerror or exc}") from None
         finally:
@@ -1045,8 +1045,8 @@ class PeerShare:
         try:
             data = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, ValueError):
-            raise PeerError(f"the other Scanner answered strangely (HTTP {status})") from None
+            raise PeerError(f"the other DAWScanner answered strangely (HTTP {status})") from None
         if status != 200 or not isinstance(data, dict) or not data.get("ok"):
             message = data.get("error") if isinstance(data, dict) else ""
-            raise PeerError(str(message or f"the other Scanner refused the connection (HTTP {status})"))
+            raise PeerError(str(message or f"the other DAWScanner refused the connection (HTTP {status})"))
         return data

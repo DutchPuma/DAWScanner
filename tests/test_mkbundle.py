@@ -144,8 +144,8 @@ class BundleTests(unittest.TestCase):
         self.assertFalse(desktop.exists())
 
     def test_update_and_uninstall_keep_app_data(self):
-        self.build(slug="flp-scanner-app")
-        index = self.data_home / "flp-scanner" / "index.db"
+        self.build(slug="dawscanner-app")
+        index = self.data_home / "dawscanner" / "index.db"
         index.parent.mkdir(parents=True)
         index.write_text("gescande projecten")
 
@@ -155,7 +155,7 @@ class BundleTests(unittest.TestCase):
 
         removed = self.run_bundle("--uninstall", "--prefix", str(self.prefix))
         self.assertEqual(removed.returncode, 0, removed.stderr)
-        self.assertFalse((self.prefix / "share" / "flp-scanner-app").exists())
+        self.assertFalse((self.prefix / "share" / "dawscanner-app").exists())
         self.assertEqual(index.read_text(), "gescande projecten")
 
     def test_data_only_bundle_installs_without_launcher(self):

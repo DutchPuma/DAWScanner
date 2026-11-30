@@ -162,7 +162,7 @@ class ServerTests(unittest.TestCase):
     def test_static_ui_and_security_headers(self):
         status, headers, body = self.request("GET", "/")
         self.assertEqual(status, 200)
-        self.assertIn("Scanner", body.decode())
+        self.assertIn("DAWScanner", body.decode())
         self.assertIn("text/html", headers["Content-Type"])
         self.assertEqual(headers["X-Content-Type-Options"], "nosniff")
         status, headers, body = self.request("GET", "/style.css")
@@ -304,7 +304,7 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("attachment", headers["Content-Disposition"])
         backup = json.loads(body)
-        self.assertEqual(backup["app"], "Scanner")
+        self.assertEqual(backup["app"], "DAWScanner")
         self.assertEqual(len(backup["projects"]), 1)
 
         self.request("POST", f"/api/projects/{project_id}/favorite", {"value": False})
@@ -2056,7 +2056,7 @@ class DeliveryApiTests(unittest.TestCase):
         status, headers, body = self.request("GET", "/api/contacts/vcf")
 
         self.assertEqual(status, 200, body)
-        self.assertIn("scanner-contacts.vcf", headers["Content-Disposition"])
+        self.assertIn("dawscanner-contacts.vcf", headers["Content-Disposition"])
         self.assertEqual(body.decode("utf-8").count("BEGIN:VCARD"), 2)
 
     def test_an_empty_card_list_still_downloads_a_file(self):
@@ -2090,7 +2090,7 @@ class DeliveryApiTests(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(self.export, "Send Track.zip")))
         with zipfile.ZipFile(result["path"]) as archive:
             self.assertEqual(sorted(archive.namelist()),
-                             ["Send Track.flp", "Send Track.mp3", "scanner-share.json"])
+                             ["Send Track.flp", "Send Track.mp3", "dawscanner-share.json"])
             self.assertGreater(archive.getinfo("Send Track.flp").file_size, 0)
 
     def test_export_can_include_the_samples(self):
@@ -2100,7 +2100,7 @@ class DeliveryApiTests(unittest.TestCase):
         self.assertEqual(status, 200, body)
         with zipfile.ZipFile(json.loads(body)["path"]) as archive:
             self.assertEqual(sorted(archive.namelist()),
-                             ["Samples/kick.wav", "Samples/snare.wav", "Send Track.flp", "scanner-share.json"])
+                             ["Samples/kick.wav", "Samples/snare.wav", "Send Track.flp", "dawscanner-share.json"])
 
     def test_export_without_an_export_folder_is_refused(self):
         status, _, body = self.request("POST", f"/api/projects/{self.project_id()}/export",
@@ -2271,7 +2271,7 @@ class WindowedLogTests(unittest.TestCase):
         self.addCleanup(lambda: [os.dup2(fd, number) for number, fd in zip((1, 2), saved)])
 
         with tempfile.TemporaryDirectory() as tmp:
-            path = os.path.join(tmp, "Scanner.log")
+            path = os.path.join(tmp, "DAWScanner.log")
             with mock.patch.object(server_module.sys, "frozen", True, create=True), \
                  mock.patch.object(server_module.sys, "stdout", None), \
                  mock.patch.object(server_module.sys, "stderr", None):
@@ -2284,7 +2284,7 @@ class WindowedLogTests(unittest.TestCase):
             with open(path, encoding="utf-8", errors="replace") as handle:
                 text = handle.read()
 
-        self.assertIn("Scanner started", text)
+        self.assertIn("DAWScanner started", text)
         self.assertIn("hallo uit een venster-app", text)
 
 
@@ -2341,7 +2341,7 @@ if __name__ == "__main__":
 
 
 class CrossSiteTests(unittest.TestCase):
-    """Een andere website mag niets veranderen in Scanur.
+    """Een andere website mag niets veranderen in DAWScanner.
 
     De server draait op een vaste poort. Zonder deze controles kon elke pagina
     in de browser met een text/plain-POST (geen CORS-preflight) de prullenbak
@@ -2561,7 +2561,7 @@ class EngineRenderApiTests(unittest.TestCase):
 
 
 class ReceiveShareApiTests(unittest.TestCase):
-    """Een Scanner-zip van iemand anders: uitpakken, scannen, samples gekoppeld."""
+    """Een DAWScanner-zip van iemand anders: uitpakken, scannen, samples gekoppeld."""
 
     setUp = CleanupApiTests.setUp
     _stop = CleanupApiTests._stop

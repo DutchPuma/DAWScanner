@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scanner - local web app around the SQLite project index.
+"""DAWScanner - local web app around the SQLite project index.
 
 Usage:
     python3 server.py                 # http://127.0.0.1:8765
@@ -35,7 +35,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 # onduidelijke TypeError diep in een module. Liever meteen zeggen wat er nodig is.
 if sys.version_info < (3, 10):
     raise SystemExit(
-        "Scanner needs Python 3.10 or newer; this is Python %d.%d. "
+        "DAWScanner needs Python 3.10 or newer; this is Python %d.%d. "
         "Start it with python3.12 server.py." % sys.version_info[:2]
     )
 
@@ -389,7 +389,7 @@ def socket_hostname() -> str:
 
 
 def open_external(url: str) -> None:
-    """Open een adres in de gewone browser (niet in het Scanner-venster)."""
+    """Open een adres in de gewone browser (niet in het DAWScanner-venster)."""
     try:
         if sys.platform == "darwin":
             subprocess.Popen(["open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -531,7 +531,7 @@ def mac_folder_command(title: str, start: str) -> list[str]:
     return ["osascript", "-e", script + ")"]
 
 
-ZIP_PICKER_TITLE = "Open a shared Scanner project (.zip)"
+ZIP_PICKER_TITLE = "Open a shared DAWScanner project (.zip)"
 
 
 def mac_file_command(title: str, types: tuple[str, ...] = AUDIO_PICKER_TYPES) -> list[str]:
@@ -892,7 +892,7 @@ class App:
         return dict(row) if row else None
 
     def _render_samples(self, project: dict) -> dict:
-        """De samplepaden die Scanner al vond of koppelde, per kanaal.
+        """De samplepaden die DAWScanner al vond of koppelde, per kanaal.
 
         Voor Logic: {bestandsnaam: pad} van de audiobestanden op de tijdlijn.
         """
@@ -1036,8 +1036,8 @@ class App:
     def reveal_render(self, project_id: int) -> dict:
         """Toon de map met losse sporen (of de render) van een job in Finder/Verkenner."""
         job = self.renders.status(project_id)
-        # Eerst de kopie in je eigen map (die Scanner er zelf neerzette), anders
-        # de render in Scanners eigen map. Nooit een pad van buitenaf.
+        # Eerst de kopie in je eigen map (die DAWScanner er zelf neerzette), anders
+        # de render in de eigen map van DAWScanner. Nooit een pad van buitenaf.
         delivered = job.get("delivered") or ""
         if delivered and os.path.exists(delivered):
             real = os.path.realpath(delivered)
@@ -1653,7 +1653,7 @@ class App:
         with self.session() as conn:
             data = indexer.list_contacts(conn)["contacts"]
         if contact_id is None:
-            return indexer.vcards_text(data), "scanner-contacts.vcf"
+            return indexer.vcards_text(data), "dawscanner-contacts.vcf"
         match = [contact for contact in data if contact["id"] == contact_id]
         if not match:
             return None
@@ -1919,7 +1919,7 @@ class App:
                 "table{border-collapse:collapse;width:100%}td,th{padding:8px;border-bottom:1px solid #333;"
                 "text-align:left;vertical-align:top}small{color:#888}.warn{color:#e0a030}"
                 ".none{color:#777}</style>"
-                f"<h1>{escape(name)}</h1><p>{len(rows)} projects · exported by Scanner</p>"
+                f"<h1>{escape(name)}</h1><p>{len(rows)} projects · exported by DAWScanner</p>"
                 "<table><thead><tr><th>Project</th><th>BPM</th><th>Kind</th><th>Label</th>"
                 "<th>Samples</th><th>Render</th></tr></thead><tbody>"
                 + "".join(items) + "</tbody></table>"
@@ -2073,7 +2073,7 @@ class App:
 
         De browser mag een bestandsveld niet zelf vullen; daarom staat de zip in
         de Finder geselecteerd en kan hij direct naar de pagina gesleept worden.
-        Waar Safari of Chrome het toestaat, vult Scanner ook het "Email to"-veld
+        Waar Safari of Chrome het toestaat, vult DAWScanner ook het "Email to"-veld
         alvast in.
         """
         path = self.export_zip_path(payload)
@@ -2106,7 +2106,7 @@ class App:
         return {"ok": True, "path": export_dir}
 
     def open_render_folder(self) -> dict:
-        """Open de map waar je renders heen gaan: je eigen keuze, anders Scanners eigen map."""
+        """Open de map waar je renders heen gaan: je eigen keuze, anders de eigen map van DAWScanner."""
         folder = self._render_dest() or render_jobs.render_dir(self.db_path)
         os.makedirs(folder, exist_ok=True)
         if not os.path.isdir(folder):
@@ -2279,7 +2279,7 @@ class App:
         """Pak een ontvangen muziekzip uit en zet hem als pakket in de index.
 
         Dezelfde weg voor een zip die je zelf opent en voor een pakket dat een
-        andere Scanner over Tailscale stuurt; die roept dit rechtstreeks aan.
+        andere DAWScanner over Tailscale stuurt; die roept dit rechtstreeks aan.
         """
         result = albums.receive(zip_path, os.path.join(self.inbox_dir(), "Albums"))
         with self.session() as conn:
@@ -2496,7 +2496,7 @@ class App:
         """De contacten waar een Tailscale-code bij staat.
 
         Eén adresboek voor alles: de kaart die je voor leveringen gebruikt,
-        wijst ook de weg naar de andere Scanner.
+        wijst ook de weg naar de andere DAWScanner.
         """
         with self.session() as conn:
             return indexer.contacts_with_peer(conn)
@@ -2515,12 +2515,12 @@ class App:
         return self._peer_status()
 
     def _peer_index_projects(self) -> list[dict]:
-        """Wat deze Scanner over zijn eigen bibliotheek laat zien."""
+        """Wat deze DAWScanner over zijn eigen bibliotheek laat zien."""
         with self.session() as conn:
             return indexer.peer_index_rows(conn)
 
     def peer_catalog(self) -> dict:
-        """De bibliotheek van de verbonden Scanner, zonder iets te bewaren.
+        """De bibliotheek van de verbonden DAWScanner, zonder iets te bewaren.
 
         Elk project zegt erbij of het al in je eigen synced-lijst staat.
         """
@@ -2535,7 +2535,7 @@ class App:
         """Bewaar de projecten die je uit de catalogus koos.
 
         Zonder keuze gebeurt er niets; ``all`` bewaart alles wat de andere
-        Scanner heeft. Wat al in de lijst stond blijft staan.
+        DAWScanner heeft. Wat al in de lijst stond blijft staan.
         """
         data = self.peers.pull_index()
         payload = payload or {}
@@ -2644,7 +2644,7 @@ class App:
         return self._peer_status()
 
     def peer_send(self, payload: dict) -> dict:
-        """Stuur een zip, een album of een project naar een andere Scanner."""
+        """Stuur een zip, een album of een project naar een andere DAWScanner."""
         self._connect_contact_for_send(payload)
         if payload.get("async"):
             return self.start_peer_send(payload)
@@ -2666,7 +2666,7 @@ class App:
         return self._peer_status()
 
     def peer_contacts_reachable(self, payload: dict) -> dict:
-        """Per contact uit het boekje: antwoordt die Scanner nu echt?
+        """Per contact uit het boekje: antwoordt die DAWScanner nu echt?
 
         De kiezer toont een rondje per persoon. Dit vraagt het voor de hele
         lijst in één keer, met een korte time-out en een klein beetje parallel,
@@ -2762,7 +2762,7 @@ class App:
         return self.live_status()
 
     def live_status(self) -> dict:
-        """Wat je zelf deelt, en wat de andere Scanner deelt."""
+        """Wat je zelf deelt, en wat de andere DAWScanner deelt."""
         return {"mine": self.peers.live_list(), "peer": self.peers.live_remote()}
 
     def _peer_send_target(self, payload: dict) -> tuple[str, str, str]:
@@ -2816,7 +2816,7 @@ class App:
     def start_peer_send(self, payload: dict) -> dict:
         peer = self.peers.connected_peer()
         if peer is None:
-            raise ValueError("connect a Scanner first (paste their code under Direct via Tailscale)")
+            raise ValueError("connect a DAWScanner first (paste their code under Direct via Tailscale)")
         path, kind, title = self._peer_send_target(payload)
         try:
             total = os.path.getsize(path)
@@ -2829,7 +2829,7 @@ class App:
             "total": total,
             "name": os.path.basename(path),
             "title": title,
-            "peer": str(peer.get("name") or "the other Scanner"),
+            "peer": str(peer.get("name") or "the other DAWScanner"),
             "error": "",
             "result": None,
             "cancel": threading.Event(),
@@ -2842,7 +2842,7 @@ class App:
             self.peer_jobs[job["id"]] = job
             self._forget_old_peer_jobs()
         threading.Thread(target=self._run_peer_send, args=(job, path, kind),
-                         name="scanner-peer-send", daemon=True).start()
+                         name="dawscanner-peer-send", daemon=True).start()
         return self._peer_job_json(job)
 
     def _forget_old_peer_jobs(self) -> None:
@@ -3035,7 +3035,7 @@ class App:
         """Pak een ontvangen projectzip uit, zet de ontvangstmap in de index en scan.
 
         Dezelfde weg voor een zip die je zelf opent en voor een project dat een
-        andere Scanner over Tailscale stuurt.
+        andere DAWScanner over Tailscale stuurt.
         """
         target = self.inbox_dir()
         result = inbox.receive(zip_path, target)
@@ -3580,7 +3580,7 @@ class App:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "Scanner/1.0"
+    server_version = "DAWScanner/1.0"
     protocol_version = "HTTP/1.1"
 
     @property
@@ -3737,7 +3737,7 @@ class Handler(BaseHTTPRequestHandler):
         return True
 
     def _refuse_request(self, write: bool) -> bool:
-        """Stuur een weigering als het verzoek niet van Scanner zelf komt.
+        """Stuur een weigering als het verzoek niet van DAWScanner zelf komt.
 
         Geeft True terug als er al geantwoord is. Een browser zet bij elke
         POST, PUT, PATCH en DELETE vanaf een andere site een Origin-header;
@@ -3762,7 +3762,7 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             length = 0
         kind = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
-        upload = (self.headers.get("X-Scanner-Upload") == "1"
+        upload = (self.headers.get("X-DAWScanner-Upload") == "1"
                   and kind in ("application/octet-stream", "audio/wav", "audio/x-wav"))
         if length > 0 and kind != "application/json" and not upload:
             self.close_connection = True
@@ -3970,7 +3970,7 @@ class Handler(BaseHTTPRequestHandler):
                 if parts == ["api", "sounds", "matches"]:
                     return self._send_json(self.app.sound_matches(params))
                 if parts == ["api", "backup"]:
-                    filename = time.strftime("scanner-backup-%Y-%m-%d.json")
+                    filename = time.strftime("dawscanner-backup-%Y-%m-%d.json")
                     return self._send_json(
                         self.app.export_backup(),
                         extra_headers={
@@ -3986,7 +3986,7 @@ class Handler(BaseHTTPRequestHandler):
                     if not is_loopback(self.client_address[0]):
                         return self._error(403, "the support report is only for this machine")
                     if parts[-1] == "report":
-                        filename = f"scanner-report-{time.strftime('%Y-%m-%d')}.txt"
+                        filename = f"dawscanner-report-{time.strftime('%Y-%m-%d')}.txt"
                         return self._send_text(self.app.diagnostics_report(), filename)
                     return self._send_json(self.app.diagnostics())
                 if parts == ["api", "browse"]:
@@ -4826,7 +4826,7 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def _serve_live_audio(self, share_id: str, index: int) -> None:
-        """Geef een live track van de andere Scanner door.
+        """Geef een live track van de andere DAWScanner door.
 
         De pagina speelt van je eigen adres, dus de speler merkt niet dat de
         bytes bij iemand anders vandaan komen; Range gaat heen en weer mee,
@@ -4979,7 +4979,7 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
 
-class ScannerServer(ThreadingHTTPServer):
+class DAWScannerServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
@@ -5006,9 +5006,9 @@ def _gzip_cached(etag: str, body: bytes) -> bytes:
     return packed
 
 
-def create_server(host: str, port: int, db_path: str, web_dir: str = WEB_DIR) -> ScannerServer:
+def create_server(host: str, port: int, db_path: str, web_dir: str = WEB_DIR) -> DAWScannerServer:
     app = App(db_path, web_dir)
-    return ScannerServer((host, port), Handler, app)
+    return DAWScannerServer((host, port), Handler, app)
 
 
 def start_peer_share(app: App) -> None:
@@ -5076,7 +5076,7 @@ class InstanceRunning(Exception):
 
 
 def running_scanner_url(host: str, port: int, timeout: float = 1.5) -> str | None:
-    """Het adres van een Scanner die hier al draait, met welke index dan ook.
+    """Het adres van een DAWScanner die hier al draait, met welke index dan ook.
 
     Start je het venster vanuit het menu terwijl de service al op 8765 luistert,
     dan zijn dat twee indexen en dus geen ‘zelfde exemplaar’ — maar wel dezelfde
@@ -5094,7 +5094,7 @@ def running_scanner_url(host: str, port: int, timeout: float = 1.5) -> str | Non
     return None
 
 
-def open_server(host: str, port: int, db_path: str, span: int = 10) -> ScannerServer:
+def open_server(host: str, port: int, db_path: str, span: int = 10) -> DAWScannerServer:
     """Open de server op de eerste poort die vrij is.
 
     Draait er al een exemplaar voor dezelfde index, dan komt er een
@@ -5127,13 +5127,13 @@ def log_file() -> str:
     if sys.platform == "darwin":
         base = os.path.join(os.path.expanduser("~"), "Library", "Logs")
     elif sys.platform == "win32":
-        base = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "flp-scanner")
+        base = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "dawscanner")
     else:
         base = os.path.join(
             os.environ.get("XDG_STATE_HOME") or os.path.join(os.path.expanduser("~"), ".local", "state"),
-            "flp-scanner",
+            "dawscanner",
         )
-    return os.path.join(base, "Scanner.log")
+    return os.path.join(base, "DAWScanner.log")
 
 
 def keep_output(path: str | None = None) -> str | None:
@@ -5177,7 +5177,7 @@ def keep_output(path: str | None = None) -> str | None:
                 stream.reconfigure(line_buffering=True)
             except (AttributeError, ValueError, OSError):
                 pass
-    print(f"--- Scanner started {time.strftime('%Y-%m-%d %H:%M:%S')} ---", flush=True)
+    print(f"--- DAWScanner started {time.strftime('%Y-%m-%d %H:%M:%S')} ---", flush=True)
     return target
 
 
@@ -5208,7 +5208,7 @@ def window_wanted(window_flag: bool, no_window_flag: bool) -> bool:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Scanner - index and search your FL Studio projects.")
+    parser = argparse.ArgumentParser(description="DAWScanner - index and search your FL Studio projects.")
     parser.add_argument("--host", default="127.0.0.1", help="bindadres (default 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8765, help="poort (default 8765)")
     parser.add_argument("--db", default=indexer.default_db_path(), help="path to the SQLite index")
@@ -5246,7 +5246,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         server = open_server(args.host, args.port, args.db)
     except InstanceRunning as running:
-        print(f"Scanner already runs on {running.url}", flush=True)
+        print(f"DAWScanner already runs on {running.url}", flush=True)
         if wants_window and show_window(running.url):
             return 0
         if resources.is_frozen() and wants_window:
@@ -5257,13 +5257,13 @@ def main(argv: list[str] | None = None) -> int:
             open_in_browser(running.url)
         return 0
     except OSError as exc:
-        # Staat er al een Scanner op deze poort — bijvoorbeeld de service — dan
+        # Staat er al een DAWScanner op deze poort — bijvoorbeeld de service — dan
         # is een tweede server niet nodig en een fout niet nodig: het venster
         # hoort naar het exemplaar te kijken dat er staat.
         other = (running_scanner_url(args.host, args.port)
                  if getattr(exc, "errno", None) == errno.EADDRINUSE else None)
         if other:
-            print(f"Scanner already runs on {other}; showing that one.", flush=True)
+            print(f"DAWScanner already runs on {other}; showing that one.", flush=True)
             if wants_window and show_window(other):
                 return 0
             if resources.is_frozen() and wants_window:
@@ -5285,17 +5285,17 @@ def main(argv: list[str] | None = None) -> int:
     # De Tailscale-ontvanger start naast de app. Zonder Tailscale blijft hij
     # uit; de pagina vraagt het opnieuw zodra je Tailscale aanzet.
     threading.Thread(target=start_peer_share, args=(server.app,),
-                     name="scanner-peer-start", daemon=True).start()
+                     name="dawscanner-peer-start", daemon=True).start()
     host, port = server.server_address[:2]
     url = f"http://{host}:{port}/"
-    print(f"Scanner is running on {url}")
+    print(f"DAWScanner is running on {url}")
     print(f"Index: {args.db}")
 
     if wants_window:
         # Het venster vraagt de hoofdthread (macOS-eis), dus de server draait
         # hiernaast. Zodra het venster dicht gaat, stopt de app mee: een
         # dubbelklik-app hoort niet als sluip-proces te blijven hangen.
-        serving = threading.Thread(target=server.serve_forever, name="scanner-http", daemon=True)
+        serving = threading.Thread(target=server.serve_forever, name="dawscanner-http", daemon=True)
         serving.start()
         if show_window(url):
             server.shutdown()
@@ -5349,7 +5349,7 @@ def show_window(url: str) -> bool:
     return True
 
 
-WINDOW_FAILURE = "Scanner could not open its own window"
+WINDOW_FAILURE = "DAWScanner could not open its own window"
 
 
 def window_report(reason: str, details: dict | None = None,
@@ -5380,7 +5380,7 @@ def window_report(reason: str, details: dict | None = None,
 
 
 WEBVIEW2_QUESTION = (
-    "Scanner shows its window with Microsoft Edge WebView2, and that is not "
+    "DAWScanner shows its window with Microsoft Edge WebView2, and that is not "
     "installed on this PC.\n\n"
     "WebView2 is free, comes from Microsoft and takes about half a minute. "
     "Download and install it now?\n\n"

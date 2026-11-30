@@ -1,4 +1,4 @@
-"""Feedback van een artiest: luisterpagina in het beatpack, code terug in Scanner."""
+"""Feedback van een artiest: luisterpagina in het beatpack, code terug in DAWScanner."""
 
 import os
 import tempfile
@@ -32,7 +32,7 @@ class FeedbackTests(unittest.TestCase):
 
     def test_picks_become_tags_and_moments(self):
         draai, congo, other = self.ids
-        text = "My picks — paste this in Scanner:\n" + self.code([
+        text = "My picks — paste this in DAWScanner:\n" + self.code([
             {"id": draai, "verdict": "want", "note": "hard", "moments": [{"t": 45.5, "text": "drop the hats"}]},
             {"id": congo, "verdict": "pass"},
             {"id": other, "verdict": "want"},  # niet in dit pack: genegeerd
@@ -53,8 +53,8 @@ class FeedbackTests(unittest.TestCase):
     def test_strange_or_broken_codes_are_refused(self):
         with indexer.session(self.db) as conn:
             for bad, message in (("hello", "not a feedback code"),
-                                 ("SCANNER-FEEDBACK:%%%", "not a feedback code"),
-                                 ("SCANNER-FEEDBACK:abc", "damaged"),
+                                 ("DAWSCANNER-FEEDBACK:%%%", "not a feedback code"),
+                                 ("DAWSCANNER-FEEDBACK:abc", "damaged"),
                                  (self.code([{"id": self.ids[0], "verdict": "want"}], pack="other"), "did not make"),
                                  (self.code([{"id": 999, "verdict": "want"}]), "none of the beats")):
                 with self.assertRaisesRegex(ValueError, message):

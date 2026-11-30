@@ -34,7 +34,7 @@ class SharedPageTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.inbox_dir = os.path.join(self.tmp.name, "Scanner Received")
+        self.inbox_dir = os.path.join(self.tmp.name, "DAWScanner Received")
         self.export_dir = os.path.join(self.tmp.name, "Export")
         self.folder = os.path.join(self.inbox_dir, "Song")
         os.makedirs(self.folder)

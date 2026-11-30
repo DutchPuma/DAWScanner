@@ -22,7 +22,7 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GRAPH_DIR = os.path.join(ROOT, "knowledge-graph")
-SCANNER = os.path.join(GRAPH_DIR, "scan_graph.py")
+GRAPH_TOOL = os.path.join(GRAPH_DIR, "scan_graph.py")
 COMMITTED_JSON = os.path.join(GRAPH_DIR, "graph.json")
 COMMITTED_MD = os.path.join(GRAPH_DIR, "KNOWLEDGE_GRAPH.md")
 
@@ -89,10 +89,10 @@ def differences(current, fresh):
 class KnowledgeGraphTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        if not os.path.exists(SCANNER):
+        if not os.path.exists(GRAPH_TOOL):
             raise unittest.SkipTest("knowledge-graph/scan_graph.py ontbreekt")
         cls._tmp = tempfile.TemporaryDirectory()
-        command = [sys.executable, SCANNER, "--root", ROOT, "--out", cls._tmp.name, "--quiet"]
+        command = [sys.executable, GRAPH_TOOL, "--root", ROOT, "--out", cls._tmp.name, "--quiet"]
         result = subprocess.run(command, cwd=ROOT, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, timeout=300)
         cls.build_output = result.stdout.decode("utf-8", "replace")

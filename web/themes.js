@@ -1,4 +1,4 @@
-/* Thema's voor Scanner.
+/* Thema's voor DAWScanner.
  *
  * Een thema is maar drie dingen: een tint (hue), een modus (donker of licht)
  * en een naam. Alle kleuren komen uit `palette()`, zodat een gegenereerd thema
@@ -12,10 +12,10 @@
   const ACTIVE_KEY = "scanner.theme";
   const CUSTOM_KEY = "scanner.themes";
   const SURFACE_KEY = "scanner.surface";
-  // Keuzes van voor de naamswijziging (Scanur) één keer overnemen.
+  // Keuzes van voor de naamswijziging (DAWScanner) één keer overnemen.
   try {
     for (const key of [ACTIVE_KEY, CUSTOM_KEY, SURFACE_KEY]) {
-      const legacy = key.replace(/^scanner\./, "scanur.");
+      const legacy = key.replace(/^scanner\./, "dawscanner.");
       if (window.localStorage.getItem(key) === null && window.localStorage.getItem(legacy) !== null) {
         window.localStorage.setItem(key, window.localStorage.getItem(legacy));
       }
@@ -408,7 +408,7 @@
     else if (media.addListener) media.addListener(follow);
   }
 
-  window.ScannerThemes = window.ScanurThemes = {
+  window.DAWScannerThemes = {
     BUILTIN,
     SURFACES,
     surface,

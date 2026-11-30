@@ -25,7 +25,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-SCANNER = os.path.join(HERE, "scan_graph.py")
+GRAPH_TOOL = os.path.join(HERE, "scan_graph.py")
 DEFAULT_PORT = 8790
 STATIC = {
     "/": ("viewer.html", "text/html; charset=utf-8"),
@@ -83,7 +83,7 @@ def python_for_scan():
 def run_scan():
     """Draait scan_graph.py opnieuw; geeft (ok, stats, warnings, duur, fout)."""
     started = time.time()
-    command = [python_for_scan(), SCANNER, "--quiet"]
+    command = [python_for_scan(), GRAPH_TOOL, "--quiet"]
     try:
         result = subprocess.run(
             command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -108,7 +108,7 @@ def is_loopback(address):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "ScanurGraph/1"
+    server_version = "DAWScannerGraph/1"
     protocol_version = "HTTP/1.1"
 
     def log_message(self, fmt, *args):
@@ -190,7 +190,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Viewer + Refresh voor de Scanur knowledge graph.")
+    parser = argparse.ArgumentParser(description="Viewer + Refresh voor de DAWScanner knowledge graph.")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--open", action="store_true", help="open de browser")

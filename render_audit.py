@@ -195,7 +195,7 @@ def run_render(projects: list[dict], db_path: str, timeout: float, plugins: bool
     import render_jobs
 
     caches: dict = {}
-    temp = tempfile.mkdtemp(prefix="scanner-audit-")
+    temp = tempfile.mkdtemp(prefix="dawscanner-audit-")
     total = len(projects)
     for number, project in enumerate(projects, 1):
         out = os.path.join(temp, "render.wav")
@@ -352,7 +352,7 @@ def main(argv: list[str] | None = None) -> int:
 
     db_path = args.db or indexer.default_db_path()
     if not os.path.isfile(db_path):
-        print(f"Geen index gevonden op {db_path}. Open Scanner eerst en laat hem scannen.", file=sys.stderr)
+        print(f"Geen index gevonden op {db_path}. Open DAWScanner eerst en laat hem scannen.", file=sys.stderr)
         return 2
     kinds = ("flp", "logic") if args.kind == "all" else (args.kind,)
     projects = [p for p in load_projects(db_path, kinds) if os.path.exists(p["path"])]

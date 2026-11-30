@@ -8,7 +8,22 @@
   // Zet de interfacekeuze al vóór de eerste tekening, zodat "Fixed" niet eerst
   // nog even scrollend opflakkert.
   try {
-    if (localStorage.getItem("flpScanner.layout") === "fixed") {
+    // Eenmalig: voorkeuren van vóór de naamswijziging overnemen — de sleutels
+    // heetten eerder flpScanner.*, zodat kolommen, thema en spelerinstellingen
+    // van bestaande installaties blijven staan.
+    for (var i = localStorage.length - 1; i >= 0; i--) {
+      var old = localStorage.key(i);
+      if (old && old.indexOf("flpScanner.") === 0) {
+        var moved = "dawscanner." + old.slice("flpScanner.".length);
+        if (localStorage.getItem(moved) === null) {
+          localStorage.setItem(moved, localStorage.getItem(old));
+        }
+        localStorage.removeItem(old);
+      }
+    }
+  } catch (error) { /* geen opslag: dan geen migratie */ }
+  try {
+    if (localStorage.getItem("dawscanner.layout") === "fixed") {
       document.documentElement.dataset.layout = "fixed";
     }
   } catch (error) { /* geen opslag: de standaard blijft scrollend */ }

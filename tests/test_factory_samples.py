@@ -17,7 +17,7 @@ class FactorySampleTests(unittest.TestCase):
         with open(kick, "wb") as handle:
             handle.write(b"RIFF")
         self.kick = kick
-        patcher = mock.patch.dict(os.environ, {"SCANNER_FL_FACTORY": self.tmp.name})
+        patcher = mock.patch.dict(os.environ, {"DAWSCANNER_FL_FACTORY": self.tmp.name})
         patcher.start()
         self.addCleanup(patcher.stop)
 

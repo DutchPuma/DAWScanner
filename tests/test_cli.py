@@ -4,7 +4,7 @@ import tempfile
 import unittest
 
 import indexer
-import scanur
+import dawscanner
 
 
 class CliTests(unittest.TestCase):
@@ -41,26 +41,26 @@ class CliTests(unittest.TestCase):
             )
 
     def test_parse_query_reads_filters_and_free_text(self):
-        text, params = scanur.parse_query('club bpm:>120 cat:"Drum & Bass"')
+        text, params = dawscanner.parse_query('club bpm:>120 cat:"Drum & Bass"')
         self.assertEqual(text, "club")
         self.assertEqual(params, {"bpm_min": "120", "category": "Drum & Bass"})
-        text, params = scanur.parse_query("bpm:120-140 fav:yes")
+        text, params = dawscanner.parse_query("bpm:120-140 fav:yes")
         self.assertEqual(text, "")
         self.assertEqual(params, {"bpm_min": "120", "bpm_max": "140", "favorite": "1"})
-        text, params = scanur.parse_query("notakey:1 kick")
+        text, params = dawscanner.parse_query("notakey:1 kick")
         self.assertEqual(text, "notakey:1 kick")
         self.assertEqual(params, {})
 
     def test_search_uses_the_same_index_as_the_app(self):
-        result = scanur.search(self.db, "bpm:>120")
+        result = dawscanner.search(self.db, "bpm:>120")
         self.assertEqual(result["total"], 1)
         self.assertEqual(result["items"][0]["name"], "A.flp")
-        self.assertEqual(scanur.search(self.db, "Midnight")["total"], 1)
-        self.assertEqual(scanur.search(self.db, "", {"favorite": "1"})["total"], 1)
-        self.assertEqual(scanur.search(self.db, "", limit=1)["page_size"], 1)
+        self.assertEqual(dawscanner.search(self.db, "Midnight")["total"], 1)
+        self.assertEqual(dawscanner.search(self.db, "", {"favorite": "1"})["total"], 1)
+        self.assertEqual(dawscanner.search(self.db, "", limit=1)["page_size"], 1)
 
     def test_stats_counts_the_index(self):
-        data = scanur.stats(self.db)
+        data = dawscanner.stats(self.db)
         self.assertEqual(data["projects"], 2)
         self.assertEqual(data["favorites"], 1)
         self.assertEqual(data["with_render"], 1)
@@ -68,15 +68,15 @@ class CliTests(unittest.TestCase):
         self.assertEqual(sum(item["count"] for item in data["labels"]), 0)
 
     def test_sample_usage_and_unused_audio(self):
-        used = scanur.sample_usage(self.db, "kick")
+        used = dawscanner.sample_usage(self.db, "kick")
         self.assertEqual([item["name"] for item in used], ["A.flp"])
-        unused = scanur.unused_samples(self.db, limit=10)
+        unused = dawscanner.unused_samples(self.db, limit=10)
         self.assertEqual([item["name"] for item in unused], ["unused.wav"])
 
     def test_main_prints_the_rows(self):
-        self.assertEqual(scanur.main(["--db", self.db, "search", "bpm:>120"]), 0)
+        self.assertEqual(dawscanner.main(["--db", self.db, "search", "bpm:>120"]), 0)
         self.assertEqual(
-            scanur.main(["--db", self.db, "stats", "--json"]), 0
+            dawscanner.main(["--db", self.db, "stats", "--json"]), 0
         )
 
 

@@ -1,6 +1,6 @@
-# Knowledge graph — Scanur
+# Knowledge graph — DAWScanner
 
-> Automatisch gegenereerd uit de code op **2026-11-30 14:49:14** door `knowledge-graph/scan_graph.py`.
+> Automatisch gegenereerd uit de code op **2026-11-30 15:18:21** door `knowledge-graph/scan_graph.py`.
 > Verversen: `python3 knowledge-graph/scan_graph.py` of de **Refresh**-knop in de viewer.
 > Handgeschreven en dus bewaard bij een refresh: `knowledge-graph/decisions.json` en `knowledge-graph/architecture.json`.
 
@@ -30,7 +30,7 @@ Elke rand heeft `source`, `target` en `kind`; `imports`/`calls`/`serves` hebben 
 
 | | |
 |---|---|
-| Python-modules | 106 (44,548 regels) |
+| Python-modules | 106 (44,546 regels) |
 | HTTP-endpoints | 175 |
 | SQLite-tabellen | 36 |
 | Testbestanden | 50 met 720 testfuncties |
@@ -178,7 +178,7 @@ Alle arrangementen lezen, kandidaten vinden, en pas na een expliciete stap defin
 Eén ingang die zich aanpast aan hoe de app is verpakt.
 
 1. `run.sh` of het uitvoerbare bestand start `server.py`; `resources.py` bepaalt waar de webmap en de modules staan.
-2. `server.main` kiest een poort (8765, anders de volgende vrije), hergebruikt een draaiend exemplaar als dat er is, en start `ScannerServer`.
+2. `server.main` kiest een poort (8765, anders de volgende vrije), hergebruikt een draaiend exemplaar als dat er is, en start `DAWScannerServer`.
 3. De UI gaat open in een venster (`window.show`, pywebview/WebView2) of in de browser.
 4. In een pakket start hetzelfde bestand zichzelf opnieuw met `--worker` of `--render`; daarom staan die opties vooraan in `server.py`.
 
@@ -190,7 +190,7 @@ Eigen bounces en ontvangen nummers in een tracklist, met een eigen speler en é�
 2. `POST /api/music/albums` maakt een album; `POST /api/music/albums/<id>/tracks` zet bestaande tracks erin en `.../pick` opent de native meerbestandskiezer en zet de gekozen bestanden erachter.
 3. `indexer.music_add_track` bewaart pad, duur en formaat; `audio_meta.measure` leest alleen de kop. De volgorde staat in `music_album_tracks`.
 4. De browser speelt `GET /api/music/tracks/<id>/audio` met Range-support en volgt de lijst; de compacte speler heeft een sleepbare balk.
-5. `POST /api/music/albums/<id>/export` → `albums.build` schrijft één zip met audio en `scanner-album.json` in de exportmap.
+5. `POST /api/music/albums/<id>/export` → `albums.build` schrijft één zip met audio en `dawscanner-album.json` in de exportmap.
 6. `POST /api/music/import` → `albums.receive` pakt de zip veilig uit in `<inbox>/Albums` en zet hem met `indexer.create_music_album` in de index.
 
 ## Modulekaart
@@ -228,7 +228,7 @@ Per module: wat hij is, waar hij op leunt, wie hem gebruikt, welke endpoints ero
 
 #### `inbox.py`
 
-*Een gedeeld project ontvangen: een Scanner-zip uitpakken in de ontvangstmap. Het pakket komt van iemand anders, dus elke naam in de zip wordt gecontroleerd voordat er iets op schijf komt: geen absolute paden, geen ``..``, geen symlinks, en een plafond op het…* — 166 regels
+*Een gedeeld project ontvangen: een DAWScanner-zip uitpakken in de ontvangstmap. Het pakket komt van iemand anders, dus elke naam in de zip wordt gecontroleerd voordat er iets op schijf komt: geen absolute paden, geen ``..``, geen symlinks, en een plafond op…* — 166 regels
 
 - **Importeert**: `delivery.py`
 - **Wordt gebruikt door**: `server.py`, `tests/test_inbox.py`
@@ -242,7 +242,7 @@ Per module: wat hij is, waar hij op leunt, wie hem gebruikt, welke endpoints ero
 
 #### `engine/__init__.py`
 
-*Render-engine van Scanner: speelt een FLP offline af met mixer, effecten en VST3. Overgenomen uit het losse project flp_player (zonder de PySide-interface). De engine heeft numpy, pyflp, pedalboard en soundfile nodig; Scanner zelf niet.* — 10 regels
+*Render-engine van DAWScanner: speelt een FLP offline af met mixer, effecten en VST3. Overgenomen uit het losse project flp_player (zonder de PySide-interface). De engine heeft numpy, pyflp, pedalboard en soundfile nodig; DAWScanner zelf niet.* — 10 regels
 
 - **Wordt gebruikt door**: `render_audit.py`, `server.py`, `tests/test_engine_guard.py`, `tests/test_engine_latency.py`, `tests/test_engine_plugins.py`, `tests/test_factory_samples.py`, `tests/test_fl_native.py`, `tests/test_importer.py`, `tests/test_keys.py`, `tests/test_plugins.py`, `tests/test_routing.py`
 - **Tests**: `tests/test_engine_guard.py`, `tests/test_engine_latency.py`, `tests/test_engine_plugins.py`, `tests/test_factory_samples.py`, `tests/test_fl_native.py`, `tests/test_importer.py`, `tests/test_keys.py`, `tests/test_plugins.py`, `tests/test_routing.py`
@@ -250,7 +250,7 @@ Per module: wat hij is, waar hij op leunt, wie hem gebruikt, welke endpoints ero
 
 #### `engine/cli.py`
 
-*Renderproces: één FLP of Logic-project naar één wav. Scanner start dit als los proces (zie ``render_jobs.py``), zodat een plugin die crasht of blijft hangen alleen dit proces meeneemt.* — 418 regels
+*Renderproces: één FLP of Logic-project naar één wav. DAWScanner start dit als los proces (zie ``render_jobs.py``), zodat een plugin die crasht of blijft hangen alleen dit proces meeneemt.* — 418 regels
 
 - **Importeert**: `engine/importer.py`, `engine/keys.py`, `engine/logic_render.py`, `engine/plugins.py`, `engine/render.py`, `track_render.py`
 - **Wordt gebruikt door**: `tests/test_daw_render.py`
@@ -438,7 +438,7 @@ Per module: wat hij is, waar hij op leunt, wie hem gebruikt, welke endpoints ero
 
 #### `backup.py`
 
-*Kopieën van de index, zodat beoordelingen nooit aan één bestand hangen. De index bevat je labels, favorieten en open-tellingen. Die staan nergens anders.* — 270 regels
+*Kopieën van de index, zodat beoordelingen nooit aan één bestand hangen. De index bevat je labels, favorieten en open-tellingen. Die staan nergens anders.* — 268 regels
 
 - **Wordt gebruikt door**: `server.py`, `tests/test_backup.py`
 - **Extern**: `os`, `sqlite3`, `threading`, `time`, `urllib`
@@ -452,10 +452,10 @@ Per module: wat hij is, waar hij op leunt, wie hem gebruikt, welke endpoints ero
 *SQLite index, incremental scanner and query helpers for the FLP scanner.* — 6952 regels
 
 - **Importeert**: `audio_meta.py`, `flp_parse.py`, `logic_parse.py`
-- **Wordt gebruikt door**: `cleanup.py`, `engine/samples.py`, `feedback.py`, `key_jobs.py`, `render_audit.py`, `scan_manager.py`, `scanur.py`, `server.py`, `tests/test_artists.py`, `tests/test_audio.py`, `tests/test_backup.py`, `tests/test_cleanup.py`, `tests/test_cli.py`, `tests/test_daw_render.py`, `tests/test_factory_samples.py`, `tests/test_feedback.py`, `tests/test_indexer.py`, `tests/test_keys.py`, `tests/test_live.py`, `tests/test_logic.py`, `tests/test_migrations.py`, `tests/test_music.py`, `tests/test_packaging.py`, `tests/test_prune.py`, `tests/test_releases.py`, `tests/test_scan_manager.py`, `tests/test_server.py`, `tests/test_shared_album_edit.py`, `tests/test_track_render.py`, `tests/test_versions.py`
+- **Wordt gebruikt door**: `cleanup.py`, `dawscanner.py`, `engine/samples.py`, `feedback.py`, `key_jobs.py`, `render_audit.py`, `scan_manager.py`, `server.py`, `tests/test_artists.py`, `tests/test_audio.py`, `tests/test_backup.py`, `tests/test_cleanup.py`, `tests/test_cli.py`, `tests/test_daw_render.py`, `tests/test_factory_samples.py`, `tests/test_feedback.py`, `tests/test_indexer.py`, `tests/test_keys.py`, `tests/test_live.py`, `tests/test_logic.py`, `tests/test_migrations.py`, `tests/test_music.py`, `tests/test_packaging.py`, `tests/test_prune.py`, `tests/test_releases.py`, `tests/test_scan_manager.py`, `tests/test_server.py`, `tests/test_shared_album_edit.py`, `tests/test_track_render.py`, `tests/test_versions.py`
 - **Extern**: `calendar`, `concurrent`, `contextlib`, `datetime`, `difflib`, `functools`, `glob`, `hashlib`, `json`, `math`, `os`, `re`, `sqlite3`, `stat`, `sys`, `threading`, `time`
 - **Functies** (217): `normalize_scan_speed`, `scan_readers`, `scan_pause`, `read_scan_speed`, `default_db_path`, `connect`, `session`, `init_db`, `_migrate_samples`, `_ensure_dedupe_key`, `_migrate`, `_seed_labels`, `... +205`
-- **Klassen**: `ScanPace`, `IdCache`, `ErrorLog`, `Scanner`
+- **Klassen**: `ScanPace`, `IdCache`, `ErrorLog`, `DAWScanner`
 - **Leest**: `audio_files` ×11, `contacts` ×9, `folders` ×5, `labels` ×15, `list_items` ×5, `lists` ×4, `meta` ×2, `music_album_assets` ×6, `music_album_boards` ×3, `music_album_notes` ×5, `music_album_tracks` ×8, `music_albums` ×14, `music_pack_tracks` ×9, `music_packs` ×7, `music_tracks` ×19, `peer_projects` ×5, `plugins` ×8, `project_credits` ×4, `project_moments` ×3, `project_notes` ×3, `project_tags` ×6, `projects` ×68, `release_items` ×15, `release_plan_tracks` ×2, `release_plans` ×7, `release_splits` ×5, `render_peaks`, `sample_names` ×8, `sample_paths` ×5, `samples` ×15, `settings`, `sound_queries` ×2
 - **Schrijft**: `audio_files` ×2, `contacts` ×4, `folders` ×3, `labels` ×5, `list_items` ×2, `lists` ×2, `meta` ×2, `music_album_assets` ×4, `music_album_boards` ×3, `music_album_notes` ×4, `music_album_tracks` ×4, `music_albums` ×12, `music_pack_tracks` ×4, `music_packs` ×3, `music_tracks` ×4, `peer_projects` ×4, `plugins` ×2, `project_credits` ×2, `project_moments` ×2, `project_notes` ×2, `project_tags` ×2, `projects` ×28, `release_items` ×9, `release_plan_tracks`, `release_plans` ×8, `release_splits` ×5, `render_peaks`, `sample_names`, `sample_paths` ×2, `samples` ×6, `settings`, `sound_queries` ×2
 - **Tests**: `tests/test_artists.py`, `tests/test_audio.py`, `tests/test_backup.py`, `tests/test_cleanup.py`, `tests/test_cli.py`, `tests/test_daw_render.py`, `tests/test_factory_samples.py`, `tests/test_feedback.py`, `tests/test_indexer.py`, `tests/test_keys.py`, `tests/test_live.py`, `tests/test_logic.py`, `tests/test_migrations.py`, `tests/test_music.py`, `tests/test_packaging.py`, `tests/test_prune.py`, `tests/test_releases.py`, `tests/test_scan_manager.py`, `tests/test_server.py`, `tests/test_shared_album_edit.py`, `tests/test_track_render.py`, `tests/test_versions.py`
@@ -524,7 +524,7 @@ Per module: wat hij is, waar hij op leunt, wie hem gebruikt, welke endpoints ero
 
 #### `daw_render.py`
 
-*Een volledige render door FL Studio zelf, met alle effecten en plugins. Scanners eigen engine rendert rauw (zonder effecten). Wie het project wil horen zoals het in FL klinkt — Auto-Tune, mixer, sends, alles — laat FL het doen.* — 280 regels
+*Een volledige render door FL Studio zelf, met alle effecten en plugins. De eigen engine van DAWScanner rendert rauw (zonder effecten). Wie het project wil horen zoals het in FL klinkt — Auto-Tune, mixer, sends, alles — laat FL het doen.* — 280 regels
 
 - **Wordt gebruikt door**: `render_jobs.py`, `server.py`, `tests/test_daw_render.py`, `tests/test_track_render.py`, `track_render.py`
 - **Extern**: `glob`, `os`, `re`, `shutil`, `soundfile`, `subprocess`, `sys`, `tempfile`, `time`, `uuid`
@@ -532,6 +532,17 @@ Per module: wat hij is, waar hij op leunt, wie hem gebruikt, welke endpoints ero
 - **Klassen**: `DawError`
 - **Tests**: `tests/test_daw_render.py`, `tests/test_track_render.py`
 - **Beslissingen**: `D23`
+
+#### `dawscanner.py`
+
+*Command line for DAWScanner. Searching and counting read the index directly, so they work without the app running. Starting a render goes through the running app (``http://127.0.0.1:8765`` by default), because only the server starts processes.* — 253 regels
+
+- **Importeert**: `indexer.py`
+- **Wordt gebruikt door**: `tests/test_cli.py`
+- **Extern**: `argparse`, `json`, `os`, `re`, `sys`, `urllib`
+- **Functies** (9): `parse_query`, `search`, `stats`, `sample_usage`, `unused_samples`, `render`, `render_status`, `_print_rows`, `main`
+- **Leest**: `audio_files`, `labels`, `projects` ×7
+- **Tests**: `tests/test_cli.py`
 
 #### `diagnostics.py`
 
@@ -544,7 +555,7 @@ Per module: wat hij is, waar hij op leunt, wie hem gebruikt, welke endpoints ero
 
 #### `feedback.py`
 
-*Reacties van een artiest op een beatpack terug in Scanner. Een beatpack krijgt een luisterpagina mee (``Listen & pick.html``).* — 257 regels
+*Reacties van een artiest op een beatpack terug in DAWScanner. Een beatpack krijgt een luisterpagina mee (``Listen & pick.html``).* — 257 regels
 
 - **Importeert**: `artists.py`, `indexer.py`
 - **Wordt gebruikt door**: `delivery.py`, `server.py`, `tests/test_artists.py`, `tests/test_feedback.py`
@@ -569,7 +580,7 @@ Per module: wat hij is, waar hij op leunt, wie hem gebruikt, welke endpoints ero
 
 #### `peers.py`
 
-*Direct een zip naar een andere Scanner sturen, over Tailscale. Geen cloud en geen account: de ene Scanner stuurt de zip rechtstreeks naar de andere over het Tailscale-netwerk (WireGuard versleutelt het verkeer).* — 1052 regels
+*Direct een zip naar een andere DAWScanner sturen, over Tailscale. Geen cloud en geen account: de ene DAWScanner stuurt de zip rechtstreeks naar de andere over het Tailscale-netwerk (WireGuard versleutelt het verkeer).* — 1052 regels
 
 - **Importeert**: `albums.py`, `delivery.py`
 - **Wordt gebruikt door**: `server.py`, `tests/test_peers.py`
@@ -601,17 +612,6 @@ Per module: wat hij is, waar hij op leunt, wie hem gebruikt, welke endpoints ero
 - **Leest**: `projects` ×2
 - **Tests**: `tests/test_render_audit.py`
 
-#### `scanur.py`
-
-*Command line for Scanner. Searching and counting read the index directly, so they work without the app running. Starting a render goes through the running app (``http://127.0.0.1:8765`` by default), because only the server starts processes.* — 253 regels
-
-- **Importeert**: `indexer.py`
-- **Wordt gebruikt door**: `tests/test_cli.py`
-- **Extern**: `argparse`, `json`, `os`, `re`, `sys`, `urllib`
-- **Functies** (9): `parse_query`, `search`, `stats`, `sample_usage`, `unused_samples`, `render`, `render_status`, `_print_rows`, `main`
-- **Leest**: `audio_files`, `labels`, `projects` ×7
-- **Tests**: `tests/test_cli.py`
-
 #### `session_export.py`
 
 *Een Reaper-sessie bouwen uit de sporen van de engine. ``engine.cli --stems`` schrijft per mixer-insert een natte en een droge FLAC plus ``stems.json`` met tempo, fader, pan en de effectketen.* — 84 regels
@@ -637,7 +637,7 @@ Per module: wat hij is, waar hij op leunt, wie hem gebruikt, welke endpoints ero
 
 #### `mkapp.py`
 
-*Bouw een installeerbaar pakket van Scanner: een .dmg voor macOS, een .exe voor Windows. Gebruik: python3.12 mkapp.py # bouwt voor het systeem waarop je dit draait python3.12 mkapp.py --target windows # op Windows: één .exe python3.12 mkapp.py --version 1.2 #…* — 373 regels
+*Bouw een installeerbaar pakket van DAWScanner: een .dmg voor macOS, een .exe voor Windows. Gebruik: python3.12 mkapp.py # bouwt voor het systeem waarop je dit draait python3.12 mkapp.py --target windows # op Windows: één .exe python3.12 mkapp.py --version 1.2…* — 373 regels
 
 - **Wordt gebruikt door**: `tests/test_packaging.py`
 - **Extern**: `argparse`, `importlib`, `os`, `pathlib`, `plistlib`, `shutil`, `struct`, `subprocess`, `sys`, `tempfile`
@@ -780,13 +780,13 @@ Per module: wat hij is, waar hij op leunt, wie hem gebruikt, welke endpoints ero
 
 #### `server.py`
 
-*Scanner - local web app around the SQLite project index. Usage: python3 server.py # http://127.0.0.1:8765 python3 server.py --port 9000 --open* — 5464 regels
+*DAWScanner - local web app around the SQLite project index. Usage: python3 server.py # http://127.0.0.1:8765 python3 server.py --port 9000 --open* — 5464 regels
 
 - **Importeert**: `access.py`, `albums.py`, `artists.py`, `audio_check.py`, `backup.py`, `cleanup.py`, `daw_render.py`, `delivery.py`, `diagnostics.py`, `engine/__init__.py`, `feedback.py`, `inbox.py`, `indexer.py`, `key_jobs.py`, `peers.py`, `places.py`, `player.py`, `releases.py`, `render_jobs.py`, `resources.py`, `scan_manager.py`, `session_export.py`, `track_render.py`, `webview2.py`, `window.py`
 - **Wordt gebruikt door**: `tests/test_daw_render.py`, `tests/test_diagnostics.py`, `tests/test_language.py`, `tests/test_live.py`, `tests/test_music.py`, `tests/test_packaging.py`, `tests/test_peers.py`, `tests/test_plugins.py`, `tests/test_releases.py`, `tests/test_server.py`, `tests/test_shared.py`, `tests/test_track_render.py`
 - **Extern**: `argparse`, `concurrent`, `csv`, `errno`, `gzip`, `hashlib`, `html`, `http`, `ipaddress`, `json`, `mimetypes`, `os`, `shutil`, `socket`, `sqlite3`, `subprocess`, `sys`, `tempfile`, `threading`, `time`, `traceback`, `urllib`, `webbrowser`
 - **Functies** (54): `_contact_id`, `_flag`, `path_readable`, `mount_share`, `_audio_in`, `bundle_audio_roots`, `bundle_audio_sources`, `bundle_audio_files`, `_audio_beside`, `live_audio_sources`, `live_sample_sources`, `launch_path`, `... +42`
-- **Klassen**: `PickerError`, `PickerUnavailable`, `PickerBusy`, `LaunchError`, `LaunchUnavailable`, `App`, `Handler`, `ScannerServer`, `InstanceRunning`
+- **Klassen**: `PickerError`, `PickerUnavailable`, `PickerBusy`, `LaunchError`, `LaunchUnavailable`, `App`, `Handler`, `DAWScannerServer`, `InstanceRunning`
 - **Leest**: `audio_files` ×2, `cleanup_items`, `labels` ×2, `projects` ×17, `sample_paths`, `samples`
 - **Schrijft**: `cleanup_items`, `projects`
 - **Tests**: `tests/test_daw_render.py`, `tests/test_diagnostics.py`, `tests/test_language.py`, `tests/test_live.py`, `tests/test_music.py`, `tests/test_packaging.py`, `tests/test_peers.py`, `tests/test_plugins.py`, `tests/test_releases.py`, `tests/test_server.py`, `tests/test_shared.py`, `tests/test_track_render.py`
@@ -879,7 +879,7 @@ Per module: wat hij is, waar hij op leunt, wie hem gebruikt, welke endpoints ero
 
 *_(geen docstring)_* — 84 regels
 
-- **Importeert**: `indexer.py`, `scanur.py`
+- **Importeert**: `dawscanner.py`, `indexer.py`
 - **Extern**: `json`, `os`, `tempfile`, `unittest`
 - **Klassen**: `CliTests`
 - **Leest**: `projects`, `sample_names`
@@ -955,7 +955,7 @@ Per module: wat hij is, waar hij op leunt, wie hem gebruikt, welke endpoints ero
 
 #### `tests/test_feedback.py`
 
-*Feedback van een artiest: luisterpagina in het beatpack, code terug in Scanner.* — 83 regels
+*Feedback van een artiest: luisterpagina in het beatpack, code terug in DAWScanner.* — 83 regels
 
 - **Importeert**: `delivery.py`, `feedback.py`, `indexer.py`
 - **Extern**: `os`, `tempfile`, `unittest`, `zipfile`
@@ -1461,12 +1461,12 @@ Het schema staat in `indexer.py` (`SCHEMA`) en wordt bij het starten aangevuld m
 |---|---|---|---|
 | `artist_picks` | artist, project_id, verdict, updated_at | `artists.py` | `artists.py` |
 | `artist_sent` | artist, project_id, pack, sent_at | `artists.py` | `artists.py` |
-| `audio_files` | id, path, root, dir, name, size, mtime, duration… | `indexer.py`, `scanur.py`, `server.py`, `tests/test_audio.py`, `tests/test_music.py` | `indexer.py`, `tests/test_cli.py`, `tests/test_indexer.py`, `tests/test_music.py`, `tests/test_server.py` |
+| `audio_files` | id, path, root, dir, name, size, mtime, duration… | `dawscanner.py`, `indexer.py`, `server.py`, `tests/test_audio.py`, `tests/test_music.py` | `indexer.py`, `tests/test_cli.py`, `tests/test_indexer.py`, `tests/test_music.py`, `tests/test_server.py` |
 | `beatpacks` | token, name, project_ids, created_at | `feedback.py` | `feedback.py` |
 | `cleanup_items` | id, project_id, project, project_dir, channel, channel_name, path, name… | `cleanup.py`, `server.py` | `cleanup.py`, `server.py` |
 | `contacts` | id, name, role, email, phone, org, note, tailscale… | `indexer.py`, `tests/test_releases.py` | `indexer.py` |
 | `folders` | path, root, size, files, audio_size, audio_files, updated_at | `indexer.py`, `tests/test_indexer.py` | `indexer.py`, `tests/test_indexer.py` |
-| `labels` | id, name, color, position, created_at | `indexer.py`, `scanur.py`, `server.py`, `tests/test_indexer.py`, `tests/test_migrations.py`, `tests/test_server.py` | `indexer.py`, `tests/test_indexer.py`, `tests/test_migrations.py` |
+| `labels` | id, name, color, position, created_at | `dawscanner.py`, `indexer.py`, `server.py`, `tests/test_indexer.py`, `tests/test_migrations.py`, `tests/test_server.py` | `indexer.py`, `tests/test_indexer.py`, `tests/test_migrations.py` |
 | `list_items` | list_id, project_id, added_at | `indexer.py` | `indexer.py` |
 | `lists` | id, name, created_at | `indexer.py` | `indexer.py` |
 | `meta` | key, value | `cleanup.py`, `indexer.py`, `tests/test_backup.py`, `tests/test_indexer.py`, `tests/test_migrations.py` | `cleanup.py`, `indexer.py`, `tests/test_backup.py`, `tests/test_indexer.py`, `tests/test_migrations.py` |
@@ -1484,7 +1484,7 @@ Het schema staat in `indexer.py` (`SCHEMA`) en wordt bij het starten aangevuld m
 | `project_moments` | id, project_id, seconds, body, author, created_at | `artists.py`, `feedback.py`, `indexer.py` | `feedback.py`, `indexer.py` |
 | `project_notes` | project_id, body, updated_at | `indexer.py` | `indexer.py` |
 | `project_tags` | project_id, tag | `indexer.py` | `indexer.py` |
-| `projects` | id, path, kind, root, name, dir, size, mtime… | `artists.py`, `cleanup.py`, `feedback.py`, `indexer.py`, `render_audit.py`, `scanur.py`, `server.py`, `tests/test_audio.py`, `tests/test_cli.py`, `tests/test_indexer.py`, `tests/test_keys.py`, `tests/test_live.py`, `tests/test_packaging.py`, `tests/test_releases.py`, `tests/test_scan_manager.py`, `tests/test_server.py` | `indexer.py`, `server.py`, `tests/test_artists.py`, `tests/test_audio.py`, `tests/test_cleanup.py`, `tests/test_cli.py`, `tests/test_daw_render.py`, `tests/test_feedback.py`, `tests/test_indexer.py`, `tests/test_keys.py`, `tests/test_logic.py`, `tests/test_releases.py`, `tests/test_server.py`, `tests/test_track_render.py` |
+| `projects` | id, path, kind, root, name, dir, size, mtime… | `artists.py`, `cleanup.py`, `dawscanner.py`, `feedback.py`, `indexer.py`, `render_audit.py`, `server.py`, `tests/test_audio.py`, `tests/test_cli.py`, `tests/test_indexer.py`, `tests/test_keys.py`, `tests/test_live.py`, `tests/test_packaging.py`, `tests/test_releases.py`, `tests/test_scan_manager.py`, `tests/test_server.py` | `indexer.py`, `server.py`, `tests/test_artists.py`, `tests/test_audio.py`, `tests/test_cleanup.py`, `tests/test_cli.py`, `tests/test_daw_render.py`, `tests/test_feedback.py`, `tests/test_indexer.py`, `tests/test_keys.py`, `tests/test_logic.py`, `tests/test_releases.py`, `tests/test_server.py`, `tests/test_track_render.py` |
 | `release_items` | id, release_id, position, kind, project_id, track_id, title, status… | `indexer.py` | `indexer.py` |
 | `release_plan_tracks` | release_id, project_id, position | `indexer.py` | `indexer.py` |
 | `release_plans` | id, name, distributor, release_date, status, kind, artist, note… | `indexer.py` | `indexer.py` |
@@ -1738,7 +1738,7 @@ Dit is het deel dat niet uit de code te lezen is: waarom het zo is, en wat je ni
 **Invarianten.**
 
 - Elke nieuwe schrijvende route roept `_same_origin()` aan; picker/launch-routes ook `is_loopback()`.
-- Uploads dragen de eigen kop `X-Scanner-Upload`, die een vreemde site niet zonder CORS-preflight kan meesturen.
+- Uploads dragen de eigen kop `X-DAWScanner-Upload`, die een vreemde site niet zonder CORS-preflight kan meesturen.
 - De standaard bind is 127.0.0.1; de README waarschuwt expliciet tegen het openzetten op het netwerk.
 - Authenticatie toevoegen betekent deze beslissing herzien en de graph bijwerken — niet stil een check toevoegen of weghalen.
 
@@ -1880,7 +1880,7 @@ Dit is het deel dat niet uit de code te lezen is: waarom het zo is, en wat je ni
 
 ### `D17` — Verzenden over Tailscale loopt als achtergrondtaak met voortgang en stopknop
 
-**Waarom.** Een zip van een paar GB over Tailscale duurt lang. Zolang het verzoek bleef hangen, wist de gebruiker niet of er iets gebeurde en kon hij niet stoppen; ook de kaart zei 'connected' zolang er een code bewaard was, ook als de andere computer dicht was. Daarom start POST /api/peers/send met async=1 een taak in een thread, houdt App.peer_jobs de stand bij (sent/total, state) en levert GET /api/peers/send/<id> die stand op. Stoppen gaat met POST /api/peers/send/<id>/cancel: peers.send krijgt een threading.Event en controleert die tussen twee blokken van 1 MiB. GET /api/peers/reachable pingt de andere Scanner kort (2,5 s) en onthoudt het antwoord tien seconden, zodat pollen niet steeds een time-out afwacht.
+**Waarom.** Een zip van een paar GB over Tailscale duurt lang. Zolang het verzoek bleef hangen, wist de gebruiker niet of er iets gebeurde en kon hij niet stoppen; ook de kaart zei 'connected' zolang er een code bewaard was, ook als de andere computer dicht was. Daarom start POST /api/peers/send met async=1 een taak in een thread, houdt App.peer_jobs de stand bij (sent/total, state) en levert GET /api/peers/send/<id> die stand op. Stoppen gaat met POST /api/peers/send/<id>/cancel: peers.send krijgt een threading.Event en controleert die tussen twee blokken van 1 MiB. GET /api/peers/reachable pingt de andere DAWScanner kort (2,5 s) en onthoudt het antwoord tien seconden, zodat pollen niet steeds een time-out afwacht.
 
 **Raakt.** `server.py`, `peers.py`, `web/app.js`
 
@@ -1975,17 +1975,17 @@ Dit is het deel dat niet uit de code te lezen is: waarom het zo is, en wat je ni
 **Invarianten.**
 
 - Rauw: geen enkel effect op een insert en elk insert naar de master; instrumenten en volume/pan van kanalen blijven.
-- Een volledige render rendert een kopie (prefix scanner-render-, geen punt: een verborgen bestand laat FL liggen) in een eigen tijdelijke map; de map van de gebruiker wordt niet aangeraakt.
-- Op de Mac start Scanner het programma in de app (Contents/MacOS/OsxFL) met -R -Ewav -F<map>/; via open --args negeert FL de opdracht (getest met FL Studio 2025, 5 nov 2026).
-- FL blijft op de Mac na het renderen open: staat de wav STABLE_SECONDS stil, dan sluit Scanner de FL die hij zelf startte.
-- Staat FL al open, dan rendert Scanner niet maar meldt dat FL eerst dicht moet.
+- Een volledige render rendert een kopie (prefix dawscanner-render-, geen punt: een verborgen bestand laat FL liggen) in een eigen tijdelijke map; de map van de gebruiker wordt niet aangeraakt.
+- Op de Mac start DAWScanner het programma in de app (Contents/MacOS/OsxFL) met -R -Ewav -F<map>/; via open --args negeert FL de opdracht (getest met FL Studio 2025, 5 nov 2026).
+- FL blijft op de Mac na het renderen open: staat de wav STABLE_SECONDS stil, dan sluit DAWScanner de FL die hij zelf startte.
+- Staat FL al open, dan rendert DAWScanner niet maar meldt dat FL eerst dicht moet.
 - De render van FL krijgt een eigen bestandsnaam (|fl) los van de engineversie, en gaat in de speler (FX) voor op een engine-render.
 
 **Bron.** https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/fformats_save_export.htm
 
 ### `D24` — Losse sporen: elke gekozen insert solo, rauw met de engine of met effecten via FL
 
-**Waarom.** De gebruiker wil bijvoorbeeld alleen spoor 2, 3 en 4 renderen, elk solo, in één opdracht, met of zonder effecten. Rauw doet de engine in één render (stem_sink per insert, raw_mix, fader en pan wel). FL kan vanaf de opdrachtregel alleen een heel project renderen; daarom maakt Scanner per spoor een kopie waarin alleen dat spoor klinkt (elk kanaal dat niet op dat insert zit gaat uit; automatieclips blijven aan) en rendert FL elke kopie. Aan de mixer komt Scanner niet: getest in FL 2025 laat een uitgezet insert FL niets schrijven (alleen een wav-kop), negeert FL de solo-bit bij een render vanaf de opdrachtregel, en gaven faders op 0 een stille render.
+**Waarom.** De gebruiker wil bijvoorbeeld alleen spoor 2, 3 en 4 renderen, elk solo, in één opdracht, met of zonder effecten. Rauw doet de engine in één render (stem_sink per insert, raw_mix, fader en pan wel). FL kan vanaf de opdrachtregel alleen een heel project renderen; daarom maakt DAWScanner per spoor een kopie waarin alleen dat spoor klinkt (elk kanaal dat niet op dat insert zit gaat uit; automatieclips blijven aan) en rendert FL elke kopie. Aan de mixer komt DAWScanner niet: getest in FL 2025 laat een uitgezet insert FL niets schrijven (alleen een wav-kop), negeert FL de solo-bit bij een render vanaf de opdrachtregel, en gaven faders op 0 een stille render.
 
 **Raakt.** `track_render.py`, `render_jobs.py`, `engine/cli.py`, `server.py`, `flp_parse.py`
 
@@ -1995,7 +1995,7 @@ Dit is het deel dat niet uit de code te lezen is: waarom het zo is, en wat je ni
 - Inserts waar het gekozen spoor naartoe loopt (bussen, de master) blijven aan, zodat hun effecten meeklinken.
 - Een spoor is een insert met minstens één kanaal; kanalen die rechtstreeks naar de master gaan zijn geen spoor.
 - Sporen gaan naar <rendermap>/<id>-tracks-raw of -fx als 'NN naam.wav'; een nieuwe keuze vervangt alleen de wavs in die eigen map.
-- Map tonen kan alleen voor een pad binnen Scanners eigen rendermap.
+- Map tonen kan alleen voor een pad binnen de rendermap van DAWScanner.
 
 ### `D25` — Handleiding in Instellingen naast de rondleiding; de eerste start wijst ernaar
 
@@ -2023,9 +2023,9 @@ Dit is het deel dat niet uit de code te lezen is: waarom het zo is, en wat je ni
 - Een project kiezen in de studio telt niet als openen (GET /api/projects/<id>).
 - Een tip die zegt 'dit vak' of 'hier uitgelicht' heeft een doel dat bestaat; anders een terugvaldoel in targets.
 - FL Studio rendert losse sporen per spoor in een eigen sessie (FL vanaf de opdrachtregel per kopie); een hele map in één sessie wacht in FL op een klik op Start en is dus niet bruikbaar zonder iemand erbij.
-- Een map voor renders (instelling render_dest) krijgt een kopie van elke klare render met een leesbare naam ('Titel - rauw.wav', losse sporen en stems als map); er wordt nooit iets overschreven (' (2)'). Scanners eigen render blijft staan voor de speler.
+- Een map voor renders (instelling render_dest) krijgt een kopie van elke klare render met een leesbare naam ('Titel - rauw.wav', losse sporen en stems als map); er wordt nooit iets overschreven (' (2)'). de eigen render van DAWScanner blijft staan voor de speler.
 - render_dest moet een bestaande, absolute map zijn; anders weigert de instelling. Verdwijnt de map later, dan wordt er niets gekopieerd en staat dat als waarschuwing bij de render.
-- Map tonen bij een klare render opent de kopie in je eigen map als die er is, anders de render in Scanners eigen map; nooit een pad dat van buitenaf binnenkomt.
+- Map tonen bij een klare render opent de kopie in je eigen map als die er is, anders de render in de eigen map van DAWScanner; nooit een pad dat van buitenaf binnenkomt.
 
 **Bron.** gebruiker, 5 nov 2026
 
@@ -2142,7 +2142,7 @@ Dit is het deel dat niet uit de code te lezen is: waarom het zo is, en wat je ni
 
 ### `D35` — Luisterpagina in het beatpack met feedback terug
 
-**Waarom.** Artiesten hebben geen Scanner of Tailscale. Een beatpack krijgt 'Listen & pick.html' mee: los te openen op elke telefoon of computer, per beat wil ik / misschien / pas, een notitie en momenten op tijd. 'Send my picks' deelt een code (SCANNER-FEEDBACK:…, base64-JSON). Plakken waar dan ook in Scanner leest hem in: oordeel als tag 'Artiest: want', notities als momenten met de naam van de artiest. Geen server, geen account.
+**Waarom.** Artiesten hebben geen DAWScanner of Tailscale. Een beatpack krijgt 'Listen & pick.html' mee: los te openen op elke telefoon of computer, per beat wil ik / misschien / pas, een notitie en momenten op tijd. 'Send my picks' deelt een code (DAWSCANNER-FEEDBACK:…, base64-JSON). Plakken waar dan ook in DAWScanner leest hem in: oordeel als tag 'Artiest: want', notities als momenten met de naam van de artiest. Geen server, geen account.
 
 **Raakt.** `feedback.py`, `delivery.py`, `server.py`, `web/app.js`
 
@@ -2199,7 +2199,7 @@ python3 -m unittest tests.test_server -v       # één bestand
 | `tests/test_audio_check.py` | `audio_check.py`, `render_jobs.py` | 5 |
 | `tests/test_backup.py` | `backup.py`, `indexer.py` | 13 |
 | `tests/test_cleanup.py` | `cleanup.py`, `indexer.py` | 8 |
-| `tests/test_cli.py` | `engine/cli.py`, `indexer.py`, `scanur.py` | 5 |
+| `tests/test_cli.py` | `dawscanner.py`, `engine/cli.py`, `indexer.py` | 5 |
 | `tests/test_daw_render.py` | `daw_render.py`, `engine/cli.py`, `indexer.py`, `render_jobs.py`, `server.py` | 16 |
 | `tests/test_delivery.py` | `delivery.py` | 16 |
 | `tests/test_diagnostics.py` | `diagnostics.py`, `server.py` | 10 |

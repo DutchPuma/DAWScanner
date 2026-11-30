@@ -155,7 +155,7 @@ class LogicScanTests(unittest.TestCase):
             indexer.save_settings(conn, {"roots": [self.root], "sample_roots": []})
 
     def scan(self) -> dict:
-        scanner = indexer.Scanner(self.db)
+        scanner = indexer.DAWScanner(self.db)
         self.assertTrue(scanner.start())
         deadline = time.time() + 20
         while scanner.status()["running"] and time.time() < deadline:

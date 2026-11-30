@@ -2,7 +2,7 @@
 # Stopt en disablen voor het pakket weggaat of vervangen wordt.
 set -e
 
-NAME=scanur
+NAME=dawscanner
 
 case "$1" in
     remove|upgrade|deconfigure)

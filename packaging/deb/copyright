@@ -1,8 +1,8 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: Scanur
+Upstream-Name: DAWScanner
 
 Files: *
-Copyright: Scanur contributors
+Copyright: DAWScanner contributors
 License: no license file in the upstream source tree
  The upstream project in this repository does not ship a LICENSE file, so this
  package redistributes the code as-is and grants no rights beyond what the

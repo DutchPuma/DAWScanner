@@ -1,5 +1,5 @@
 #!/bin/sh
-# Bouwt scanur_<versie>_amd64.deb. Draait alleen binnen de amd64-container uit
+# Bouwt dawscanner_<versie>_amd64.deb. Draait alleen binnen de amd64-container uit
 # Dockerfile (zie build.sh) — nooit native op de Mac, want dan zou het pakket
 # arm64 zijn terwijl er amd64 in control staat.
 #
@@ -11,7 +11,7 @@ set -eu
 VERSION=${1:-1.4.0}
 SRC=${SRC:-/src}
 OUT=${OUT:-/out}
-NAME=scanur
+NAME=dawscanner
 
 PKG=/tmp/stage/pkgroot
 APP="$PKG/usr/lib/$NAME"
@@ -50,7 +50,7 @@ find "$APP" -name '__pycache__' -type d -prune -exec rm -rf {} +
 find "$APP" -name '*.pyc' -delete
 
 # De modes uit de repo overnemen we niet: een bestand dat daar 0600 is, is voor
-# de gebruiker van de service (scanur) onleesbaar. Programma's zijn 0644,
+# de gebruiker van de service (dawscanner) onleesbaar. Programma's zijn 0644,
 # mappen 0755 — wat er in /usr hoort.
 find "$APP" -type d -exec chmod 0755 {} +
 find "$APP" -type f -exec chmod 0644 {} +
@@ -81,9 +81,9 @@ fi
 
 # --- startscript, unit, menu-item, documentatie -----------------------------
 say "startscript, service en documentatie"
-install -m 0755 "$SRC/packaging/deb/scanur"         "$PKG/usr/bin/$NAME"
-install -m 0644 "$SRC/packaging/deb/scanur.service" "$PKG/lib/systemd/system/$NAME.service"
-install -m 0644 "$SRC/packaging/deb/scanur.desktop" "$PKG/usr/share/applications/$NAME.desktop"
+install -m 0755 "$SRC/packaging/deb/dawscanner"         "$PKG/usr/bin/$NAME"
+install -m 0644 "$SRC/packaging/deb/dawscanner.service" "$PKG/lib/systemd/system/$NAME.service"
+install -m 0644 "$SRC/packaging/deb/dawscanner.desktop" "$PKG/usr/share/applications/$NAME.desktop"
 install -m 0644 "$SRC/packaging/icon-1024.png"      "$PKG/usr/share/pixmaps/$NAME.png"
 # De README staat onder /usr/share/$NAME/doc en niet onder /usr/share/doc:
 # Ubuntu (en dus Mint) sluit met dpkg.cfg.d/excludes alles in /usr/share/doc

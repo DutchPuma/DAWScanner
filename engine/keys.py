@@ -5,7 +5,7 @@ toon (C, C#, … B), opgeteld over het hele nummer: een chromagram. Dat profiel
 wordt vergeleken met de bekende toonsoortprofielen van Krumhansl en Kessler
 voor alle 24 toonsoorten; de beste is het antwoord. De afstand tot de
 tweede-beste is de zekerheid: een nummer dat tussen twee toonsoorten zweeft
-(of alleen drums heeft) krijgt een lage zekerheid en dan toont Scanner niets.
+(of alleen drums heeft) krijgt een lage zekerheid en dan toont DAWScanner niets.
 
 Geen nieuwe dependency: numpy zit al in de engine. Een wav wordt zonder
 soundfile gelezen als die er niet is; mp3 en flac gaan via soundfile.

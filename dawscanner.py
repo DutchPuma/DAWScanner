@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Command line for Scanner.
+"""Command line for DAWScanner.
 
 Searching and counting read the index directly, so they work without the app
 running. Starting a render goes through the running app (``http://127.0.0.1:8765``
 by default), because only the server starts processes.
 
-    python3 scanur.py search "bpm:>120 cat:Techno"
-    python3 scanur.py search --bpm-min 120 --category Techno --json
-    python3 scanur.py stats
-    python3 scanur.py samples "kick.wav"
-    python3 scanur.py unused --limit 20
-    python3 scanur.py render 123
-    python3 scanur.py render 123 --stems
-    python3 scanur.py status
+    python3 dawscanner.py search "bpm:>120 cat:Techno"
+    python3 dawscanner.py search --bpm-min 120 --category Techno --json
+    python3 dawscanner.py stats
+    python3 dawscanner.py samples "kick.wav"
+    python3 dawscanner.py unused --limit 20
+    python3 dawscanner.py render 123
+    python3 dawscanner.py render 123 --stems
+    python3 dawscanner.py status
 """
 
 from __future__ import annotations
@@ -151,7 +151,7 @@ def _print_rows(rows: list[dict], columns: tuple[str, ...]) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="scanur", description="Search the Scanner index and start renders.")
+    parser = argparse.ArgumentParser(prog="dawscanner", description="Search the DAWScanner index and start renders.")
     parser.add_argument("--db", default=indexer.default_db_path(), help="pad naar index.db")
     parser.add_argument("--url", default=DEFAULT_URL, help="adres van de draaiende app")
     sub = parser.add_subparsers(dest="command", required=True)

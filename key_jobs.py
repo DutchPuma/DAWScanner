@@ -100,7 +100,7 @@ class KeyJob:
 
     def _round(self, todo: list[dict]) -> bool:
         mtimes = {item["id"]: item["mtime"] for item in todo}
-        handle, list_file = tempfile.mkstemp(prefix="scanner-keys-", suffix=".json")
+        handle, list_file = tempfile.mkstemp(prefix="dawscanner-keys-", suffix=".json")
         try:
             with os.fdopen(handle, "w", encoding="utf-8") as fh:
                 json.dump([{"id": item["id"], "path": item["path"]} for item in todo], fh)

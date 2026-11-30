@@ -14,13 +14,13 @@ class ReportTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.log = os.path.join(self.tmp.name, "Scanner.log")
+        self.log = os.path.join(self.tmp.name, "DAWScanner.log")
         self.db = os.path.join(self.tmp.name, "index.db")
 
     def test_version_can_be_overridden_for_a_build(self):
-        with mock.patch.dict(os.environ, {"SCANNER_VERSION": "9.9.9"}):
+        with mock.patch.dict(os.environ, {"DAWSCANNER_VERSION": "9.9.9"}):
             self.assertEqual(diagnostics.app_version(), "9.9.9")
-        with mock.patch.dict(os.environ, {"SCANNER_VERSION": ""}):
+        with mock.patch.dict(os.environ, {"DAWSCANNER_VERSION": ""}):
             self.assertEqual(diagnostics.app_version(), "dev")
 
     def test_the_tail_keeps_the_last_lines(self):
@@ -40,9 +40,9 @@ class ReportTests(unittest.TestCase):
     def test_the_report_names_the_version_the_system_and_the_log(self):
         with open(self.log, "w", encoding="utf-8") as handle:
             handle.write("Traceback (most recent call last):\n  boom\n")
-        with mock.patch.dict(os.environ, {"SCANNER_VERSION": "1.2.3"}):
+        with mock.patch.dict(os.environ, {"DAWSCANNER_VERSION": "1.2.3"}):
             text = diagnostics.report(self.db, self.log)
-        self.assertIn("Scanner 1.2.3", text)
+        self.assertIn("DAWScanner 1.2.3", text)
         self.assertIn("platform: ", text)
         self.assertIn("Traceback", text)
         self.assertIn(self.log, text)
@@ -79,7 +79,7 @@ class EndpointTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.log = os.path.join(self.tmp.name, "Scanner.log")
+        self.log = os.path.join(self.tmp.name, "DAWScanner.log")
         self.server = create_server("127.0.0.1", 0, os.path.join(self.tmp.name, "index.db"))
         self.server.app.log_path = self.log
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
@@ -120,8 +120,8 @@ class EndpointTests(unittest.TestCase):
         status, body, headers = self.call("GET", "/api/diagnostics/report")
         self.assertEqual(status, 200)
         self.assertIn("text/plain", headers.get("Content-Type", ""))
-        self.assertIn("scanner-report-", headers.get("Content-Disposition", ""))
-        self.assertIn(b"Scanner support report", body)
+        self.assertIn("dawscanner-report-", headers.get("Content-Disposition", ""))
+        self.assertIn(b"DAWScanner support report", body)
 
     def test_a_ui_error_is_written_to_the_same_log(self):
         status, body, _ = self.call("POST", "/api/client-log", {

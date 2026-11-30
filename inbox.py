@@ -1,4 +1,4 @@
-"""Een gedeeld project ontvangen: een Scanner-zip uitpakken in de ontvangstmap.
+"""Een gedeeld project ontvangen: een DAWScanner-zip uitpakken in de ontvangstmap.
 
 Het pakket komt van iemand anders, dus elke naam in de zip wordt gecontroleerd
 voordat er iets op schijf komt: geen absolute paden, geen ``..``, geen
@@ -27,7 +27,7 @@ class ReceiveError(ValueError):
 
 
 def default_inbox() -> str:
-    return os.path.join(os.path.expanduser("~"), "Music", "Scanner Received")
+    return os.path.join(os.path.expanduser("~"), "Music", "DAWScanner Received")
 
 
 def _safe_name(name: str) -> str | None:
@@ -85,7 +85,7 @@ def receive(zip_path: str, inbox: str) -> dict:
     try:
         archive = zipfile.ZipFile(zip_path)
     except (zipfile.BadZipFile, OSError) as exc:
-        raise ReceiveError(f"this is not a zip Scanner can open ({exc})") from None
+        raise ReceiveError(f"this is not a zip DAWScanner can open ({exc})") from None
     with archive:
         manifest = _read_manifest(archive)
         entries = []
@@ -153,7 +153,7 @@ def receive(zip_path: str, inbox: str) -> dict:
 
 
 def shared_info(project_path: str) -> dict | None:
-    """Van wie een ontvangen project komt, als het uit een Scanner-pakket komt."""
+    """Van wie een ontvangen project komt, als het uit een DAWScanner-pakket komt."""
     folder = os.path.dirname(os.path.abspath(project_path.rstrip("/\\")))
     path = os.path.join(folder, delivery.MANIFEST)
     try:

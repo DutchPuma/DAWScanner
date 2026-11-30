@@ -192,7 +192,7 @@ def audio_files(values: dict[str, object], bundle: str) -> list[str]:
 
 
 def read_logic_project(path: str, is_bundle: bool) -> dict:
-    """Wat Scanner van een Logic-project laat zien (onbekende velden blijven None)."""
+    """Wat DAWScanner van een Logic-project laat zien (onbekende velden blijven None)."""
     meta: dict[str, object] = {
         "title": None, "author": None, "genre": None, "tempo": None, "error": None,
         "key": None, "time_signature": None, "tracks": None, "sample_rate": None,

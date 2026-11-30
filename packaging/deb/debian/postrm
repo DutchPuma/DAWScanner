@@ -3,8 +3,8 @@
 # `apt remove` laat de index staan, `apt purge` gooit hem weg.
 set -e
 
-NAME=scanur
-DATA=/var/lib/scanur
+NAME=dawscanner
+DATA=/var/lib/dawscanner
 
 case "$1" in
     purge)

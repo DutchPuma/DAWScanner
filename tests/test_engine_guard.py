@@ -37,7 +37,7 @@ class GuardTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.memory = os.path.join(self.tmp.name, "slow.json")
-        patch = mock.patch.dict(os.environ, {"SCANNER_SLOW_PLUGINS": self.memory})
+        patch = mock.patch.dict(os.environ, {"DAWSCANNER_SLOW_PLUGINS": self.memory})
         patch.start()
         self.addCleanup(patch.stop)
         self.audio = np.ones((2, 44100 * 10), dtype=np.float32)

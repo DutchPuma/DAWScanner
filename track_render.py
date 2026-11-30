@@ -5,13 +5,13 @@ Twee manieren, net als bij een gewone render:
 * **rauw** — de eigen engine (``engine.cli --tracks``): geen effecten, elke
   gekozen insert als eigen wav.
 * **met alle effecten** — FL Studio zelf. FL kan vanaf de opdrachtregel alleen
-  een heel project renderen, dus Scanner maakt per spoor een *kopie* van het
+  een heel project renderen, dus DAWScanner maakt per spoor een *kopie* van het
   project waarin alleen dat spoor klinkt: de andere inserts staan op mute, en
   kanalen die rechtstreeks naar de master gaan ook. Inserts waar het gekozen
   spoor naartoe loopt (een bus, de master) blijven aan, zodat de effecten op
   die weg meeklinken. Daarna rendert FL elke kopie (``daw_render``).
 
-Het origineel wordt nooit veranderd: Scanner leest het, en schrijft alleen
+Het origineel wordt nooit veranderd: DAWScanner leest het, en schrijft alleen
 kopieën in een eigen tijdelijke map. Mute is in een FLP een bit in een event van
 vaste lengte, dus de kopie is byte voor byte gelijk aan het origineel behalve
 die bits.
@@ -191,7 +191,7 @@ def solo_copy(source: str, target_path: str, insert) -> dict:
     klinken meerdere sporen samen in één render.
 
     Elk ander kanaal gaat uit (de aan-byte van het kanaal). Aan de mixer komt
-    Scanner niet: in FL 2025 getest laat een uitgezet insert FL niets schrijven
+    DAWScanner niet: in FL 2025 getest laat een uitgezet insert FL niets schrijven
     (alleen een wav-kop), negeert FL de solo-knop bij een render vanaf de
     opdrachtregel, en gaf een fader op 0 een stille render van alles. Zo blijven
     ook de bussen en de master waar het spoor langs gaat gewoon werken.
@@ -222,7 +222,7 @@ def solo_copy(source: str, target_path: str, insert) -> dict:
     muted_channels = 0
     for event, start, size in _events(bytes(data)):
         if event == EVENT_INSERT_FLAGS:
-            break  # de mixer: daar komt Scanner niet aan
+            break  # de mixer: daar komt DAWScanner niet aan
         if event == EVENT_CHANNEL and size == 2:
             channel = struct.unpack_from("<H", data, start)[0]
         elif (event == EVENT_CHANNEL_ENABLED and size == 1 and channel in others
@@ -246,7 +246,7 @@ def render_mix_with_fl(flp: str, out_path: str, tracks: list[int], progress=None
     fl = daw_render.find_fl_studio()
     if fl is None:
         raise daw_render.DawError("FL Studio is not installed on this computer, so a render with effects is not possible.")
-    temp = tempfile.mkdtemp(prefix="scanner-mix-")
+    temp = tempfile.mkdtemp(prefix="dawscanner-mix-")
     started = time.time()
     try:
         copy = os.path.join(temp, "mix.flp")
@@ -270,7 +270,7 @@ def render_with_fl(flp: str, out_dir: str, tracks: list[int], progress=None, sho
     if fl is None:
         raise daw_render.DawError("FL Studio is not installed on this computer, so a render with effects is not possible.")
     os.makedirs(out_dir, exist_ok=True)
-    temp = tempfile.mkdtemp(prefix="scanner-tracks-")
+    temp = tempfile.mkdtemp(prefix="dawscanner-tracks-")
     started = time.time()
     files = []
     try:

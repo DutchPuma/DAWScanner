@@ -1,14 +1,14 @@
 [Desktop Entry]
 Type=Application
-Name=Scanur
+Name=DAWScanner
 GenericName=Project indexer
 Comment=Index, search and audition FL Studio and Logic projects
-Exec=/usr/bin/scanur --window
-Icon=scanur
+Exec=/usr/bin/dawscanner --window
+Icon=dawscanner
 Terminal=false
 Categories=AudioVideo;Audio;Utility;
 Keywords=FL Studio;Logic;project;index;scan;
 StartupNotify=true
 # De WM_CLASS die window.py op Linux zet (Gtk.Window.set_wmclass), zodat de
 # taakbalk dit venster bij dit menu-item vindt.
-StartupWMClass=scanur
+StartupWMClass=dawscanner

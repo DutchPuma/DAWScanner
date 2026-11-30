@@ -92,7 +92,7 @@
       "rationale": "Er is geen login. De server bindt op 127.0.0.1 en elke route die schrijft of een lokaal programma start, controleert `_same_origin()` (Origin/Referer tegen Host). Zo kan een andere website in je browser de API niet misbruiken. Acties die alleen op deze machine kunnen — bestandskiezer, project openen, WeTransfer, geluidsinstellingen — eisen daarnaast `is_loopback()`.",
       "invariants": [
         "Elke nieuwe schrijvende route roept `_same_origin()` aan; picker/launch-routes ook `is_loopback()`.",
-        "Uploads dragen de eigen kop `X-Scanner-Upload`, die een vreemde site niet zonder CORS-preflight kan meesturen.",
+        "Uploads dragen de eigen kop `X-DAWScanner-Upload`, die een vreemde site niet zonder CORS-preflight kan meesturen.",
         "De standaard bind is 127.0.0.1; de README waarschuwt expliciet tegen het openzetten op het netwerk.",
         "Authenticatie toevoegen betekent deze beslissing herzien en de graph bijwerken — niet stil een check toevoegen of weghalen."
       ],
@@ -306,7 +306,7 @@
       "id": "D17",
       "title": "Verzenden over Tailscale loopt als achtergrondtaak met voortgang en stopknop",
       "status": "actief",
-      "rationale": "Een zip van een paar GB over Tailscale duurt lang. Zolang het verzoek bleef hangen, wist de gebruiker niet of er iets gebeurde en kon hij niet stoppen; ook de kaart zei 'connected' zolang er een code bewaard was, ook als de andere computer dicht was. Daarom start POST /api/peers/send met async=1 een taak in een thread, houdt App.peer_jobs de stand bij (sent/total, state) en levert GET /api/peers/send/<id> die stand op. Stoppen gaat met POST /api/peers/send/<id>/cancel: peers.send krijgt een threading.Event en controleert die tussen twee blokken van 1 MiB. GET /api/peers/reachable pingt de andere Scanner kort (2,5 s) en onthoudt het antwoord tien seconden, zodat pollen niet steeds een time-out afwacht.",
+      "rationale": "Een zip van een paar GB over Tailscale duurt lang. Zolang het verzoek bleef hangen, wist de gebruiker niet of er iets gebeurde en kon hij niet stoppen; ook de kaart zei 'connected' zolang er een code bewaard was, ook als de andere computer dicht was. Daarom start POST /api/peers/send met async=1 een taak in een thread, houdt App.peer_jobs de stand bij (sent/total, state) en levert GET /api/peers/send/<id> die stand op. Stoppen gaat met POST /api/peers/send/<id>/cancel: peers.send krijgt een threading.Event en controleert die tussen twee blokken van 1 MiB. GET /api/peers/reachable pingt de andere DAWScanner kort (2,5 s) en onthoudt het antwoord tien seconden, zodat pollen niet steeds een time-out afwacht.",
       "invariants": [
         "Het gewone POST /api/peers/send zonder async blijft synchroon werken en houdt zijn antwoord.",
         "Er loopt hoogstens één verzending tegelijk; een tweede krijgt een 400 met uitleg.",
@@ -422,10 +422,10 @@
       "rationale": "De engine benaderde FL's effecten en laadde plugins buiten FL; zware plugins (Auto-Tune Pro) liepen vast en routing week soms af. De gebruiker wil rauwe vocals en beats kunnen versturen, en een render met alles erop moet klinken zoals in FL. Daarom zet de engine alle effecten uit (geen plugins, geen FL-effecten, geen EQ) en stuurt elk insert naar de master, terwijl een volledige render via FL Studio's eigen opdrachtregel loopt (-R -Ewav, gedocumenteerd door Image-Line). Logic heeft geen opdrachtregel en blijft bij de engine.",
       "invariants": [
         "Rauw: geen enkel effect op een insert en elk insert naar de master; instrumenten en volume/pan van kanalen blijven.",
-        "Een volledige render rendert een kopie (prefix scanner-render-, geen punt: een verborgen bestand laat FL liggen) in een eigen tijdelijke map; de map van de gebruiker wordt niet aangeraakt.",
-        "Op de Mac start Scanner het programma in de app (Contents/MacOS/OsxFL) met -R -Ewav -F<map>/; via open --args negeert FL de opdracht (getest met FL Studio 2025, 5 nov 2026).",
-        "FL blijft op de Mac na het renderen open: staat de wav STABLE_SECONDS stil, dan sluit Scanner de FL die hij zelf startte.",
-        "Staat FL al open, dan rendert Scanner niet maar meldt dat FL eerst dicht moet.",
+        "Een volledige render rendert een kopie (prefix dawscanner-render-, geen punt: een verborgen bestand laat FL liggen) in een eigen tijdelijke map; de map van de gebruiker wordt niet aangeraakt.",
+        "Op de Mac start DAWScanner het programma in de app (Contents/MacOS/OsxFL) met -R -Ewav -F<map>/; via open --args negeert FL de opdracht (getest met FL Studio 2025, 5 nov 2026).",
+        "FL blijft op de Mac na het renderen open: staat de wav STABLE_SECONDS stil, dan sluit DAWScanner de FL die hij zelf startte.",
+        "Staat FL al open, dan rendert DAWScanner niet maar meldt dat FL eerst dicht moet.",
         "De render van FL krijgt een eigen bestandsnaam (|fl) los van de engineversie, en gaat in de speler (FX) voor op een engine-render."
       ],
       "modules": [
@@ -442,13 +442,13 @@
       "id": "D24",
       "title": "Losse sporen: elke gekozen insert solo, rauw met de engine of met effecten via FL",
       "status": "actief",
-      "rationale": "De gebruiker wil bijvoorbeeld alleen spoor 2, 3 en 4 renderen, elk solo, in één opdracht, met of zonder effecten. Rauw doet de engine in één render (stem_sink per insert, raw_mix, fader en pan wel). FL kan vanaf de opdrachtregel alleen een heel project renderen; daarom maakt Scanner per spoor een kopie waarin alleen dat spoor klinkt (elk kanaal dat niet op dat insert zit gaat uit; automatieclips blijven aan) en rendert FL elke kopie. Aan de mixer komt Scanner niet: getest in FL 2025 laat een uitgezet insert FL niets schrijven (alleen een wav-kop), negeert FL de solo-bit bij een render vanaf de opdrachtregel, en gaven faders op 0 een stille render.",
+      "rationale": "De gebruiker wil bijvoorbeeld alleen spoor 2, 3 en 4 renderen, elk solo, in één opdracht, met of zonder effecten. Rauw doet de engine in één render (stem_sink per insert, raw_mix, fader en pan wel). FL kan vanaf de opdrachtregel alleen een heel project renderen; daarom maakt DAWScanner per spoor een kopie waarin alleen dat spoor klinkt (elk kanaal dat niet op dat insert zit gaat uit; automatieclips blijven aan) en rendert FL elke kopie. Aan de mixer komt DAWScanner niet: getest in FL 2025 laat een uitgezet insert FL niets schrijven (alleen een wav-kop), negeert FL de solo-bit bij een render vanaf de opdrachtregel, en gaven faders op 0 een stille render.",
       "invariants": [
         "Het origineel wordt nooit veranderd; een solo-kopie verschilt alleen in kanaal-aan-bytes (zelfde lengte); de mixer blijft gelijk, in een eigen tijdelijke map.",
         "Inserts waar het gekozen spoor naartoe loopt (bussen, de master) blijven aan, zodat hun effecten meeklinken.",
         "Een spoor is een insert met minstens één kanaal; kanalen die rechtstreeks naar de master gaan zijn geen spoor.",
         "Sporen gaan naar <rendermap>/<id>-tracks-raw of -fx als 'NN naam.wav'; een nieuwe keuze vervangt alleen de wavs in die eigen map.",
-        "Map tonen kan alleen voor een pad binnen Scanners eigen rendermap."
+        "Map tonen kan alleen voor een pad binnen de rendermap van DAWScanner."
       ],
       "modules": [
         "track_render.py",
@@ -491,9 +491,9 @@
         "Een project kiezen in de studio telt niet als openen (GET /api/projects/<id>).",
         "Een tip die zegt 'dit vak' of 'hier uitgelicht' heeft een doel dat bestaat; anders een terugvaldoel in targets.",
         "FL Studio rendert losse sporen per spoor in een eigen sessie (FL vanaf de opdrachtregel per kopie); een hele map in één sessie wacht in FL op een klik op Start en is dus niet bruikbaar zonder iemand erbij.",
-        "Een map voor renders (instelling render_dest) krijgt een kopie van elke klare render met een leesbare naam ('Titel - rauw.wav', losse sporen en stems als map); er wordt nooit iets overschreven (' (2)'). Scanners eigen render blijft staan voor de speler.",
+        "Een map voor renders (instelling render_dest) krijgt een kopie van elke klare render met een leesbare naam ('Titel - rauw.wav', losse sporen en stems als map); er wordt nooit iets overschreven (' (2)'). de eigen render van DAWScanner blijft staan voor de speler.",
         "render_dest moet een bestaande, absolute map zijn; anders weigert de instelling. Verdwijnt de map later, dan wordt er niets gekopieerd en staat dat als waarschuwing bij de render.",
-        "Map tonen bij een klare render opent de kopie in je eigen map als die er is, anders de render in Scanners eigen map; nooit een pad dat van buitenaf binnenkomt."
+        "Map tonen bij een klare render opent de kopie in je eigen map als die er is, anders de render in de eigen map van DAWScanner; nooit een pad dat van buitenaf binnenkomt."
       ],
       "modules": [
         "indexer.py",
@@ -672,7 +672,7 @@
       "id": "D35",
       "title": "Luisterpagina in het beatpack met feedback terug",
       "status": "actief",
-      "rationale": "Artiesten hebben geen Scanner of Tailscale. Een beatpack krijgt 'Listen & pick.html' mee: los te openen op elke telefoon of computer, per beat wil ik / misschien / pas, een notitie en momenten op tijd. 'Send my picks' deelt een code (SCANNER-FEEDBACK:…, base64-JSON). Plakken waar dan ook in Scanner leest hem in: oordeel als tag 'Artiest: want', notities als momenten met de naam van de artiest. Geen server, geen account.",
+      "rationale": "Artiesten hebben geen DAWScanner of Tailscale. Een beatpack krijgt 'Listen & pick.html' mee: los te openen op elke telefoon of computer, per beat wil ik / misschien / pas, een notitie en momenten op tijd. 'Send my picks' deelt een code (DAWSCANNER-FEEDBACK:…, base64-JSON). Plakken waar dan ook in DAWScanner leest hem in: oordeel als tag 'Artiest: want', notities als momenten met de naam van de artiest. Geen server, geen account.",
       "invariants": [
         "Alleen feedback met een token uit de tabel beatpacks wordt ingelezen, en alleen voor de projecten in dat pack",
         "Opnieuw inlezen vervangt wat die artiest eerder zei, verdubbelt niet",

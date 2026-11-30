@@ -2,14 +2,14 @@
 
 Een album is een lijst nummers: mp3's, wav's, aiff's, demo's en bounces. Dit
 bestand maakt daar één zip van voor WeTransfer, met een klein manifest erin
-zodat een andere Scanner de titels, artiest en volgorde terugziet. Andersom
+zodat een andere DAWScanner de titels, artiest en volgorde terugziet. Andersom
 pakt :func:`receive` zo'n zip weer uit.
 
 Net als bij een gedeeld project komt de zip van iemand anders: elke naam wordt
 gecontroleerd (geen absolute paden, geen ``..``, geen symlinks), er is een
 plafond op het aantal bestanden en de uitgepakte grootte, en er wordt nooit
 iets overschreven. Een gewone zip met alleen audio wordt ook geaccepteerd, want
-niet iedereen heeft Scanner.
+niet iedereen heeft DAWScanner.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ import zipfile
 
 import delivery
 
-MANIFEST = "scanner-album.json"
+MANIFEST = "dawscanner-album.json"
 MANIFEST_FORMAT = 1
 AUDIO_EXTS = {
     ".mp3", ".wav", ".wave", ".aiff", ".aif", ".aifc", ".flac",
@@ -138,7 +138,7 @@ def build(album: dict, export_dir: str, sender: str = "", message: str = "",
             # niet in het manifest te staan zonder in de zip te zitten.
             manifest = {
                 "format": MANIFEST_FORMAT,
-                "app": "Scanner",
+                "app": "DAWScanner",
                 "type": "album",
                 "title": str(album.get("name") or "Album")[:120],
                 "artist": str(album.get("artist") or "")[:160],
@@ -228,7 +228,7 @@ def _read_manifest(archive: zipfile.ZipFile) -> dict:
 def receive(zip_path: str, inbox: str) -> dict:
     """Pak een albumzip uit in een nieuwe map onder ``inbox``.
 
-    Een Scanner-album heeft een manifest met titels en de juiste volgorde; een
+    Een DAWScanner-album heeft een manifest met titels en de juiste volgorde; een
     gewone zip met audio wordt ook geaccepteerd en sorteert op bestandsnaam.
     """
     if not os.path.isfile(zip_path):
@@ -237,14 +237,14 @@ def receive(zip_path: str, inbox: str) -> dict:
     try:
         archive = zipfile.ZipFile(zip_path)
     except (zipfile.BadZipFile, OSError) as exc:
-        raise AlbumError(f"this is not a zip Scanner can open ({exc})") from None
+        raise AlbumError(f"this is not a zip DAWScanner can open ({exc})") from None
     with archive:
         manifest = _read_manifest(archive)
         if manifest and manifest.get("type") != "album":
             raise AlbumError("this is a shared project, not a music album")
         if not manifest and any(info.filename == delivery.MANIFEST
                                 for info in archive.infolist()):
-            # Een Scanner-projectzip heeft wel een manifest, maar een ander:
+            # Een DAWScanner-projectzip heeft wel een manifest, maar een ander:
             # die hoort op Shared projects, niet in een muziekalbum.
             raise AlbumError("this is a shared project, not a music album")
         entries: list[tuple[zipfile.ZipInfo, str]] = []

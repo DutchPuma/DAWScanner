@@ -2,8 +2,8 @@
 # Maakt de systeemgebruiker aan, zet de service aan en start hem.
 set -e
 
-NAME=scanur
-DATA=/var/lib/scanur
+NAME=dawscanner
+DATA=/var/lib/dawscanner
 
 create_user() {
     getent group "$NAME" >/dev/null 2>&1 || {
@@ -16,10 +16,10 @@ create_user() {
     getent passwd "$NAME" >/dev/null 2>&1 || {
         if command -v adduser >/dev/null 2>&1; then
             adduser --system --ingroup "$NAME" --home "$DATA" --no-create-home \
-                    --disabled-login --gecos "Scanur" "$NAME"
+                    --disabled-login --gecos "DAWScanner" "$NAME"
         else
             useradd --system --gid "$NAME" --home-dir "$DATA" --no-create-home \
-                    --shell /usr/sbin/nologin --comment "Scanur" "$NAME"
+                    --shell /usr/sbin/nologin --comment "DAWScanner" "$NAME"
         fi
     }
 }

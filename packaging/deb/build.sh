@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Bouwt en test scanur_<versie>_amd64.deb in Docker op linux/amd64.
+# Bouwt en test dawscanner_<versie>_amd64.deb in Docker op linux/amd64.
 #
 # Deze Mac is arm64; het pakket wordt dus nooit native gebouwd. Alles gebeurt in
 # een ubuntu:24.04-container met --platform linux/amd64 (het doelplatform is
@@ -17,11 +17,11 @@ REPO=$(cd "$HERE/../.." && pwd)
 OUT=${OUT:-$REPO/build/deb}
 PLATFORM=${PLATFORM:-linux/amd64}
 BASE=${BASE:-ubuntu:24.04}
-IMAGE=${IMAGE:-scanur-deb-builder:ubuntu24.04-amd64}
+IMAGE=${IMAGE:-dawscanner-deb-builder:ubuntu24.04-amd64}
 
 VERSION=${VERSION:-$(sed -n 's/^DEFAULT_VERSION = "\(.*\)"/\1/p' "$REPO/mkapp.py" | head -1)}
 VERSION=${VERSION:-1.4.0}
-DEB="$OUT/scanur_${VERSION}_amd64.deb"
+DEB="$OUT/dawscanner_${VERSION}_amd64.deb"
 
 mkdir -p "$OUT"
 
@@ -99,7 +99,7 @@ docker exec "$cid" sh /src/packaging/deb/make-deb.sh "$VERSION"
 # Het .deb staat in de container, niet in een bind-mount: docker cp maakt het
 # bestand op de host eigendom van deze gebruiker, niet van root.
 rm -f "$DEB"
-docker cp "$cid:/out/scanur_${VERSION}_amd64.deb" "$DEB"
+docker cp "$cid:/out/dawscanner_${VERSION}_amd64.deb" "$DEB"
 cleanup
 trap - EXIT
 chmod 0644 "$DEB"

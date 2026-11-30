@@ -100,7 +100,7 @@ def slow_plugins_path(db_path: str) -> str:
 
 
 def mix_target(db_path: str, project: dict, mix: str) -> str:
-    """Het bestand van een Instrumental of Acapella in Scanners eigen map."""
+    """Het bestand van een Instrumental of Acapella in de eigen map van DAWScanner."""
     return os.path.join(render_dir(db_path), f"{project['id']}-{mix}.wav")
 
 
@@ -110,7 +110,7 @@ def tracks_target(db_path: str, project: dict, effects: bool) -> str:
 
 
 def _fresh_tracks_dir(folder: str) -> None:
-    """Een nieuwe keuze vervangt de vorige: alleen de wavs in Scanners eigen map gaan weg."""
+    """Een nieuwe keuze vervangt de vorige: alleen de wavs in de eigen map van DAWScanner gaan weg."""
     os.makedirs(folder, exist_ok=True)
     for name in os.listdir(folder):
         if name.lower().endswith(".wav"):
@@ -433,7 +433,7 @@ class RenderQueue:
             os.makedirs(os.path.dirname(out), exist_ok=True)
         self._update(project_id, state="running", progress=0, message="Starting", started=time.time())
 
-        handle, samples_file = tempfile.mkstemp(prefix="scanner-samples-", suffix=".json")
+        handle, samples_file = tempfile.mkstemp(prefix="dawscanner-samples-", suffix=".json")
         try:
             with os.fdopen(handle, "w", encoding="utf-8") as fh:
                 json.dump({str(k): v for k, v in (self._sample_map(project) or {}).items()}, fh)
@@ -450,9 +450,9 @@ class RenderQueue:
             env = dict(os.environ)
             dirs = [d for d in (self.plugin_dirs() or []) if d]
             if dirs:
-                env["SCANNER_PLUGIN_DIRS"] = os.pathsep.join(dirs)
+                env["DAWSCANNER_PLUGIN_DIRS"] = os.pathsep.join(dirs)
             # Plugins die eerder hingen of te traag waren: de engine slaat ze meteen over.
-            env["SCANNER_SLOW_PLUGINS"] = slow_plugins_path(self.db_path)
+            env["DAWSCANNER_SLOW_PLUGINS"] = slow_plugins_path(self.db_path)
             proc = subprocess.Popen(
                 command,
                 env=env,
@@ -560,7 +560,7 @@ class RenderQueue:
     def _deliver(self, project_id: int) -> None:
         """Zet een kopie van wat klaar is in de map die je koos, met een leesbare naam.
 
-        De render in Scanners eigen map blijft staan: de speler en het
+        De render in de eigen map van DAWScanner blijft staan: de speler en het
         projectpaneel gebruiken die. Een bestaand bestand wordt nooit
         overschreven; dan krijgt de kopie " (2)" erachter.
         """

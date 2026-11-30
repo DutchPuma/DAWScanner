@@ -13,8 +13,8 @@ const COLUMN_DEFS = [
   { key: "size", label: "Size" },
   { key: "date", label: "Modified" },
 ];
-const COLUMNS_KEY = "flpScanner.columns";
-const LIST_KEY = "flpScanner.list";
+const COLUMNS_KEY = "dawscanner.columns";
+const LIST_KEY = "dawscanner.list";
 // Grenzen voor het slepen van een kolombreedte; de standaardbreedte staat in
 // style.css, zodat die ook per schermbreedte kan meeschalen.
 const COLUMN_WIDTH_MIN = 48;
@@ -26,9 +26,9 @@ const COLUMN_DEFAULT_WIDTHS = { bpm: 66, key: 62, plugins: 200, cat: 120, sample
 const COLUMN_FIT_ORDER = ["plugins", "size", "cat", "key", "date", "bpm", "samples"];
 const COLUMN_FIXED_WIDTH = 36 + 42 + 81; // selectie, ster, knoppen
 const NAME_FIT_WIDTH = 260;
-const AUTOSAVE_KEY = "flpScanner.hideAutosaves";
-const VERSIONS_KEY = "flpScanner.groupVersions";
-const GROUP_KEY = "flpScanner.groupCategories";
+const AUTOSAVE_KEY = "dawscanner.hideAutosaves";
+const VERSIONS_KEY = "dawscanner.groupVersions";
+const GROUP_KEY = "dawscanner.groupCategories";
 
 // Kop van een kolom -> sorteersleutel voor de server en de standaardrichting.
 const SORT_KEYS = {
@@ -2613,8 +2613,8 @@ async function emptyTrash() {
 
 /* --------------------------------------------------------------- relax */
 
-const RELAX_AUTO_KEY = "flpScanner.relaxAuto";
-const RELAX_EQ_KEY = "flpScanner.relaxEq";
+const RELAX_AUTO_KEY = "dawscanner.relaxAuto";
+const RELAX_EQ_KEY = "dawscanner.relaxEq";
 const EQ_MIN_BANDS = 5;
 const EQ_MAX_BANDS = 20;
 const EQ_DEFAULT_BANDS = 10;
@@ -3982,7 +3982,7 @@ function notifyRendersDone(status) {
     ? `${done} rendered · ${failed} failed`
     : `${done} ${done === 1 ? "render is" : "renders are"} ready`;
   try {
-    new Notification("DAWScanner", { body, tag: "scanner-renders" });
+    new Notification("DAWScanner", { body, tag: "dawscanner-renders" });
   } catch {
     // Meldingen kunnen geweigerd worden; de balk in de app blijft de bron.
   }
@@ -5986,7 +5986,7 @@ function renderBackups(data) {
     els.backupsInfo.textContent = `${backupCadenceText(data)} in ${data.folder || "a backups folder next to the index"}; after a successful copy ${backupRetentionText(data)}. Your labels, favorites and reviews live only in that file.`;
   }
   els.backupList.innerHTML = list.length
-    ? list.map((item) => `<li><span>${esc(item.name.replace(/^(scanner|scanur)-index-|\.sqlite3$/g, ""))}</span><span class="muted small">${fmtBytes(item.size)}</span></li>`).join("")
+    ? list.map((item) => `<li><span>${esc(item.name.replace(/^(scanner|dawscanner)-index-|\.sqlite3$/g, ""))}</span><span class="muted small">${fmtBytes(item.size)}</span></li>`).join("")
     : '<li class="muted small">No copies yet. The first one is made the next time the app starts.</li>';
 }
 
@@ -11295,9 +11295,9 @@ document.getElementById("artistDialog")?.addEventListener("click", (event) => {
 
 /* ------------------------------------------- feedback van een artiest */
 /* Een artiest kiest beats op de luisterpagina in het beatpack en stuurt een
-   code terug ("SCANNER-FEEDBACK:…"). Plak die waar dan ook in DAWScanner (ook in
+   code terug ("DAWSCANNER-FEEDBACK:…"). Plak die waar dan ook in DAWScanner (ook in
    het zoekveld): de oordelen worden tags, de notities momenten met zijn naam. */
-const FEEDBACK_PREFIX = "SCANNER-FEEDBACK:";
+const FEEDBACK_PREFIX = "DAWSCANNER-FEEDBACK:";
 
 async function importFeedback(text) {
   try {
@@ -11971,7 +11971,7 @@ const songPlayer = {
   soloInsert: null,
 };
 
-const PLAYER_SETTINGS_KEY = "flpScanner.playerSettings";
+const PLAYER_SETTINGS_KEY = "dawscanner.playerSettings";
 const SPEED_MIN = 0.5;
 const SPEED_MAX = 1.5;
 const SPEED_STEP = 0.05;
@@ -16216,7 +16216,7 @@ document.addEventListener("dragstart", (event) => {
     return;
   }
   event.dataTransfer.effectAllowed = "move";
-  try { event.dataTransfer.setData("text/plain", "flp-scanner"); } catch { /* oudere browsers */ }
+  try { event.dataTransfer.setData("text/plain", "dawscanner"); } catch { /* oudere browsers */ }
   document.body.classList.add("is-dragging");
 });
 
@@ -17255,7 +17255,7 @@ init();
 
 
 /* ------------------------------------------------- vast of scrollend */
-const LAYOUT_KEY = "flpScanner.layout";
+const LAYOUT_KEY = "dawscanner.layout";
 
 function layoutMode() {
   try {

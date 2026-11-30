@@ -285,7 +285,7 @@ def project_data_path(bundle: str) -> str | None:
 
 
 def resolve_file(info: dict, bundle: str, known: dict[str, str] | None = None) -> str | None:
-    """Zoek een audiobestand op schijf: eerst wat Scanner al kent, dan rond het project."""
+    """Zoek een audiobestand op schijf: eerst wat DAWScanner al kent, dan rond het project."""
     name = info["name"]
     if known:
         hit = known.get(name.casefold())

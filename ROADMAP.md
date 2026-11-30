@@ -1,4 +1,4 @@
-# Ideeën voor LP Scanner — wat kan, wat kost het, wat eerst
+# Ideeën voor DAWScanner — wat kan, wat kost het, wat eerst
 
 Dit is een advies, geen belofte: per idee staat wat er al ligt, wat er nog bij
 moet, wat de kleinste werkende versie is en waar het mis kan gaan. De omvang is
@@ -119,7 +119,7 @@ API voor "render mixertrack 3, 5 en 7 met effecten". De routes die overblijven:
 platform en één FL-versie, met een hard stopcriterium: kan ik zonder
 menselijke tussenkomst een mixertrack-solo renderen en het bestand terugvinden?
 Zo nee: stop, en bied in plaats daarvan route 3 aan als nette workflow
-("exporteer stems, Scanur koppelt ze automatisch aan track 3, 5, 7").
+("exporteer stems, DAWScanner koppelt ze automatisch aan track 3, 5, 7").
 
 **Waar het misgaat:** dit is de enige feature die je hele archiefworkflow kan
 vertragen als hij half werkt. Niet beginnen zonder stopcriterium.

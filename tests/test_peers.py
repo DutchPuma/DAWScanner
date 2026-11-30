@@ -26,7 +26,7 @@ class CodeTests(unittest.TestCase):
     def test_a_code_is_address_port_and_key(self):
         host, port, token = peers.parse_code("100.66.85.50:8791:" + "a" * 48)
         self.assertEqual((host, port, token), ("100.66.85.50", 8791, "a" * 48))
-        self.assertEqual(peers.parse_code("scanner://100.100.1.2:9000:" + "b" * 24)[0], "100.100.1.2")
+        self.assertEqual(peers.parse_code("dawscanner://100.100.1.2:9000:" + "b" * 24)[0], "100.100.1.2")
 
     def test_only_tailscale_or_localhost(self):
         peers.parse_code("127.0.0.1:8791:" + "a" * 24)
@@ -413,7 +413,7 @@ class TransferTests(unittest.TestCase):
         self.assertTrue(reach["reachable"], reach)
         self.assertEqual(reach["name"], "Test Mac")
 
-        # De andere Scanner dicht: de kaart moet dat zeggen, niet "connected".
+        # De andere DAWScanner dicht: de kaart moet dat zeggen, niet "connected".
         receiver.app.peers.stop()
         reach = sender.app.peers.peer_reachable(max_age=0)
         self.assertFalse(reach["reachable"], reach)
@@ -518,7 +518,7 @@ class TransferTests(unittest.TestCase):
         built = self.project_zip()
         status, body = self.call(sender, "POST", "/api/peers/send", {"path": built["path"]})
         self.assertEqual(status, 400, body)
-        self.assertIn("connect a Scanner first", json.loads(body)["error"])
+        self.assertIn("connect a DAWScanner first", json.loads(body)["error"])
 
     def test_a_wrong_key_is_refused_before_anything_is_unpacked(self):
         receiver = self.start("receiver")
@@ -531,7 +531,7 @@ class TransferTests(unittest.TestCase):
             payload = handle.read()
         conn = http.client.HTTPConnection(host, port, timeout=10)
         conn.request("POST", "/api/peer/receive", body=payload, headers={
-            "X-Scanner-Peer": "0" * 48,
+            "X-DAWScanner-Peer": "0" * 48,
             "Content-Type": "application/zip",
             "Content-Length": str(len(payload)),
         })
@@ -548,7 +548,7 @@ class TransferTests(unittest.TestCase):
         data = self.code_of(receiver)
         conn = http.client.HTTPConnection(data["ip"], data["port"], timeout=10)
         conn.request("POST", "/api/peer/receive", body=b"not a zip at all", headers={
-            "X-Scanner-Peer": data["code"].rsplit(":", 1)[1],
+            "X-DAWScanner-Peer": data["code"].rsplit(":", 1)[1],
             "Content-Type": "application/zip",
             "Content-Length": "15",
         })
@@ -633,7 +633,7 @@ class _FakeResponse:
 
 
 class _FakeConnection:
-    """Doet alsof de andere Scanner aan de lijn hangt, zonder netwerk."""
+    """Doet alsof de andere DAWScanner aan de lijn hangt, zonder netwerk."""
 
     sent = 0
 

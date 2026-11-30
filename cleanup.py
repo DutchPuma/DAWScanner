@@ -67,7 +67,7 @@ def _inside(path: str, directory: str) -> bool:
 
 
 def _inside_any(path: str, roots) -> bool:
-    """Valt dit pad binnen een van de mappen die Scanner mag beschrijven?"""
+    """Valt dit pad binnen een van de mappen die DAWScanner mag beschrijven?"""
     real = os.path.realpath(path)
     return any(
         _inside(real, os.path.realpath(str(root)))
@@ -549,7 +549,7 @@ def restore(db_path: str, batch_id: str, item_ids=None, allowed_roots=None) -> d
             continue
         if allowed_roots is not None and not _inside_any(target, allowed_roots):
             failed.append({"id": entry.get("id"), "name": entry.get("name"),
-                           "error": "outside the folders Scanner may write to"})
+                           "error": "outside the folders DAWScanner may write to"})
             continue
         if os.path.exists(target):
             failed.append({"id": entry.get("id"), "name": entry.get("name"),

@@ -440,7 +440,7 @@ def _read_clips(
                                 offset_seconds=audio_clip_offset(_safe(lambda: item.offsets, None)),
                             )
                         )
-        missing = list(getattr(arrangement, "__dict__", {}).get("_scanner_missing", [])) if arrangement else []
+        missing = list(getattr(arrangement, "__dict__", {}).get("_dawscanner_missing", [])) if arrangement else []
         if missing:
             kinds = sorted({kind for kind, _, _ in missing})
             numbers = sorted({number for _, number, _ in missing})[:8]

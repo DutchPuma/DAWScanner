@@ -21,11 +21,11 @@ from urllib.parse import urlparse
 
 import resources
 
-TITLE = "Scanur"
+TITLE = "DAWScanner"
 # De naam waaronder de app bij de systeemwereld bekendstaat: het programmanaam
-# voor WebKit (zijn opslag komt daarmee in ~/.local/share/scanur) en de
+# voor WebKit (zijn opslag komt daarmee in ~/.local/share/dawscanner) en de
 # WM_CLASS die de .desktop met StartupWMClass verwacht.
-APP_ID = "scanur"
+APP_ID = "dawscanner"
 LINUX = ("linux", "linux2")
 GTK_VERSION = "3.0"
 WEBKIT_VERSION = "4.1"
@@ -246,9 +246,9 @@ def app_icon() -> str | None:
     """Het icoon van de app, waar het ook staat: pakket, map of bundel."""
     candidates = []
     if sys.platform in LINUX:
-        candidates.append("/usr/share/pixmaps/scanur.png")
+        candidates.append("/usr/share/pixmaps/dawscanner.png")
     candidates += [
-        os.path.join(resources.base_dir(), "scanur.png"),
+        os.path.join(resources.base_dir(), "dawscanner.png"),
         os.path.join(resources.base_dir(), "packaging", "icon-1024.png"),
     ]
     for path in candidates:
@@ -329,10 +329,10 @@ def _gtk_window(url: str, title: str = TITLE, parts=None):
     window.set_title(title)
     window.set_default_size(WIDTH, HEIGHT)
     window.set_size_request(*MIN_SIZE)
-    # Dezelfde WM_CLASS die in scanur.desktop als StartupWMClass staat, zodat
+    # Dezelfde WM_CLASS die in dawscanner.desktop als StartupWMClass staat, zodat
     # de taakbalk en de dock dit venster bij het menu-item vinden.
     try:
-        window.set_wmclass(APP_ID, APP_ID.title())
+        window.set_wmclass(APP_ID, TITLE)
     except Exception:
         pass
     icon = app_icon()
@@ -481,7 +481,7 @@ LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
 
 
 def allow_local_microphone() -> bool:
-    """Laat het venster de microfoon gebruiken, alleen voor Scanner zelf (127.0.0.1).
+    """Laat het venster de microfoon gebruiken, alleen voor DAWScanner zelf (127.0.0.1).
 
     pywebview beantwoordt de vraag van WebKit om microfoontoegang niet; dan
     werkt opnemen in een sessie niet. We voegen het antwoord toe aan pywebview's
@@ -498,7 +498,7 @@ def allow_local_microphone() -> bool:
     if getattr(base, "scanner_microphone", False):
         return True
 
-    class ScannerBrowserDelegate(base):  # type: ignore[misc, valid-type]
+    class DAWScannerBrowserDelegate(base):  # type: ignore[misc, valid-type]
         scanner_microphone = True
 
         def webView_requestMediaCapturePermissionForOrigin_initiatedByFrame_type_decisionHandler_(
@@ -511,7 +511,7 @@ def allow_local_microphone() -> bool:
             # WKPermissionDecision: 0 = vragen, 1 = toestaan, 2 = weigeren
             handler(1 if host in LOCAL_HOSTS else 2)
 
-    cocoa.BrowserView.BrowserDelegate = ScannerBrowserDelegate
+    cocoa.BrowserView.BrowserDelegate = DAWScannerBrowserDelegate
     return True
 
 

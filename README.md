@@ -86,7 +86,7 @@ your folders ──► scan_manager (own process) ──► indexer ──► in
 
 ### Download
 
-Builds are produced with `Build Scanner.command` and land in `dist/`:
+Builds are produced with `Build DAWScanner.command` and land in `dist/`:
 
 - macOS (Apple Silicon) — `.dmg`
 - Windows (x64) — `.exe`

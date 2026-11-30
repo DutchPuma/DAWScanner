@@ -55,7 +55,7 @@ class IndexerTests(unittest.TestCase):
             indexer.save_settings(conn, settings)
 
     def scan(self) -> dict:
-        scanner = indexer.Scanner(self.db)
+        scanner = indexer.DAWScanner(self.db)
         self.assertTrue(scanner.start())
         deadline = time.time() + 20
         while scanner.status()["running"] and time.time() < deadline:
@@ -359,7 +359,7 @@ class IndexerTests(unittest.TestCase):
             return real_parse(path)
 
         with mock.patch.object(indexer, "parse_flp", side_effect=slow_parse):
-            scanner = indexer.Scanner(self.db)
+            scanner = indexer.DAWScanner(self.db)
             self.assertTrue(scanner.start())
             self.assertTrue(entered.wait(15), "de scan bereikte de leesfase niet")
             try:
@@ -1534,7 +1534,7 @@ class IndexMaintenanceTests(unittest.TestCase):
         indexer.set_render_link(self.db, 1, render)
         with indexer.connect(self.db) as conn:
             backup = indexer.export_backup(conn)
-        self.assertEqual(backup["app"], "Scanner")
+        self.assertEqual(backup["app"], "DAWScanner")
         self.assertEqual(len(backup["projects"]), 1)
         item = backup["projects"][0]
         self.assertEqual(item["path"], "/p/een.flp")
@@ -1564,7 +1564,7 @@ class IndexMaintenanceTests(unittest.TestCase):
             )
             conn.commit()
         payload = {
-            "app": "Scanur",
+            "app": "DAWScanner",
             "version": 1,
             "labels": [{"name": "Eigen label", "color": "#123456"}],
             "projects": [

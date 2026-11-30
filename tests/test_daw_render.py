@@ -83,7 +83,7 @@ class FlStudioTests(unittest.TestCase):
         self.own_export = os.path.join(self.project_dir, "My Song.wav")
         with open(self.own_export, "wb") as handle:
             handle.write(b"user-export")
-        patcher = mock.patch.dict(os.environ, {"SCANNER_FL_APP": self.fl})
+        patcher = mock.patch.dict(os.environ, {"DAWSCANNER_FL_APP": self.fl})
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -94,9 +94,9 @@ class FlStudioTests(unittest.TestCase):
     def test_the_commands_follow_the_manual(self):
         mac = {"platform": "mac", "app": "/Applications/FL Studio 2025.app", "name": "FL Studio 2025"}
         # Op de Mac: het programma zelf, met de map (``open --args`` negeert FL).
-        self.assertEqual(daw_render.render_command(mac, "/tmp/scanner-fl-x/a.flp"),
+        self.assertEqual(daw_render.render_command(mac, "/tmp/dawscanner-fl-x/a.flp"),
                          ["/Applications/FL Studio 2025.app/Contents/MacOS/OsxFL",
-                          "-R", "-Ewav", "-F/tmp/scanner-fl-x/"])
+                          "-R", "-Ewav", "-F/tmp/dawscanner-fl-x/"])
         win = {"platform": "win", "app": r"C:\FL\FL64.exe", "name": "FL Studio 2025"}
         self.assertEqual(daw_render.render_command(win, "c:/p/a.flp"), [r"C:\FL\FL64.exe", "/R", "/Ewav", "c:/p/a.flp"])
 

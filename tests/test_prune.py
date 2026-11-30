@@ -20,7 +20,7 @@ class PruneSharedAudioTests(unittest.TestCase):
             with open(os.path.join(folder, name), "wb") as fh:
                 fh.write(b"RIFF" + b"\x00" * 24)
         for folder in (self.gone, self.kept):
-            with open(os.path.join(folder, "scanner-album.json"), "w", encoding="utf-8") as fh:
+            with open(os.path.join(folder, "dawscanner-album.json"), "w", encoding="utf-8") as fh:
                 fh.write("{}")
             with open(os.path.join(folder, "cover.jpg"), "wb") as fh:
                 fh.write(b"\xff\xd8\xff")
@@ -48,7 +48,7 @@ class PruneSharedAudioTests(unittest.TestCase):
         self.assertEqual(result["removed"], 1)
         self.assertFalse(os.path.isdir(self.gone))
         self.assertTrue(os.path.isfile(os.path.join(self.kept, "kept.wav")))
-        self.assertTrue(os.path.isfile(os.path.join(self.kept, "scanner-album.json")))
+        self.assertTrue(os.path.isfile(os.path.join(self.kept, "dawscanner-album.json")))
         self.assertTrue(os.path.isfile(os.path.join(self.kept, "cover.jpg")))
 
     def test_a_live_pack_keeps_its_manifest_and_cover(self):
@@ -56,7 +56,7 @@ class PruneSharedAudioTests(unittest.TestCase):
             result = indexer.prune_shared_audio(conn, self.root, self.kept)
         self.assertEqual(result["removed"], 0)
         self.assertTrue(os.path.isfile(os.path.join(self.kept, "kept.wav")))
-        self.assertTrue(os.path.isfile(os.path.join(self.kept, "scanner-album.json")))
+        self.assertTrue(os.path.isfile(os.path.join(self.kept, "dawscanner-album.json")))
         self.assertTrue(os.path.isfile(os.path.join(self.kept, "cover.jpg")))
 
     def test_without_a_folder_nothing_is_removed(self):
@@ -64,7 +64,7 @@ class PruneSharedAudioTests(unittest.TestCase):
             result = indexer.prune_shared_audio(conn, self.root)
         self.assertEqual(result, {"removed": 0, "folders": 0})
         self.assertTrue(os.path.isfile(os.path.join(self.gone, "gone.wav")))
-        self.assertTrue(os.path.isfile(os.path.join(self.gone, "scanner-album.json")))
+        self.assertTrue(os.path.isfile(os.path.join(self.gone, "dawscanner-album.json")))
 
     def test_a_folder_outside_the_root_is_refused(self):
         outside = os.path.join(self.tmp.name, "outside")
