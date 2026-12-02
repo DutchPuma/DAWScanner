@@ -86,7 +86,7 @@ your folders ──► scan_manager (own process) ──► indexer ──► in
 
 ### Download
 
-**[Download the latest release →](https://github.com/DutchPuma/DAWScanner/releases/latest)**
+**[Download the latest release →](https://github.com/DutchPuma/DAWScanner/releases/latest)** — or open the **[download page](https://dutchpuma.github.io/DAWScanner/)** for the files per platform and what macOS asks at the first launch.
 
 - macOS (Apple Silicon) — `DAWScanner-macOS-arm64.dmg`
 - Windows (x64) — `DAWScanner-64bit.exe`

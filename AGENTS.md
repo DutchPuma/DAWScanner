@@ -42,6 +42,23 @@ Heb je een architectuurkeuze gemaakt of veranderd, voeg die dan toe aan
 en de invarianten. `KNOWLEDGE_GRAPH.md` en `graph.json` zijn gegenereerd —
 pas die niet met de hand aan.
 
+## De site
+
+GitHub Pages serveert `docs/` van deze repo op
+<https://dutchpuma.github.io/DAWScanner/> (Settings → Pages, branch `main`, map
+`/docs`). `docs/index.html` + `docs/img/` is een **kopie**: de bron staat buiten
+deze repo in `dawscanner-site/index.html` met `dawscanner-site/img/`. Bewerk
+daar, kopieer dan, en houd de twee bestanden byte-voor-byte gelijk:
+
+```bash
+cp ../dawscanner-site/index.html docs/index.html
+cp ../dawscanner-site/img/*.jpg docs/img/
+```
+
+De downloadkaarten wijzen met volledige URL's naar de release, dus bij een
+nieuwe versie pas je de drie bestandsnamen in de kaarten aan én de
+`VERSION`-constante in het script onderaan.
+
 ## Spelregels die niet uit de code blijken
 
 De belangrijkste staan als invarianten in de graph; de kortste versie:
