@@ -79,7 +79,11 @@ code{font:14px "JetBrains Mono",monospace;background:var(--soft);border:1px soli
 .dlcard{border:1px solid var(--line);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:10px;background:var(--bg)}
 .dlcard h3{margin:0;font-size:20px}
 .dlcard .meta{margin:0;color:var(--dim);font-size:15px}
-.dlcard .file{font:13px/1.5 "JetBrains Mono",monospace;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 10px;overflow-wrap:anywhere}
+.dlcard .file{font:13px/1.5 "JetBrains Mono",monospace;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:flex;flex-wrap:wrap;gap:0 8px;align-items:baseline}
+.dlcard .file .nm{overflow-wrap:anywhere}
+.dlcard .file .sz{color:var(--dim);white-space:nowrap}
+#download .lead a,.dlmore a{color:light-dark(#174ea3,#8fb4f5);text-decoration:underline;text-underline-offset:2px}
+@media(max-width:520px){nav .links{margin-left:0;gap:16px}}
 .dlcard .btn{margin-top:auto;justify-content:center}
 .dlmore{margin:18px 0 0;color:var(--dim);font-size:14px}
 .gate{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;margin-top:34px;padding-top:26px;border-top:1px solid var(--line)}
@@ -115,9 +119,9 @@ footer .in{display:flex;gap:10px 24px;flex-wrap:wrap;justify-content:space-betwe
   <h2>Download DAWScanner 1.4.2</h2>
   <p class="lead">Free, no account. These are the exact files from the <a href="https://github.com/DutchPuma/DAWScanner/releases/tag/v1.4.2">v1.4.2 release page</a>, where the changelog is too. Take the one for your system; the download starts straight away.</p>
   <div class="dlgrid">
-    <div class="dlcard"><h3>macOS</h3><p class="meta">Apple Silicon (M1–M4), macOS 11 or newer.</p><div class="file">DAWScanner-macOS-arm64.dmg · 22.4 MB</div><a class="btn blue" href="https://github.com/DutchPuma/DAWScanner/releases/download/v1.4.2/DAWScanner-macOS-arm64.dmg">Download for macOS</a></div>
-    <div class="dlcard"><h3>Windows</h3><p class="meta">Windows 10 or 11, 64-bit.</p><div class="file">DAWScanner-64bit.exe · 28.3 MB</div><a class="btn blue" href="https://github.com/DutchPuma/DAWScanner/releases/download/v1.4.2/DAWScanner-64bit.exe">Download for Windows</a></div>
-    <div class="dlcard"><h3>Linux</h3><p class="meta">Debian and Ubuntu, 64-bit, Python 3.10 or newer.</p><div class="file">dawscanner_1.4.2_amd64.deb · 515 KB</div><a class="btn blue" href="https://github.com/DutchPuma/DAWScanner/releases/download/v1.4.2/dawscanner_1.4.2_amd64.deb">Download the .deb</a></div>
+    <div class="dlcard"><h3>macOS</h3><p class="meta">Apple Silicon (M1–M4), macOS 11 or newer.</p><div class="file"><span class="nm">DAWScanner-macOS-arm64.dmg</span><span class="sz">22.4 MB</span></div><a class="btn blue" href="https://github.com/DutchPuma/DAWScanner/releases/download/v1.4.2/DAWScanner-macOS-arm64.dmg">Download for macOS</a></div>
+    <div class="dlcard"><h3>Windows</h3><p class="meta">Windows 10 or 11, 64-bit.</p><div class="file"><span class="nm">DAWScanner-64bit.exe</span><span class="sz">28.3 MB</span></div><a class="btn blue" href="https://github.com/DutchPuma/DAWScanner/releases/download/v1.4.2/DAWScanner-64bit.exe">Download for Windows</a></div>
+    <div class="dlcard"><h3>Linux</h3><p class="meta">Debian and Ubuntu, 64-bit, Python 3.10 or newer.</p><div class="file"><span class="nm">dawscanner_1.4.2_amd64.deb</span><span class="sz">515 KB</span></div><a class="btn blue" href="https://github.com/DutchPuma/DAWScanner/releases/download/v1.4.2/dawscanner_1.4.2_amd64.deb">Download the .deb</a></div>
   </div>
   <p class="dlmore">This release has no Intel Mac build; macOS is Apple Silicon only. Older versions: <a href="https://github.com/DutchPuma/DAWScanner/releases">all releases</a>.</p>
   <div class="gate">
