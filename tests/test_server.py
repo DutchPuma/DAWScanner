@@ -294,6 +294,16 @@ class ServerTests(unittest.TestCase):
         matches = self.get_json("/api/sounds/matches?term=808")
         self.assertEqual(matches["total"], 2)
         self.assertEqual(matches["term"], "808")
+        # De lijst laat zich in brokken ophalen, zodat "Show all" verder kan dan
+        # de eerste pagina; meer dan duizend per keer vraagt de client nooit.
+        paged = self.get_json("/api/sounds/matches?term=808&page_size=1&page=1")
+        self.assertEqual(paged["total"], 2)
+        self.assertEqual(paged["page_size"], 1)
+        self.assertEqual(paged["page"], 1)
+        self.assertEqual(len(paged["items"]), 1)
+        self.assertNotEqual(paged["items"][0]["name"], matches["items"][0]["name"])
+        capped = self.get_json("/api/sounds/matches?term=808&page_size=9999")
+        self.assertEqual(capped["page_size"], 1000)
 
     def test_backup_endpoint_downloads_and_restores(self):
         self.configure_and_scan()

@@ -1,6 +1,6 @@
 # Knowledge graph — DAWScanner
 
-> Automatisch gegenereerd uit de code op **2026-11-30 15:18:21** door `knowledge-graph/scan_graph.py`.
+> Automatisch gegenereerd uit de code op **2026-12-03 16:37:50** door `knowledge-graph/scan_graph.py`.
 > Verversen: `python3 knowledge-graph/scan_graph.py` of de **Refresh**-knop in de viewer.
 > Handgeschreven en dus bewaard bij een refresh: `knowledge-graph/decisions.json` en `knowledge-graph/architecture.json`.
 
@@ -30,20 +30,20 @@ Elke rand heeft `source`, `target` en `kind`; `imports`/`calls`/`serves` hebben 
 
 | | |
 |---|---|
-| Python-modules | 106 (44,546 regels) |
-| HTTP-endpoints | 175 |
+| Python-modules | 111 (47,398 regels) |
+| HTTP-endpoints | 178 |
 | SQLite-tabellen | 36 |
-| Testbestanden | 50 met 720 testfuncties |
-| Nodes / randen | 477 / 1731 |
+| Testbestanden | 53 met 785 testfuncties |
+| Nodes / randen | 492 / 1819 |
 
-Verdeling per node-soort: `decision` 35, `doc` 2, `endpoint` 175, `external` 49, `frontend` 7, `module` 106, `process` 5, `subsystem` 12, `table` 36, `test` 50.
+Verdeling per node-soort: `decision` 36, `doc` 2, `endpoint` 178, `external` 51, `frontend` 8, `module` 111, `process` 5, `subsystem` 12, `table` 36, `test` 53.
 
 ## Lagen en subsystemen
 
 | Subsystem | Modules | Wat het doet |
 |---|---|---|
 | `server` — HTTP-server en API | 2 | De enige ingang van buiten: een ThreadingHTTPServer die /api/... als JSON afhandelt, web/ als statische bestanden serveert en audio met Range-support streamt. |
-| `ui` — Web-UI | 7 | Eén pagina zonder buildstap: index.html, style.css, app.js, themes.js, guide.js en de vertaling nl.js. Praat uitsluitend via HTTP JSON met de server en mixt samples zelf met Web Audio. |
+| `ui` — Web-UI | 8 | Eén pagina zonder buildstap: index.html, style.css, app.js, themes.js, guide.js en de vertaling nl.js. Praat uitsluitend via HTTP JSON met de server en mixt samples zelf met Web Audio. |
 | `index` — Index en database | 2 | Het SQLite-bestand is de bron van waarheid: schema, migraties, de scanner, alle queries, labels, lijsten, contacten en back-ups. Zowel de server als het scanproces praten hierlangs, nooit met elkaar. |
 | `parse` — FLP- en Logic-parsers | 4 | Lezen projectbestanden zonder FL Studio of Logic: het binaire FLP-formaat en de plists/bundel van Logic. Geven metadata en (voor de speler) noten, kanalen en arrangement. Geen schrijfacties, onbekende data wordt overgeslagen. |
 | `player` — Projectspeler | 1 | Zet een geparseerd project om in iets wat de browser kan afspelen: ticks naar seconden, kanalen aan samples koppelen, mixerstanden doorgeven. Levert alleen data; het mixen gebeurt in de browser. |
@@ -54,7 +54,7 @@ Verdeling per node-soort: `decision` 35, `doc` 2, `endpoint` 175, `external` 49,
 | `packaging` — Verpakken en starten | 3 | Dezelfde bron als losse map, als zelfuitpakkend .run-bestand of als .app/.exe. resources.py bepaalt waar de app zijn bestanden vindt; in een pakket start het programma zichzelf opnieuw met --worker of --render. |
 | `platform` — Platform en toegang | 4 | Wat per besturingssysteem verschilt: het eigen venster (pywebview, WebView2 op Windows), schijfrechten en systeemmappen, en de mapbrowser met netwerkshares. |
 | `docs` — Documentatie | 2 | README.md is de gebruikershandleiding én de architectuutekst; ROADMAP.md houdt bij wat er nog moet. Beide zijn handgeschreven: de knowledge graph vult ze aan, niet vervangt ze. |
-| `tests` — Tests | 53 | Unittests die hun eigen FLP's bouwen (tests/flp_builder.py) en echte servers op een tijdelijke poort starten, zodat er geen projectbestanden of netwerk nodig zijn. |
+| `tests` — Tests | 56 | Unittests die hun eigen FLP's bouwen (tests/flp_builder.py) en echte servers op een tijdelijke poort starten, zodat er geen projectbestanden of netwerk nodig zijn. |
 | `music` — Muziekalbums | 0 | Een album is een geordende lijst audiobestanden (mp3, wav, aiff, flac…) in de index, met titel, artiest en bericht. |
 
 De richting van de afhankelijkheden is bewust één kant op: `web/` praat alleen met `server.py` via HTTP, `server.py` praat met de domeinmodules, en de domeinmodules praten met de database of met een los proces. Geen enkele domeinmodule importeert `server.py`.
@@ -201,16 +201,16 @@ Per module: wat hij is, waar hij op leunt, wie hem gebruikt, welke endpoints ero
 
 #### `cleanup.py`
 
-*Modus X: cleaning up unused audio. An audio-clip channel whose file is not placed on the timeline in any arrangement is a candidate.* — 617 regels
+*Modus X: cleaning up unused audio. An audio-clip channel whose file is not placed on the timeline in any arrangement is a candidate.* — 686 regels
 
 - **Importeert**: `audio_meta.py`, `flp_parse.py`, `indexer.py`
-- **Wordt gebruikt door**: `server.py`, `tests/test_cleanup.py`
+- **Wordt gebruikt door**: `maintenance.py`, `server.py`, `tests/test_cleanup.py`, `tests/test_maintenance.py`
 - **Extern**: `json`, `os`, `re`, `secrets`, `shutil`, `time`
-- **Functies** (28): `_sample_rows`, `_inside`, `_inside_any`, `_used_elsewhere`, `find_unused`, `_duration`, `_project_candidates`, `_meta_get`, `_meta_set`, `save_analysis`, `load_analysis`, `drop_items`, `... +16`
+- **Functies** (29): `_sample_rows`, `_inside`, `_inside_any`, `_used_elsewhere`, `find_unused`, `_duration`, `_project_candidates`, `_meta_get`, `_meta_set`, `save_analysis`, `load_analysis`, `drop_items`, `... +17`
 - **Klassen**: `CleanupError`
 - **Leest**: `cleanup_items` ×4, `meta` ×2, `projects`, `sample_names`, `sample_paths` ×2, `samples` ×2
 - **Schrijft**: `cleanup_items` ×4, `meta` ×2
-- **Tests**: `tests/test_cleanup.py`
+- **Tests**: `tests/test_cleanup.py`, `tests/test_maintenance.py`
 - **Beslissingen**: `D02`, `D06`, `D22`, `D29`
 
 ### Verzenden en ontvangen
@@ -449,23 +449,23 @@ Per module: wat hij is, waar hij op leunt, wie hem gebruikt, welke endpoints ero
 
 #### `indexer.py`
 
-*SQLite index, incremental scanner and query helpers for the FLP scanner.* — 6952 regels
+*SQLite index, incremental scanner and query helpers for the FLP scanner.* — 7095 regels
 
 - **Importeert**: `audio_meta.py`, `flp_parse.py`, `logic_parse.py`
-- **Wordt gebruikt door**: `cleanup.py`, `dawscanner.py`, `engine/samples.py`, `feedback.py`, `key_jobs.py`, `render_audit.py`, `scan_manager.py`, `server.py`, `tests/test_artists.py`, `tests/test_audio.py`, `tests/test_backup.py`, `tests/test_cleanup.py`, `tests/test_cli.py`, `tests/test_daw_render.py`, `tests/test_factory_samples.py`, `tests/test_feedback.py`, `tests/test_indexer.py`, `tests/test_keys.py`, `tests/test_live.py`, `tests/test_logic.py`, `tests/test_migrations.py`, `tests/test_music.py`, `tests/test_packaging.py`, `tests/test_prune.py`, `tests/test_releases.py`, `tests/test_scan_manager.py`, `tests/test_server.py`, `tests/test_shared_album_edit.py`, `tests/test_track_render.py`, `tests/test_versions.py`
+- **Wordt gebruikt door**: `cleanup.py`, `dawscanner.py`, `engine/samples.py`, `feedback.py`, `key_jobs.py`, `maintenance.py`, `render_audit.py`, `scan_manager.py`, `server.py`, `tests/test_artists.py`, `tests/test_audio.py`, `tests/test_backup.py`, `tests/test_cleanup.py`, `tests/test_cli.py`, `tests/test_daw_render.py`, `tests/test_factory_samples.py`, `tests/test_feedback.py`, `tests/test_indexer.py`, `tests/test_keys.py`, `tests/test_live.py`, `tests/test_logic.py`, `tests/test_maintenance.py`, `tests/test_migrations.py`, `tests/test_music.py`, `tests/test_packaging.py`, `tests/test_prune.py`, `tests/test_releases.py`, `tests/test_scan_manager.py`, `tests/test_server.py`, `tests/test_shared_album_edit.py`, `tests/test_track_render.py`, `tests/test_versions.py`
 - **Extern**: `calendar`, `concurrent`, `contextlib`, `datetime`, `difflib`, `functools`, `glob`, `hashlib`, `json`, `math`, `os`, `re`, `sqlite3`, `stat`, `sys`, `threading`, `time`
-- **Functies** (217): `normalize_scan_speed`, `scan_readers`, `scan_pause`, `read_scan_speed`, `default_db_path`, `connect`, `session`, `init_db`, `_migrate_samples`, `_ensure_dedupe_key`, `_migrate`, `_seed_labels`, `... +205`
+- **Functies** (218): `normalize_scan_speed`, `scan_readers`, `scan_pause`, `read_scan_speed`, `default_db_path`, `connect`, `session`, `init_db`, `_migrate_samples`, `_ensure_dedupe_key`, `_migrate`, `_seed_labels`, `... +206`
 - **Klassen**: `ScanPace`, `IdCache`, `ErrorLog`, `DAWScanner`
-- **Leest**: `audio_files` ×11, `contacts` ×9, `folders` ×5, `labels` ×15, `list_items` ×5, `lists` ×4, `meta` ×2, `music_album_assets` ×6, `music_album_boards` ×3, `music_album_notes` ×5, `music_album_tracks` ×8, `music_albums` ×14, `music_pack_tracks` ×9, `music_packs` ×7, `music_tracks` ×19, `peer_projects` ×5, `plugins` ×8, `project_credits` ×4, `project_moments` ×3, `project_notes` ×3, `project_tags` ×6, `projects` ×68, `release_items` ×15, `release_plan_tracks` ×2, `release_plans` ×7, `release_splits` ×5, `render_peaks`, `sample_names` ×8, `sample_paths` ×5, `samples` ×15, `settings`, `sound_queries` ×2
-- **Schrijft**: `audio_files` ×2, `contacts` ×4, `folders` ×3, `labels` ×5, `list_items` ×2, `lists` ×2, `meta` ×2, `music_album_assets` ×4, `music_album_boards` ×3, `music_album_notes` ×4, `music_album_tracks` ×4, `music_albums` ×12, `music_pack_tracks` ×4, `music_packs` ×3, `music_tracks` ×4, `peer_projects` ×4, `plugins` ×2, `project_credits` ×2, `project_moments` ×2, `project_notes` ×2, `project_tags` ×2, `projects` ×28, `release_items` ×9, `release_plan_tracks`, `release_plans` ×8, `release_splits` ×5, `render_peaks`, `sample_names`, `sample_paths` ×2, `samples` ×6, `settings`, `sound_queries` ×2
-- **Tests**: `tests/test_artists.py`, `tests/test_audio.py`, `tests/test_backup.py`, `tests/test_cleanup.py`, `tests/test_cli.py`, `tests/test_daw_render.py`, `tests/test_factory_samples.py`, `tests/test_feedback.py`, `tests/test_indexer.py`, `tests/test_keys.py`, `tests/test_live.py`, `tests/test_logic.py`, `tests/test_migrations.py`, `tests/test_music.py`, `tests/test_packaging.py`, `tests/test_prune.py`, `tests/test_releases.py`, `tests/test_scan_manager.py`, `tests/test_server.py`, `tests/test_shared_album_edit.py`, `tests/test_track_render.py`, `tests/test_versions.py`
+- **Leest**: `audio_files` ×11, `contacts` ×9, `folders` ×5, `labels` ×15, `list_items` ×5, `lists` ×4, `meta` ×2, `music_album_assets` ×6, `music_album_boards` ×3, `music_album_notes` ×5, `music_album_tracks` ×8, `music_albums` ×14, `music_pack_tracks` ×9, `music_packs` ×7, `music_tracks` ×19, `peer_projects` ×5, `plugins` ×8, `project_credits` ×4, `project_moments` ×3, `project_notes` ×3, `project_tags` ×6, `projects` ×68, `release_items` ×24, `release_plan_tracks` ×2, `release_plans` ×7, `release_splits` ×7, `render_peaks`, `sample_names` ×8, `sample_paths` ×5, `samples` ×15, `settings`, `sound_queries` ×2
+- **Schrijft**: `audio_files` ×2, `contacts` ×4, `folders` ×3, `labels` ×5, `list_items` ×2, `lists` ×2, `meta` ×2, `music_album_assets` ×4, `music_album_boards` ×3, `music_album_notes` ×4, `music_album_tracks` ×4, `music_albums` ×12, `music_pack_tracks` ×4, `music_packs` ×3, `music_tracks` ×4, `peer_projects` ×4, `plugins` ×2, `project_credits` ×2, `project_moments` ×2, `project_notes` ×2, `project_tags` ×2, `projects` ×28, `release_items` ×12, `release_plan_tracks`, `release_plans` ×9, `release_splits` ×7, `render_peaks`, `sample_names`, `sample_paths` ×2, `samples` ×6, `settings`, `sound_queries` ×2
+- **Tests**: `tests/test_artists.py`, `tests/test_audio.py`, `tests/test_backup.py`, `tests/test_cleanup.py`, `tests/test_cli.py`, `tests/test_daw_render.py`, `tests/test_factory_samples.py`, `tests/test_feedback.py`, `tests/test_indexer.py`, `tests/test_keys.py`, `tests/test_live.py`, `tests/test_logic.py`, `tests/test_maintenance.py`, `tests/test_migrations.py`, `tests/test_music.py`, `tests/test_packaging.py`, `tests/test_prune.py`, `tests/test_releases.py`, `tests/test_scan_manager.py`, `tests/test_server.py`, `tests/test_shared_album_edit.py`, `tests/test_track_render.py`, `tests/test_versions.py`
 - **Beslissingen**: `D02`, `D03`, `D06`, `D11`, `D20`, `D21`, `D25`, `D26`, `D27`, `D31`, `D32`, `D33`, `D34`, `D36`, `D37`
 
 ### Achtergrondprocessen
 
 #### `render_jobs.py`
 
-*Wachtrij voor renders met de ingebouwde engine (``engine/``). Elke render draait in een eigen proces: een VST die crasht of blijft hangen neemt alleen dat proces mee, niet de server.* — 748 regels
+*Wachtrij voor renders met de ingebouwde engine (``engine/``). Elke render draait in een eigen proces: een VST die crasht of blijft hangen neemt alleen dat proces mee, niet de server.* — 758 regels
 
 - **Importeert**: `audio_check.py`, `daw_render.py`, `resources.py`, `track_render.py`
 - **Wordt gebruikt door**: `key_jobs.py`, `render_audit.py`, `server.py`, `tests/test_audio_check.py`, `tests/test_daw_render.py`, `tests/test_effects_audio.py`, `tests/test_plugins.py`, `tests/test_render_jobs.py`, `tests/test_server.py`, `tests/test_track_render.py`
@@ -578,6 +578,29 @@ Per module: wat hij is, waar hij op leunt, wie hem gebruikt, welke endpoints ero
 - **Tests**: `tests/test_keys.py`
 - **Beslissingen**: `D34`, `D36`
 
+#### `licensing.py`
+
+*Licenties voor DAWScanner: gratis versie plus Pro, via Polar. Wat dit doet: * Een licentiesleutel activeren op deze computer (``activate``), af en toe controleren of hij nog geldig is (``refresh``) en hem weer vrijgeven (``deactivate``), zodat de koper naar…* — 374 regels
+
+- **Wordt gebruikt door**: `tests/test_licensing.py`
+- **Extern**: `datetime`, `json`, `os`, `platform`, `socket`, `sys`, `time`, `typing`, `urllib`
+- **Functies** (19): `default_path`, `load`, `save`, `clear`, `_org`, `_benefit`, `_base`, `http_post`, `machine_label`, `_explain`, `_require_org`, `activate`, `... +7`
+- **Klassen**: `LicenseError`
+- **Tests**: `tests/test_licensing.py`
+- **Beslissingen**: `D38`
+
+#### `maintenance.py`
+
+*Onderhoud: de index naast de schijf leggen, met veilige reparaties. De controle leest alleen: projectbestanden, renderkoppelingen, opgeloste samplepaden, de exportmap, de ingestelde sample- en pluginmappen en de prullenbak worden met de schijf vergeleken.* — 549 regels
+
+- **Importeert**: `cleanup.py`, `indexer.py`
+- **Wordt gebruikt door**: `server.py`, `tests/test_maintenance.py`
+- **Extern**: `os`, `time`
+- **Functies** (22): `_inside`, `_offline_root`, `_parent_available`, `_can_create`, `_configured_roots`, `_offline_paths`, `_path_offline`, `_project_exists`, `_render_offline`, `_render_path`, `_render_problem`, `_export_state`, `... +10`
+- **Leest**: `cleanup_items`, `projects` ×4, `sample_names` ×2, `sample_paths` ×4, `samples` ×5
+- **Schrijft**: `cleanup_items`, `projects` ×4, `sample_names`, `sample_paths` ×2, `samples`
+- **Tests**: `tests/test_maintenance.py`
+
 #### `peers.py`
 
 *Direct een zip naar een andere DAWScanner sturen, over Tailscale. Geen cloud en geen account: de ene DAWScanner stuurt de zip rechtstreeks naar de andere over het Tailscale-netwerk (WireGuard versleutelt het verkeer).* — 1052 regels
@@ -592,7 +615,7 @@ Per module: wat hij is, waar hij op leunt, wie hem gebruikt, welke endpoints ero
 
 #### `releases.py`
 
-*Een release klaarzetten: distributeur, deadline en BumaStemra. De app uploadt niets naar een distributeur — geen van de DIY-distributeurs heeft een publieke upload-API.* — 246 regels
+*Een release klaarzetten: distributeur, deadline en BumaStemra. De app uploadt niets naar een distributeur — geen van de DIY-distributeurs heeft een publieke upload-API.* — 259 regels
 
 - **Wordt gebruikt door**: `server.py`, `tests/test_releases.py`
 - **Extern**: `datetime`, `os`
@@ -780,16 +803,16 @@ Per module: wat hij is, waar hij op leunt, wie hem gebruikt, welke endpoints ero
 
 #### `server.py`
 
-*DAWScanner - local web app around the SQLite project index. Usage: python3 server.py # http://127.0.0.1:8765 python3 server.py --port 9000 --open* — 5464 regels
+*DAWScanner - local web app around the SQLite project index. Usage: python3 server.py # http://127.0.0.1:8765 python3 server.py --port 9000 --open* — 5698 regels
 
-- **Importeert**: `access.py`, `albums.py`, `artists.py`, `audio_check.py`, `backup.py`, `cleanup.py`, `daw_render.py`, `delivery.py`, `diagnostics.py`, `engine/__init__.py`, `feedback.py`, `inbox.py`, `indexer.py`, `key_jobs.py`, `peers.py`, `places.py`, `player.py`, `releases.py`, `render_jobs.py`, `resources.py`, `scan_manager.py`, `session_export.py`, `track_render.py`, `webview2.py`, `window.py`
-- **Wordt gebruikt door**: `tests/test_daw_render.py`, `tests/test_diagnostics.py`, `tests/test_language.py`, `tests/test_live.py`, `tests/test_music.py`, `tests/test_packaging.py`, `tests/test_peers.py`, `tests/test_plugins.py`, `tests/test_releases.py`, `tests/test_server.py`, `tests/test_shared.py`, `tests/test_track_render.py`
+- **Importeert**: `access.py`, `albums.py`, `artists.py`, `audio_check.py`, `backup.py`, `cleanup.py`, `daw_render.py`, `delivery.py`, `diagnostics.py`, `engine/__init__.py`, `feedback.py`, `inbox.py`, `indexer.py`, `key_jobs.py`, `maintenance.py`, `peers.py`, `places.py`, `player.py`, `releases.py`, `render_jobs.py`, `resources.py`, `scan_manager.py`, `session_export.py`, `track_render.py`, `webview2.py`, `window.py`
+- **Wordt gebruikt door**: `tests/test_boot_ui.py`, `tests/test_daw_render.py`, `tests/test_diagnostics.py`, `tests/test_language.py`, `tests/test_live.py`, `tests/test_maintenance.py`, `tests/test_music.py`, `tests/test_packaging.py`, `tests/test_peers.py`, `tests/test_plugins.py`, `tests/test_releases.py`, `tests/test_server.py`, `tests/test_shared.py`, `tests/test_track_render.py`
 - **Extern**: `argparse`, `concurrent`, `csv`, `errno`, `gzip`, `hashlib`, `html`, `http`, `ipaddress`, `json`, `mimetypes`, `os`, `shutil`, `socket`, `sqlite3`, `subprocess`, `sys`, `tempfile`, `threading`, `time`, `traceback`, `urllib`, `webbrowser`
-- **Functies** (54): `_contact_id`, `_flag`, `path_readable`, `mount_share`, `_audio_in`, `bundle_audio_roots`, `bundle_audio_sources`, `bundle_audio_files`, `_audio_beside`, `live_audio_sources`, `live_sample_sources`, `launch_path`, `... +42`
+- **Functies** (56): `_contact_id`, `_flag`, `is_release_audio_copy`, `remove_stale_release_audio`, `path_readable`, `mount_share`, `_audio_in`, `bundle_audio_roots`, `bundle_audio_sources`, `bundle_audio_files`, `_audio_beside`, `live_audio_sources`, `... +44`
 - **Klassen**: `PickerError`, `PickerUnavailable`, `PickerBusy`, `LaunchError`, `LaunchUnavailable`, `App`, `Handler`, `DAWScannerServer`, `InstanceRunning`
 - **Leest**: `audio_files` ×2, `cleanup_items`, `labels` ×2, `projects` ×17, `sample_paths`, `samples`
 - **Schrijft**: `cleanup_items`, `projects`
-- **Tests**: `tests/test_daw_render.py`, `tests/test_diagnostics.py`, `tests/test_language.py`, `tests/test_live.py`, `tests/test_music.py`, `tests/test_packaging.py`, `tests/test_peers.py`, `tests/test_plugins.py`, `tests/test_releases.py`, `tests/test_server.py`, `tests/test_shared.py`, `tests/test_track_render.py`
+- **Tests**: `tests/test_boot_ui.py`, `tests/test_daw_render.py`, `tests/test_diagnostics.py`, `tests/test_language.py`, `tests/test_live.py`, `tests/test_maintenance.py`, `tests/test_music.py`, `tests/test_packaging.py`, `tests/test_peers.py`, `tests/test_plugins.py`, `tests/test_releases.py`, `tests/test_server.py`, `tests/test_shared.py`, `tests/test_track_render.py`
 - **Beslissingen**: `D01`, `D03`, `D04`, `D05`, `D08`, `D14`, `D17`, `D20`, `D22`, `D23`, `D24`, `D25`, `D26`, `D27`, `D29`, `D32`, `D34`, `D35`, `D37`
 
 ### Tests
@@ -864,6 +887,14 @@ Per module: wat hij is, waar hij op leunt, wie hem gebruikt, welke endpoints ero
 - **Klassen**: `BackupTests`
 - **Leest**: `meta` ×2
 - **Schrijft**: `meta`
+
+#### `tests/test_boot_ui.py`
+
+*_(geen docstring)_* — 407 regels
+
+- **Importeert**: `server.py`
+- **Extern**: `os`, `selenium`, `tempfile`, `threading`, `unittest`
+- **Klassen**: `BrowserUiTests`
 
 #### `tests/test_cleanup.py`
 
@@ -997,13 +1028,13 @@ Per module: wat hij is, waar hij op leunt, wie hem gebruikt, welke endpoints ero
 
 #### `tests/test_indexer.py`
 
-*_(geen docstring)_* — 1821 regels
+*_(geen docstring)_* — 1901 regels
 
 - **Importeert**: `indexer.py`, `tests/flp_builder.py`
 - **Extern**: `os`, `shutil`, `sqlite3`, `tempfile`, `threading`, `time`, `unittest`
 - **Klassen**: `IndexerTests`, `SoundQueryTests`, `IndexMaintenanceTests`, `ErrorLogTests`, `ContactTests`, `ContactTests`, `InvalidFilterTests`
 - **Leest**: `folders`, `labels` ×5, `meta`, `projects` ×8, `sample_names` ×3, `sample_paths`, `samples` ×4, `sound_queries`
-- **Schrijft**: `audio_files` ×2, `folders`, `labels` ×4, `meta`, `projects` ×11, `samples`
+- **Schrijft**: `audio_files` ×4, `folders`, `labels` ×4, `meta`, `projects` ×11, `samples`
 - **Beslissingen**: `D16`
 
 #### `tests/test_keys.py`
@@ -1027,11 +1058,19 @@ Per module: wat hij is, waar hij op leunt, wie hem gebruikt, welke endpoints ero
 
 #### `tests/test_language.py`
 
-*_(geen docstring)_* — 121 regels
+*_(geen docstring)_* — 150 regels
 
 - **Importeert**: `server.py`
-- **Extern**: `http`, `json`, `os`, `tempfile`, `threading`, `unittest`
-- **Klassen**: `LanguageTests`, `TranslationHygieneTests`
+- **Extern**: `http`, `json`, `os`, `re`, `tempfile`, `threading`, `unittest`
+- **Klassen**: `LanguageTests`, `TranslationHygieneTests`, `PatternPlaceholderTests`
+
+#### `tests/test_licensing.py`
+
+*_(geen docstring)_* — 188 regels
+
+- **Importeert**: `licensing.py`
+- **Extern**: `json`, `os`, `tempfile`, `unittest`
+- **Klassen**: `FakePolar`, `LicensingTests`
 
 #### `tests/test_live.py`
 
@@ -1069,6 +1108,16 @@ Per module: wat hij is, waar hij op leunt, wie hem gebruikt, welke endpoints ero
 - **Importeert**: `engine/logic_render.py`, `tests/logic_builder.py`
 - **Extern**: `numpy`, `os`, `sys`, `tempfile`, `types`, `unittest`
 - **Klassen**: `_FakeSoundFile`, `LogicRenderTests`, `TrackGainTests`
+
+#### `tests/test_maintenance.py`
+
+*Onderhoudspagina: de index tegen de schijf en veilige reparaties.* — 477 regels
+
+- **Importeert**: `cleanup.py`, `indexer.py`, `maintenance.py`, `server.py`
+- **Extern**: `http`, `json`, `os`, `tempfile`, `threading`, `time`, `unittest`
+- **Klassen**: `MaintenanceTests`, `MaintenanceServerTests`
+- **Leest**: `cleanup_items` ×2, `projects` ×8, `sample_names` ×3, `sample_paths` ×4, `samples` ×4
+- **Schrijft**: `cleanup_items` ×2, `projects` ×4, `sample_names` ×2, `sample_paths` ×2, `samples` ×2
 
 #### `tests/test_migrations.py`
 
@@ -1147,13 +1196,13 @@ Per module: wat hij is, waar hij op leunt, wie hem gebruikt, welke endpoints ero
 
 #### `tests/test_releases.py`
 
-*Releasebegeleiding: distributeurprofielen, deadline en BumaStemra. De app uploadt niets; deze tests controleren de profielen, de berekende uiterste uploaddatum, het werkblad en de routes die de browser openen.* — 653 regels
+*Releasebegeleiding: distributeurprofielen, deadline en BumaStemra. De app uploadt niets; deze tests controleren de profielen, de berekende uiterste uploaddatum, het werkblad en de routes die de browser openen.* — 870 regels
 
 - **Importeert**: `indexer.py`, `releases.py`, `server.py`
-- **Extern**: `datetime`, `http`, `json`, `os`, `tempfile`, `threading`, `unittest`
+- **Extern**: `datetime`, `http`, `json`, `os`, `tempfile`, `threading`, `time`, `unittest`
 - **Klassen**: `ReleasePlanTests`, `ReleaseServerTests`, `ReleaseAgendaTests`, `ReleaseAgendaMigrationTests`, `ReleaseTracksAndSplitsTests`
-- **Leest**: `contacts`, `projects`
-- **Schrijft**: `music_album_tracks` ×2, `music_albums`, `music_tracks`, `projects` ×2
+- **Leest**: `contacts`, `projects`, `release_items` ×4, `release_splits`
+- **Schrijft**: `music_album_tracks` ×2, `music_albums`, `music_tracks`, `projects` ×2, `release_items` ×2, `release_splits`
 
 #### `tests/test_render_audit.py`
 
@@ -1191,7 +1240,7 @@ Per module: wat hij is, waar hij op leunt, wie hem gebruikt, welke endpoints ero
 
 #### `tests/test_server.py`
 
-*_(geen docstring)_* — 2614 regels
+*_(geen docstring)_* — 2624 regels
 
 - **Importeert**: `delivery.py`, `indexer.py`, `render_jobs.py`, `server.py`, `tests/flp_builder.py`, `tests/logic_builder.py`, `tests/test_audio.py`
 - **Wordt gebruikt door**: `tests/test_shared.py`
@@ -1238,7 +1287,7 @@ Per module: wat hij is, waar hij op leunt, wie hem gebruikt, welke endpoints ero
 
 #### `tests/test_ui_markup.py`
 
-*_(geen docstring)_* — 48 regels
+*_(geen docstring)_* — 100 regels
 
 - **Extern**: `os`, `re`, `unittest`
 - **Functies** (1): `read`
@@ -1333,6 +1382,9 @@ Elke route uit de dispatcher in `server.py`, met de `App`-methode die hem afhand
 | `GET /api/live/<param>/audio/:int` | `—` | — | — | — |
 | `POST /api/live/share` | `live_share` | `peers.py` | same-origin, loopback | 400, 403 |
 | `POST /api/live/stop` | `live_share` | `peers.py` | same-origin, loopback | 400, 403 |
+| `GET /api/maintenance` | `maintenance_page` | — | — | — |
+| `POST /api/maintenance/check` | `start_maintenance` | — | — | 409 |
+| `POST /api/maintenance/repair` | `repair_maintenance` | `indexer.py`, `maintenance.py` | — | 400, 500 |
 | `GET /api/music` | `music_page` | `inbox.py`, `indexer.py` | — | — |
 | `POST /api/music/albums` | `create_music_album` | `indexer.py` | — | — |
 | `DELETE /api/music/albums/:int` | `remove_music_pack_track` | `indexer.py` | — | 403, 404 |
@@ -1396,11 +1448,11 @@ Elke route uit de dispatcher in `server.py`, met de `App`-methode die hem afhand
 | `POST /api/projects/:int/launch` | `launch_project` | `indexer.py` | same-origin, loopback | 403, 404, 409, 501 |
 | `POST /api/projects/:int/moments` | `—` | — | — | 400, 404 |
 | `POST /api/projects/:int/note` | `—` | — | — | 404 |
-| `POST /api/projects/:int/open` | `open_project` | `indexer.py` | — | 404 |
+| `POST /api/projects/:int/open` | `open_project` | `audio_check.py`, `inbox.py`, `indexer.py`, `render_jobs.py` | — | 404 |
 | `GET /api/projects/:int/peaks` | `render_waveform` | `indexer.py` | — | 404 |
 | `POST /api/projects/:int/peaks` | `save_waveform` | `indexer.py` | — | 400, 404 |
 | `GET /api/projects/:int/player` | `player_payload` | `indexer.py`, `player.py` | — | 404 |
-| `POST /api/projects/:int/render` | `link_render` | `indexer.py` | — | 404 |
+| `POST /api/projects/:int/render` | `link_render` | `audio_check.py`, `inbox.py`, `indexer.py`, `render_jobs.py` | — | 404 |
 | `POST /api/projects/:int/render-audio` | `render_project` | `daw_render.py`, `indexer.py`, `render_jobs.py` | — | 404 |
 | `GET /api/projects/:int/sample/:int` | `_serve_sample` | — | — | — |
 | `POST /api/projects/:int/session` | `export_session` | `indexer.py`, `render_jobs.py`, `session_export.py` | — | 404, 409 |
@@ -1463,7 +1515,7 @@ Het schema staat in `indexer.py` (`SCHEMA`) en wordt bij het starten aangevuld m
 | `artist_sent` | artist, project_id, pack, sent_at | `artists.py` | `artists.py` |
 | `audio_files` | id, path, root, dir, name, size, mtime, duration… | `dawscanner.py`, `indexer.py`, `server.py`, `tests/test_audio.py`, `tests/test_music.py` | `indexer.py`, `tests/test_cli.py`, `tests/test_indexer.py`, `tests/test_music.py`, `tests/test_server.py` |
 | `beatpacks` | token, name, project_ids, created_at | `feedback.py` | `feedback.py` |
-| `cleanup_items` | id, project_id, project, project_dir, channel, channel_name, path, name… | `cleanup.py`, `server.py` | `cleanup.py`, `server.py` |
+| `cleanup_items` | id, project_id, project, project_dir, channel, channel_name, path, name… | `cleanup.py`, `maintenance.py`, `server.py`, `tests/test_maintenance.py` | `cleanup.py`, `maintenance.py`, `server.py`, `tests/test_maintenance.py` |
 | `contacts` | id, name, role, email, phone, org, note, tailscale… | `indexer.py`, `tests/test_releases.py` | `indexer.py` |
 | `folders` | path, root, size, files, audio_size, audio_files, updated_at | `indexer.py`, `tests/test_indexer.py` | `indexer.py`, `tests/test_indexer.py` |
 | `labels` | id, name, color, position, created_at | `dawscanner.py`, `indexer.py`, `server.py`, `tests/test_indexer.py`, `tests/test_migrations.py`, `tests/test_server.py` | `indexer.py`, `tests/test_indexer.py`, `tests/test_migrations.py` |
@@ -1484,15 +1536,15 @@ Het schema staat in `indexer.py` (`SCHEMA`) en wordt bij het starten aangevuld m
 | `project_moments` | id, project_id, seconds, body, author, created_at | `artists.py`, `feedback.py`, `indexer.py` | `feedback.py`, `indexer.py` |
 | `project_notes` | project_id, body, updated_at | `indexer.py` | `indexer.py` |
 | `project_tags` | project_id, tag | `indexer.py` | `indexer.py` |
-| `projects` | id, path, kind, root, name, dir, size, mtime… | `artists.py`, `cleanup.py`, `dawscanner.py`, `feedback.py`, `indexer.py`, `render_audit.py`, `server.py`, `tests/test_audio.py`, `tests/test_cli.py`, `tests/test_indexer.py`, `tests/test_keys.py`, `tests/test_live.py`, `tests/test_packaging.py`, `tests/test_releases.py`, `tests/test_scan_manager.py`, `tests/test_server.py` | `indexer.py`, `server.py`, `tests/test_artists.py`, `tests/test_audio.py`, `tests/test_cleanup.py`, `tests/test_cli.py`, `tests/test_daw_render.py`, `tests/test_feedback.py`, `tests/test_indexer.py`, `tests/test_keys.py`, `tests/test_logic.py`, `tests/test_releases.py`, `tests/test_server.py`, `tests/test_track_render.py` |
-| `release_items` | id, release_id, position, kind, project_id, track_id, title, status… | `indexer.py` | `indexer.py` |
+| `projects` | id, path, kind, root, name, dir, size, mtime… | `artists.py`, `cleanup.py`, `dawscanner.py`, `feedback.py`, `indexer.py`, `maintenance.py`, `render_audit.py`, `server.py`, `tests/test_audio.py`, `tests/test_cli.py`, `tests/test_indexer.py`, `tests/test_keys.py`, `tests/test_live.py`, `tests/test_maintenance.py`, `tests/test_packaging.py`, `tests/test_releases.py`, `tests/test_scan_manager.py`, `tests/test_server.py` | `indexer.py`, `maintenance.py`, `server.py`, `tests/test_artists.py`, `tests/test_audio.py`, `tests/test_cleanup.py`, `tests/test_cli.py`, `tests/test_daw_render.py`, `tests/test_feedback.py`, `tests/test_indexer.py`, `tests/test_keys.py`, `tests/test_logic.py`, `tests/test_maintenance.py`, `tests/test_releases.py`, `tests/test_server.py`, `tests/test_track_render.py` |
+| `release_items` | id, release_id, position, kind, project_id, track_id, title, status… | `indexer.py`, `tests/test_releases.py` | `indexer.py`, `tests/test_releases.py` |
 | `release_plan_tracks` | release_id, project_id, position | `indexer.py` | `indexer.py` |
 | `release_plans` | id, name, distributor, release_date, status, kind, artist, note… | `indexer.py` | `indexer.py` |
-| `release_splits` | id, item_id, contact_id, name, role, share, status, created_at | `indexer.py` | `indexer.py` |
+| `release_splits` | id, item_id, contact_id, name, role, share, status, created_at | `indexer.py`, `tests/test_releases.py` | `indexer.py`, `tests/test_releases.py` |
 | `render_peaks` | path, peaks, duration, updated_at | `indexer.py` | `indexer.py` |
-| `sample_names` | id, raw | `cleanup.py`, `indexer.py`, `player.py`, `tests/test_cleanup.py`, `tests/test_cli.py`, `tests/test_indexer.py` | `indexer.py`, `tests/test_cleanup.py`, `tests/test_cli.py` |
-| `sample_paths` | id, path | `cleanup.py`, `indexer.py`, `player.py`, `server.py`, `tests/test_cleanup.py`, `tests/test_indexer.py`, `tests/test_live.py` | `indexer.py`, `tests/test_cleanup.py` |
-| `samples` | project_id, name_id, status, path_id | `cleanup.py`, `indexer.py`, `player.py`, `server.py`, `tests/test_indexer.py`, `tests/test_live.py` | `indexer.py`, `tests/test_cleanup.py`, `tests/test_cli.py`, `tests/test_indexer.py` |
+| `sample_names` | id, raw | `cleanup.py`, `indexer.py`, `maintenance.py`, `player.py`, `tests/test_cleanup.py`, `tests/test_cli.py`, `tests/test_indexer.py`, `tests/test_maintenance.py` | `indexer.py`, `maintenance.py`, `tests/test_cleanup.py`, `tests/test_cli.py`, `tests/test_maintenance.py` |
+| `sample_paths` | id, path | `cleanup.py`, `indexer.py`, `maintenance.py`, `player.py`, `server.py`, `tests/test_cleanup.py`, `tests/test_indexer.py`, `tests/test_live.py`, `tests/test_maintenance.py` | `indexer.py`, `maintenance.py`, `tests/test_cleanup.py`, `tests/test_maintenance.py` |
+| `samples` | project_id, name_id, status, path_id | `cleanup.py`, `indexer.py`, `maintenance.py`, `player.py`, `server.py`, `tests/test_indexer.py`, `tests/test_live.py`, `tests/test_maintenance.py` | `indexer.py`, `maintenance.py`, `tests/test_cleanup.py`, `tests/test_cli.py`, `tests/test_indexer.py`, `tests/test_maintenance.py` |
 | `settings` | key, value | `indexer.py` | `indexer.py` |
 | `sound_queries` | term, dir, seen_at | `indexer.py`, `tests/test_indexer.py` | `indexer.py` |
 
@@ -1531,6 +1583,9 @@ Het schema staat in `indexer.py` (`SCHEMA`) en wordt bij het starten aangevuld m
 | `web/app.js` | `GET /api/sounds/matches` |
 | `web/app.js` | `POST /api/sounds/scan` |
 | `web/app.js` | `GET /api/cleanup` |
+| `web/app.js` | `GET /api/maintenance` |
+| `web/app.js` | `POST /api/maintenance/check` |
+| `web/app.js` | `POST /api/maintenance/repair` |
 | `web/app.js` | `POST /api/cleanup/scan` |
 | `web/app.js` | `POST /api/cleanup/trash` |
 | `web/app.js` | `POST /api/cleanup/restore` |
@@ -1641,12 +1696,12 @@ Het schema staat in `indexer.py` (`SCHEMA`) en wordt bij het starten aangevuld m
 | `web/app.js` | `GET /api/release/profiles` |
 | `web/app.js` | `GET /api/release/agenda` |
 | `web/app.js` | `POST /api/release/agenda` |
-| `web/app.js` | `DELETE /api/release/agenda/:int/items/:int` |
-| `web/app.js` | `PATCH /api/release/agenda/:int/items/:int` |
 | `web/app.js` | `POST /api/release/agenda/:int/items` |
 | `web/app.js` | `POST /api/release/export` |
 | `web/app.js` | `POST /api/release/reveal` |
 | `web/app.js` | `POST /api/release/open` |
+| `web/app.js` | `DELETE /api/release/agenda/:int/items/:int` |
+| `web/app.js` | `PATCH /api/release/agenda/:int/items/:int` |
 | `web/app.js` | `POST /api/release/agenda/:int/items/<param>/splits` |
 | `web/app.js` | `DELETE /api/release/agenda/:int` |
 | `web/app.js` | `PATCH /api/release/agenda/:int` |
@@ -2184,6 +2239,22 @@ Dit is het deel dat niet uit de code te lezen is: waarom het zo is, en wat je ni
 
 **Bron.** gebruiker, 24 nov 2026 (vervolgstap 8)
 
+### `D38` — Gratis versie plus Pro, met licentiesleutels via Polar
+
+**Waarom.** Om DAWScanner te kunnen verkopen: de bibliotheek (scannen, zoeken, luisteren) blijft gratis, Pro-functies (renderstudio, beatpacks, release, delen, opruimen) vragen een licentie. Polar is merchant of record en levert de sleutels; de app praat alleen met Polar's klant-endpoints zonder token. Lemon Squeezy viel af: die sluit op 31 maart 2027.
+
+**Raakt.** `licensing.py`
+
+**Invarianten.**
+
+- De gratis functies gaan nooit op slot; een onbekende functie is gratis
+- Geen telemetrie: alleen sleutel, activatie-id en computernaam naar Polar, alleen bij activeren, controleren of vrijgeven
+- Geen API-token in de app
+- Pro blijft OFFLINE_GRACE_DAYS werken zonder netwerk; alleen een expliciete intrekking door Polar zet Pro uit
+- refresh() gooit nooit een fout en blokkeert het opstarten niet
+
+**Bron.** gebruiker, 30 nov 2026: DAWScanner verkopen
+
 ## Tests en verificatie
 
 ```bash
@@ -2198,6 +2269,7 @@ python3 -m unittest tests.test_server -v       # één bestand
 | `tests/test_audio.py` | `audio_meta.py`, `indexer.py` | 14 |
 | `tests/test_audio_check.py` | `audio_check.py`, `render_jobs.py` | 5 |
 | `tests/test_backup.py` | `backup.py`, `indexer.py` | 13 |
+| `tests/test_boot_ui.py` | `server.py` | 9 |
 | `tests/test_cleanup.py` | `cleanup.py`, `indexer.py` | 8 |
 | `tests/test_cli.py` | `dawscanner.py`, `engine/cli.py`, `indexer.py` | 5 |
 | `tests/test_daw_render.py` | `daw_render.py`, `engine/cli.py`, `indexer.py`, `render_jobs.py`, `server.py` | 16 |
@@ -2213,14 +2285,16 @@ python3 -m unittest tests.test_server -v       # één bestand
 | `tests/test_flp_parse.py` | `flp_parse.py` | 22 |
 | `tests/test_importer.py` | `engine/__init__.py`, `engine/importer.py`, `engine/pyflp_compat.py` | 4 |
 | `tests/test_inbox.py` | `delivery.py`, `inbox.py` | 5 |
-| `tests/test_indexer.py` | `indexer.py` | 82 |
+| `tests/test_indexer.py` | `indexer.py` | 86 |
 | `tests/test_keys.py` | `engine/__init__.py`, `engine/keys.py`, `indexer.py`, `key_jobs.py` | 9 |
 | `tests/test_knowledge_graph.py` | — | 5 |
-| `tests/test_language.py` | `server.py` | 6 |
+| `tests/test_language.py` | `server.py` | 7 |
+| `tests/test_licensing.py` | `licensing.py` | 20 |
 | `tests/test_live.py` | `indexer.py`, `server.py` | 5 |
 | `tests/test_logic.py` | `indexer.py`, `logic_parse.py` | 12 |
 | `tests/test_logic_arrange.py` | `logic_arrange.py` | 4 |
 | `tests/test_logic_render.py` | `engine/logic_render.py` | 3 |
+| `tests/test_maintenance.py` | `cleanup.py`, `indexer.py`, `maintenance.py`, `server.py` | 20 |
 | `tests/test_migrations.py` | `indexer.py` | 4 |
 | `tests/test_mkbundle.py` | `mkbundle.py` | 12 |
 | `tests/test_music.py` | `albums.py`, `delivery.py`, `indexer.py`, `server.py` | 29 |
@@ -2229,7 +2303,7 @@ python3 -m unittest tests.test_server -v       # één bestand
 | `tests/test_places.py` | `places.py` | 12 |
 | `tests/test_plugins.py` | `engine/__init__.py`, `engine/model.py`, `engine/plugins.py`, `engine/wrappers.py`, `logic_arrange.py`, `render_jobs.py`, `server.py` | 19 |
 | `tests/test_prune.py` | `indexer.py` | 4 |
-| `tests/test_releases.py` | `indexer.py`, `releases.py`, `server.py` | 29 |
+| `tests/test_releases.py` | `indexer.py`, `releases.py`, `server.py` | 37 |
 | `tests/test_render_audit.py` | `render_audit.py` | 3 |
 | `tests/test_render_jobs.py` | `render_jobs.py` | 20 |
 | `tests/test_routing.py` | `engine/__init__.py`, `engine/model.py`, `engine/routing.py`, `engine/wrappers.py` | 6 |
@@ -2239,7 +2313,7 @@ python3 -m unittest tests.test_server -v       # één bestand
 | `tests/test_shared.py` | `delivery.py`, `server.py` | 6 |
 | `tests/test_shared_album_edit.py` | `albums.py`, `indexer.py` | 7 |
 | `tests/test_track_render.py` | `daw_render.py`, `flp_parse.py`, `indexer.py`, `render_jobs.py`, `server.py`, `track_render.py` | 17 |
-| `tests/test_ui_markup.py` | — | 2 |
+| `tests/test_ui_markup.py` | — | 5 |
 | `tests/test_versions.py` | `indexer.py` | 4 |
 | `tests/test_webview2.py` | `webview2.py` | 9 |
 | `tests/test_window.py` | `window.py` | 31 |

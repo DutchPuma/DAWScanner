@@ -1,11 +1,11 @@
 {
  "meta": {
-  "generated_at": "2026-11-30T15:18:21",
+  "generated_at": "2026-12-03T16:37:50",
   "root": "DAWScanner",
   "tool": "scan_graph.py",
   "version": "1",
   "python": "3.12.4",
-  "files": 165,
+  "files": 178,
   "warnings": []
  },
  "nodes": [
@@ -84,14 +84,14 @@
    "kind": "subsystem",
    "key": "tests",
    "label": "Tests",
-   "modules": 53
+   "modules": 56
   },
   {
    "id": "subsystem:overig",
    "kind": "subsystem",
    "key": "overig",
    "label": "Overig",
-   "modules": 13
+   "modules": 15
   },
   {
    "id": "module:cleanup.py",
@@ -100,7 +100,7 @@
    "label": "cleanup.py",
    "path": "cleanup.py",
    "subsystem": "cleanup",
-   "lines": 617,
+   "lines": 686,
    "doc": "Modus X: cleaning up unused audio.\n\nAn audio-clip channel whose file is not placed on the timeline in any\narrangement is a candidate. Nothing is deleted: every file goes to a temporary\ntrash folder with a manifest first, so you can listen to it and put it back.\n\nThe rules are deliberately strict. A file counts as used as soon as:\n\n- a channel with that file sits in an arrangement (all playlist tabs),\n- the same file also sits in a sampler, generator or other channel,\n- another indexed project uses the same file,\n- the file lives outside the project's own folder (so a shared sample library\n  always stays put).\n\nThe last two are never silent: the analysis counts what it left alone for each\nreason, and the page reports those numbers.\n\nThe result of the last analysis is kept in the index (``cleanup_items`` plus a\nfew ``meta`` keys), so it survives a restart of the app; only a new analysis\nreplaces it. Returning files from the trash makes the stored result outdated,\nwhich the page shows as such.",
    "public": [
     "_sample_rows",
@@ -130,7 +130,8 @@
     "_wanted_ids",
     "restore",
     "purge",
-    "purge_all"
+    "purge_all",
+    "prune_broken"
    ],
    "classes": [
     "CleanupError"
@@ -1417,7 +1418,7 @@
    "label": "indexer.py",
    "path": "indexer.py",
    "subsystem": "index",
-   "lines": 6952,
+   "lines": 7095,
    "doc": "SQLite index, incremental scanner and query helpers for the FLP scanner.",
    "public": [
     "normalize_scan_speed",
@@ -1505,6 +1506,7 @@
     "update_release_plan",
     "delete_release_plan",
     "_renumber_release_items",
+    "_move_release_project",
     "add_release_item",
     "update_release_item",
     "remove_release_item",
@@ -1707,7 +1709,7 @@
    "label": "render_jobs.py",
    "path": "render_jobs.py",
    "subsystem": "jobs",
-   "lines": 748,
+   "lines": 758,
    "doc": "Wachtrij voor renders met de ingebouwde engine (``engine/``).\n\nElke render draait in een eigen proces: een VST die crasht of blijft hangen\nneemt alleen dat proces mee, niet de server. Er draait er één tegelijk; het\nrenderen gebruikt al alle kernen die numpy en de plugins willen hebben.\n\nEen klaar resultaat komt in ``<indexmap>/renders`` en wordt als render aan het\nproject gekoppeld, tenzij je zelf al een andere render had gekoppeld.",
    "public": [
     "_missing_in",
@@ -2223,6 +2225,126 @@
    "entry": false
   },
   {
+   "id": "module:licensing.py",
+   "kind": "module",
+   "key": "licensing.py",
+   "label": "licensing.py",
+   "path": "licensing.py",
+   "subsystem": "overig",
+   "lines": 374,
+   "doc": "Licenties voor DAWScanner: gratis versie plus Pro, via Polar.\n\nWat dit doet:\n\n* Een licentiesleutel activeren op deze computer (``activate``), af en toe\n  controleren of hij nog geldig is (``refresh``) en hem weer vrijgeven\n  (``deactivate``), zodat de koper naar een nieuwe computer kan.\n* Zeggen welke versie hier draait (``status``) en of een functie mag\n  (``allowed``). De gratis versie blijft altijd werken: zoeken, luisteren en\n  de bibliotheek gaan nooit op slot.\n* Offline blijven werken. Een sleutel die ooit is goedgekeurd blijft\n  ``OFFLINE_GRACE_DAYS`` dagen geldig zonder internet. Pas als Polar zegt dat\n  de sleutel is ingetrokken (terugbetaling, misbruik) valt Pro terug naar\n  gratis.\n\nWat dit bewust níet doet:\n\n* Geen telemetrie. Er gaat alleen iets naar Polar bij activeren, controleren\n  of vrijgeven, met de sleutel, het activatie-id en een computernaam.\n* Geen geheime API-sleutel in de app. Polar's klant-endpoints voor\n  licentiesleutels werken zonder token; een token hoort nooit in een app die\n  je uitdeelt.\n* Geen kopieerbeveiliging. Wie de broncode aanpast, komt er omheen. Dat is\n  een bewuste keuze: eerlijke kopers krijgen een soepele app, en tijd gaat\n  naar het product in plaats van naar een wapenwedloop.\n\nGeen dependencies: alleen de standaardbibliotheek (``urllib``, ``json``).\n\nInstellen (eenmalig, na het aanmaken van een Polar-organisatie en een\nproduct met de benefit \"License Keys\"):\n\n* ``POLAR_ORGANIZATION_ID`` hieronder invullen, of de omgevingsvariabele\n  ``DAWSCANNER_POLAR_ORG`` zetten.\n* Optioneel ``POLAR_BENEFIT_ID`` (of ``DAWSCANNER_POLAR_BENEFIT``), zodat\n  alleen sleutels van dít product tellen.\n* Testen tegen de sandbox: ``DAWSCANNER_LICENSE_API=https://sandbox-api.polar.sh``.\n\nVanaf de opdrachtregel::\n\n    python3 licensing.py status\n    python3 licensing.py activate JOUW-SLEUTEL\n    python3 licensing.py refresh\n    python3 licensing.py deactivate",
+   "public": [
+    "default_path",
+    "load",
+    "save",
+    "clear",
+    "_org",
+    "_benefit",
+    "_base",
+    "http_post",
+    "machine_label",
+    "_explain",
+    "_require_org",
+    "activate",
+    "_apply_validation",
+    "refresh",
+    "deactivate",
+    "status",
+    "allowed",
+    "_parse_time",
+    "main"
+   ],
+   "classes": [
+    "LicenseError"
+   ],
+   "constants": [
+    "POLAR_ORGANIZATION_ID",
+    "POLAR_BENEFIT_ID",
+    "API_BASE",
+    "API_VERSION",
+    "TIMEOUT_SECONDS",
+    "OFFLINE_GRACE_DAYS",
+    "REFRESH_EVERY_HOURS",
+    "DAY",
+    "PRO_FEATURES",
+    "FREE_FEATURES"
+   ],
+   "imports": [],
+   "external": [
+    "datetime",
+    "json",
+    "os",
+    "platform",
+    "socket",
+    "sys",
+    "time",
+    "typing",
+    "urllib"
+   ],
+   "deferred": [],
+   "parse_error": null,
+   "entry": false
+  },
+  {
+   "id": "module:maintenance.py",
+   "kind": "module",
+   "key": "maintenance.py",
+   "label": "maintenance.py",
+   "path": "maintenance.py",
+   "subsystem": "overig",
+   "lines": 549,
+   "doc": "Onderhoud: de index naast de schijf leggen, met veilige reparaties.\n\nDe controle leest alleen: projectbestanden, renderkoppelingen, opgeloste\nsamplepaden, de exportmap, de ingestelde sample- en pluginmappen en de\nprullenbak worden met de schijf vergeleken. Een reparatie raakt hoogstens de\nindex of de instellingen; geen enkel bestand van de gebruiker wordt verplaatst\nof verwijderd. De enige schrijfacties zijn het aanmaken van de geconfigureerde\nexportmap en het opruimen van lege prullenbakmanifesten.\n\nEen map die niet bereikbaar is (een externe schijf die even weg is) telt niet\nals een verdwenen project of een verlopen sample: anders zou één klik met een\nlosgekoppelde schijf de halve index wissen. Zulke mappen staan apart in het\nrapport en hebben geen reparatie.",
+   "public": [
+    "_inside",
+    "_offline_root",
+    "_parent_available",
+    "_can_create",
+    "_configured_roots",
+    "_offline_paths",
+    "_path_offline",
+    "_project_exists",
+    "_render_offline",
+    "_render_path",
+    "_render_problem",
+    "_export_state",
+    "_trash_report",
+    "check",
+    "_int_ids",
+    "_forget_orphan_samples",
+    "forget_projects",
+    "unlink_renders",
+    "mark_sample_paths_missing",
+    "remove_setting_paths",
+    "create_export_dir",
+    "repair"
+   ],
+   "classes": [],
+   "constants": [
+    "ROOT_KINDS"
+   ],
+   "imports": [
+    {
+     "module": "cleanup.py",
+     "names": [
+      "cleanup"
+     ]
+    },
+    {
+     "module": "indexer.py",
+     "names": [
+      "indexer"
+     ]
+    }
+   ],
+   "external": [
+    "os",
+    "time"
+   ],
+   "deferred": [],
+   "parse_error": null,
+   "entry": false
+  },
+  {
    "id": "module:peers.py",
    "kind": "module",
    "key": "peers.py",
@@ -2305,7 +2427,7 @@
    "label": "releases.py",
    "path": "releases.py",
    "subsystem": "overig",
-   "lines": 246,
+   "lines": 259,
    "doc": "Een release klaarzetten: distributeur, deadline en BumaStemra.\n\nDe app uploadt niets naar een distributeur — geen van de DIY-distributeurs\nheeft een publieke upload-API. Wat hier wel kan: per distributeur de regels en\nde aanbevolen aanlooptijd tonen, de uiterste uploaddatum uitrekenen, een\nwerkblad voor BumaStemra bij de release zetten en daarna de browser naar de\nuploadpagina van die distributeur openen.\n\nDe profielen zijn een momentopname van de gepubliceerde eisen (najaar 2026).\nZe staan bewust in één bestand, zodat bijwerken één plek is.",
    "public": [
     "profiles",
@@ -3164,11 +3286,13 @@
    "label": "server.py",
    "path": "server.py",
    "subsystem": "server",
-   "lines": 5464,
+   "lines": 5698,
    "doc": "DAWScanner - local web app around the SQLite project index.\n\nUsage:\n    python3 server.py                 # http://127.0.0.1:8765\n    python3 server.py --port 9000 --open",
    "public": [
     "_contact_id",
     "_flag",
+    "is_release_audio_copy",
+    "remove_stale_release_audio",
     "path_readable",
     "mount_share",
     "_audio_in",
@@ -3244,7 +3368,7 @@
     "MUSIC_IMAGE_PICKER_TYPES",
     "MUSIC_VIDEO_PICKER_TYPES",
     "ALBUM_PICKER_TITLE",
-    "... +19"
+    "... +20"
    ],
    "imports": [
     {
@@ -3275,6 +3399,12 @@
      "module": "cleanup.py",
      "names": [
       "cleanup"
+     ]
+    },
+    {
+     "module": "maintenance.py",
+     "names": [
+      "maintenance"
      ]
     },
     {
@@ -3734,6 +3864,39 @@
     "sqlite3",
     "tempfile",
     "time",
+    "unittest"
+   ],
+   "deferred": [],
+   "parse_error": null,
+   "entry": false
+  },
+  {
+   "id": "module:tests/test_boot_ui.py",
+   "kind": "module",
+   "key": "tests/test_boot_ui.py",
+   "label": "test_boot_ui.py",
+   "path": "tests/test_boot_ui.py",
+   "subsystem": "tests",
+   "lines": 407,
+   "doc": "",
+   "public": [],
+   "classes": [
+    "BrowserUiTests"
+   ],
+   "constants": [],
+   "imports": [
+    {
+     "module": "server.py",
+     "names": [
+      "create_server"
+     ]
+    }
+   ],
+   "external": [
+    "os",
+    "selenium",
+    "tempfile",
+    "threading",
     "unittest"
    ],
    "deferred": [],
@@ -4443,7 +4606,7 @@
    "label": "test_indexer.py",
    "path": "tests/test_indexer.py",
    "subsystem": "tests",
-   "lines": 1821,
+   "lines": 1901,
    "doc": "",
    "public": [],
    "classes": [
@@ -4604,12 +4767,13 @@
    "label": "test_language.py",
    "path": "tests/test_language.py",
    "subsystem": "tests",
-   "lines": 121,
+   "lines": 150,
    "doc": "",
    "public": [],
    "classes": [
     "LanguageTests",
-    "TranslationHygieneTests"
+    "TranslationHygieneTests",
+    "PatternPlaceholderTests"
    ],
    "constants": [],
    "imports": [
@@ -4624,8 +4788,45 @@
     "http",
     "json",
     "os",
+    "re",
     "tempfile",
     "threading",
+    "unittest"
+   ],
+   "deferred": [],
+   "parse_error": null,
+   "entry": false
+  },
+  {
+   "id": "module:tests/test_licensing.py",
+   "kind": "module",
+   "key": "tests/test_licensing.py",
+   "label": "test_licensing.py",
+   "path": "tests/test_licensing.py",
+   "subsystem": "tests",
+   "lines": 188,
+   "doc": "",
+   "public": [],
+   "classes": [
+    "FakePolar",
+    "LicensingTests"
+   ],
+   "constants": [
+    "DAY",
+    "T0"
+   ],
+   "imports": [
+    {
+     "module": "licensing.py",
+     "names": [
+      "licensing"
+     ]
+    }
+   ],
+   "external": [
+    "json",
+    "os",
+    "tempfile",
     "unittest"
    ],
    "deferred": [],
@@ -4831,6 +5032,60 @@
    "deferred": [
     "engine/logic_render.py"
    ],
+   "parse_error": null,
+   "entry": false
+  },
+  {
+   "id": "module:tests/test_maintenance.py",
+   "kind": "module",
+   "key": "tests/test_maintenance.py",
+   "label": "test_maintenance.py",
+   "path": "tests/test_maintenance.py",
+   "subsystem": "tests",
+   "lines": 477,
+   "doc": "Onderhoudspagina: de index tegen de schijf en veilige reparaties.",
+   "public": [],
+   "classes": [
+    "MaintenanceTests",
+    "MaintenanceServerTests"
+   ],
+   "constants": [],
+   "imports": [
+    {
+     "module": "cleanup.py",
+     "names": [
+      "cleanup"
+     ]
+    },
+    {
+     "module": "indexer.py",
+     "names": [
+      "indexer"
+     ]
+    },
+    {
+     "module": "maintenance.py",
+     "names": [
+      "maintenance"
+     ]
+    },
+    {
+     "module": "server.py",
+     "names": [
+      "create_server"
+     ]
+    }
+   ],
+   "external": [
+    "http",
+    "json",
+    "os",
+    "tempfile",
+    "threading",
+    "time",
+    "unittest"
+   ],
+   "deferred": [],
    "parse_error": null,
    "entry": false
   },
@@ -5293,7 +5548,7 @@
    "label": "test_releases.py",
    "path": "tests/test_releases.py",
    "subsystem": "tests",
-   "lines": 653,
+   "lines": 870,
    "doc": "Releasebegeleiding: distributeurprofielen, deadline en BumaStemra.\n\nDe app uploadt niets; deze tests controleren de profielen, de berekende\nuiterste uploaddatum, het werkblad en de routes die de browser openen.",
    "public": [],
    "classes": [
@@ -5343,6 +5598,7 @@
     "os",
     "tempfile",
     "threading",
+    "time",
     "unittest"
    ],
    "deferred": [
@@ -5528,7 +5784,7 @@
    "label": "test_server.py",
    "path": "tests/test_server.py",
    "subsystem": "tests",
-   "lines": 2614,
+   "lines": 2624,
    "doc": "",
    "public": [],
    "classes": [
@@ -5870,7 +6126,7 @@
    "label": "test_ui_markup.py",
    "path": "tests/test_ui_markup.py",
    "subsystem": "tests",
-   "lines": 48,
+   "lines": 100,
    "doc": "",
    "public": [
     "read"
@@ -6011,7 +6267,7 @@
    "handler": "access_report",
    "guards": [],
    "errors": [],
-   "line": 3982,
+   "line": 4205,
    "source": "server.py",
    "modules": [
     "access.py",
@@ -6033,7 +6289,7 @@
    "errors": [
     403
    ],
-   "line": 4561,
+   "line": 4795,
    "source": "server.py",
    "modules": []
   },
@@ -6052,7 +6308,7 @@
    "errors": [
     403
    ],
-   "line": 4575,
+   "line": 4809,
    "source": "server.py",
    "modules": [
     "access.py"
@@ -6074,7 +6330,7 @@
     400,
     403
    ],
-   "line": 4581,
+   "line": 4815,
    "source": "server.py",
    "modules": [
     "access.py"
@@ -6090,7 +6346,7 @@
    "handler": "access_report",
    "guards": [],
    "errors": [],
-   "line": 4573,
+   "line": 4807,
    "source": "server.py",
    "modules": [
     "access.py",
@@ -6107,7 +6363,7 @@
    "handler": "albums",
    "guards": [],
    "errors": [],
-   "line": 3892,
+   "line": 4113,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -6123,7 +6379,7 @@
    "handler": "session",
    "guards": [],
    "errors": [],
-   "line": 3787,
+   "line": 4008,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -6141,7 +6397,7 @@
    "errors": [
     404
    ],
-   "line": 3790,
+   "line": 4011,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -6157,7 +6413,7 @@
    "handler": "audio_files",
    "guards": [],
    "errors": [],
-   "line": 3894,
+   "line": 4115,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -6175,7 +6431,7 @@
    "errors": [
     404
    ],
-   "line": 3896,
+   "line": 4117,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -6191,7 +6447,7 @@
    "handler": "_serve_audio",
    "guards": [],
    "errors": [],
-   "line": 3906,
+   "line": 4127,
    "source": "server.py",
    "modules": []
   },
@@ -6207,7 +6463,7 @@
    "errors": [
     409
    ],
-   "line": 4544,
+   "line": 4778,
    "source": "server.py",
    "modules": [
     "scan_manager.py"
@@ -6223,7 +6479,7 @@
    "handler": "export_backup",
    "guards": [],
    "errors": [],
-   "line": 3972,
+   "line": 4195,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -6239,7 +6495,7 @@
    "handler": "import_backup",
    "guards": [],
    "errors": [],
-   "line": 4559,
+   "line": 4793,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -6255,7 +6511,7 @@
    "handler": "backups",
    "guards": [],
    "errors": [],
-   "line": 3961,
+   "line": 4182,
    "source": "server.py",
    "modules": [
     "backup.py"
@@ -6271,7 +6527,7 @@
    "handler": "backup_now",
    "guards": [],
    "errors": [],
-   "line": 4124,
+   "line": 4358,
    "source": "server.py",
    "modules": [
     "backup.py"
@@ -6289,7 +6545,7 @@
    "errors": [
     400
    ],
-   "line": 3992,
+   "line": 4215,
    "source": "server.py",
    "modules": []
   },
@@ -6303,7 +6559,7 @@
    "handler": "cleanup_page",
    "guards": [],
    "errors": [],
-   "line": 3963,
+   "line": 4184,
    "source": "server.py",
    "modules": [
     "cleanup.py"
@@ -6319,7 +6575,7 @@
    "handler": "empty_trash",
    "guards": [],
    "errors": [],
-   "line": 4132,
+   "line": 4366,
    "source": "server.py",
    "modules": [
     "cleanup.py"
@@ -6335,7 +6591,7 @@
    "handler": "purge_trash",
    "guards": [],
    "errors": [],
-   "line": 4130,
+   "line": 4364,
    "source": "server.py",
    "modules": [
     "cleanup.py"
@@ -6351,7 +6607,7 @@
    "handler": "restore_trash",
    "guards": [],
    "errors": [],
-   "line": 4128,
+   "line": 4362,
    "source": "server.py",
    "modules": [
     "cleanup.py",
@@ -6370,7 +6626,7 @@
    "errors": [
     409
    ],
-   "line": 4033,
+   "line": 4256,
    "source": "server.py",
    "modules": []
   },
@@ -6384,7 +6640,7 @@
    "handler": "trash_audio",
    "guards": [],
    "errors": [],
-   "line": 4126,
+   "line": 4360,
    "source": "server.py",
    "modules": [
     "cleanup.py",
@@ -6405,7 +6661,7 @@
    "errors": [
     403
    ],
-   "line": 4026,
+   "line": 4249,
    "source": "server.py",
    "modules": [
     "diagnostics.py"
@@ -6421,7 +6677,7 @@
    "handler": "contacts",
    "guards": [],
    "errors": [],
-   "line": 3869,
+   "line": 4090,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -6437,7 +6693,7 @@
    "handler": "create_contact",
    "guards": [],
    "errors": [],
-   "line": 4532,
+   "line": 4766,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -6455,7 +6711,7 @@
    "errors": [
     404
    ],
-   "line": 4749,
+   "line": 4983,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -6473,7 +6729,7 @@
    "errors": [
     404
    ],
-   "line": 4657,
+   "line": 4891,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -6491,7 +6747,7 @@
    "errors": [
     404
    ],
-   "line": 3874,
+   "line": 4095,
    "source": "server.py",
    "modules": [
     "delivery.py",
@@ -6508,7 +6764,7 @@
    "handler": "contacts_vcard",
    "guards": [],
    "errors": [],
-   "line": 3871,
+   "line": 4092,
    "source": "server.py",
    "modules": [
     "delivery.py",
@@ -6529,7 +6785,7 @@
    "errors": [
     403
    ],
-   "line": 3984,
+   "line": 4207,
    "source": "server.py",
    "modules": [
     "diagnostics.py"
@@ -6549,7 +6805,7 @@
    "errors": [
     403
    ],
-   "line": 3984,
+   "line": 4207,
    "source": "server.py",
    "modules": [
     "diagnostics.py"
@@ -6565,7 +6821,7 @@
    "handler": "duplicates",
    "guards": [],
    "errors": [],
-   "line": 3847,
+   "line": 4068,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -6583,7 +6839,7 @@
    "errors": [
     400
    ],
-   "line": 4154,
+   "line": 4388,
    "source": "server.py",
    "modules": [
     "cleanup.py",
@@ -6607,7 +6863,7 @@
     403,
     500
    ],
-   "line": 4293,
+   "line": 4527,
    "source": "server.py",
    "modules": [
     "delivery.py",
@@ -6632,7 +6888,7 @@
     500,
     501
    ],
-   "line": 4320,
+   "line": 4554,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -6654,7 +6910,7 @@
     403,
     500
    ],
-   "line": 4302,
+   "line": 4536,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -6670,7 +6926,7 @@
    "handler": "facets",
    "guards": [],
    "errors": [],
-   "line": 3843,
+   "line": 4064,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -6688,7 +6944,7 @@
    "errors": [
     400
    ],
-   "line": 4288,
+   "line": 4522,
    "source": "server.py",
    "modules": [
     "feedback.py",
@@ -6705,7 +6961,7 @@
    "handler": "folders",
    "guards": [],
    "errors": [],
-   "line": 3880,
+   "line": 4101,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -6723,7 +6979,7 @@
    "errors": [
     404
    ],
-   "line": 4534,
+   "line": 4768,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -6741,7 +6997,7 @@
    "errors": [
     409
    ],
-   "line": 4539,
+   "line": 4773,
    "source": "server.py",
    "modules": [
     "scan_manager.py"
@@ -6759,7 +7015,7 @@
    "errors": [
     409
    ],
-   "line": 4554,
+   "line": 4788,
    "source": "server.py",
    "modules": [
     "scan_manager.py"
@@ -6775,7 +7031,7 @@
    "handler": "insights",
    "guards": [],
    "errors": [],
-   "line": 3953,
+   "line": 4174,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -6791,7 +7047,7 @@
    "handler": "keys.status",
    "guards": [],
    "errors": [],
-   "line": 3796,
+   "line": 4017,
    "source": "server.py",
    "modules": [
     "key_jobs.py"
@@ -6807,7 +7063,7 @@
    "handler": "keys.start",
    "guards": [],
    "errors": [],
-   "line": 4175,
+   "line": 4409,
    "source": "server.py",
    "modules": [
     "key_jobs.py"
@@ -6823,7 +7079,7 @@
    "handler": "labels",
    "guards": [],
    "errors": [],
-   "line": 3867,
+   "line": 4088,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -6839,7 +7095,7 @@
    "handler": "create_label",
    "guards": [],
    "errors": [],
-   "line": 4530,
+   "line": 4764,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -6857,7 +7113,7 @@
    "errors": [
     404
    ],
-   "line": 4753,
+   "line": 4987,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -6875,7 +7131,7 @@
    "errors": [
     404
    ],
-   "line": 4662,
+   "line": 4896,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -6891,7 +7147,7 @@
    "handler": "lists",
    "guards": [],
    "errors": [],
-   "line": 3959,
+   "line": 4180,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -6907,7 +7163,7 @@
    "handler": "create_list",
    "guards": [],
    "errors": [],
-   "line": 4119,
+   "line": 4353,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -6925,7 +7181,7 @@
    "errors": [
     404
    ],
-   "line": 4745,
+   "line": 4979,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -6941,7 +7197,7 @@
    "handler": "list_items",
    "guards": [],
    "errors": [],
-   "line": 4121,
+   "line": 4355,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -6957,7 +7213,7 @@
    "handler": "peers.live_list",
    "guards": [],
    "errors": [],
-   "line": 3819,
+   "line": 4040,
    "source": "server.py",
    "modules": [
     "peers.py"
@@ -6973,7 +7229,7 @@
    "handler": "",
    "guards": [],
    "errors": [],
-   "line": 3824,
+   "line": 4045,
    "source": "server.py",
    "modules": []
   },
@@ -6993,7 +7249,7 @@
     400,
     403
    ],
-   "line": 4513,
+   "line": 4747,
    "source": "server.py",
    "modules": [
     "peers.py"
@@ -7015,10 +7271,60 @@
     400,
     403
    ],
-   "line": 4513,
+   "line": 4747,
    "source": "server.py",
    "modules": [
     "peers.py"
+   ]
+  },
+  {
+   "id": "endpoint:GET /api/maintenance",
+   "kind": "endpoint",
+   "key": "GET /api/maintenance",
+   "label": "GET /api/maintenance",
+   "path": "/api/maintenance",
+   "method": "GET",
+   "handler": "maintenance_page",
+   "guards": [],
+   "errors": [],
+   "line": 4186,
+   "source": "server.py",
+   "modules": []
+  },
+  {
+   "id": "endpoint:POST /api/maintenance/check",
+   "kind": "endpoint",
+   "key": "POST /api/maintenance/check",
+   "label": "POST /api/maintenance/check",
+   "path": "/api/maintenance/check",
+   "method": "POST",
+   "handler": "start_maintenance",
+   "guards": [],
+   "errors": [
+    409
+   ],
+   "line": 4260,
+   "source": "server.py",
+   "modules": []
+  },
+  {
+   "id": "endpoint:POST /api/maintenance/repair",
+   "kind": "endpoint",
+   "key": "POST /api/maintenance/repair",
+   "label": "POST /api/maintenance/repair",
+   "path": "/api/maintenance/repair",
+   "method": "POST",
+   "handler": "repair_maintenance",
+   "guards": [],
+   "errors": [
+    400,
+    500
+   ],
+   "line": 4264,
+   "source": "server.py",
+   "modules": [
+    "indexer.py",
+    "maintenance.py"
    ]
   },
   {
@@ -7031,7 +7337,7 @@
    "handler": "music_page",
    "guards": [],
    "errors": [],
-   "line": 3827,
+   "line": 4048,
    "source": "server.py",
    "modules": [
     "inbox.py",
@@ -7048,7 +7354,7 @@
    "handler": "create_music_album",
    "guards": [],
    "errors": [],
-   "line": 4329,
+   "line": 4563,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -7067,7 +7373,7 @@
     403,
     404
    ],
-   "line": 4712,
+   "line": 4946,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -7086,7 +7392,7 @@
     403,
     404
    ],
-   "line": 4639,
+   "line": 4873,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -7111,7 +7417,7 @@
     500,
     501
    ],
-   "line": 4331,
+   "line": 4565,
    "source": "server.py",
    "modules": [
     "indexer.py",
@@ -7130,7 +7436,7 @@
    "errors": [
     404
    ],
-   "line": 4336,
+   "line": 4570,
    "source": "server.py",
    "modules": [
     "indexer.py",
@@ -7156,7 +7462,7 @@
     500,
     501
    ],
-   "line": 4351,
+   "line": 4585,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -7175,7 +7481,7 @@
     403,
     404
    ],
-   "line": 4712,
+   "line": 4946,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -7193,7 +7499,7 @@
    "errors": [
     404
    ],
-   "line": 4346,
+   "line": 4580,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -7214,7 +7520,7 @@
     403,
     404
    ],
-   "line": 4393,
+   "line": 4627,
    "source": "server.py",
    "modules": [
     "albums.py",
@@ -7233,7 +7539,7 @@
    "errors": [
     404
    ],
-   "line": 4372,
+   "line": 4606,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -7251,7 +7557,7 @@
    "errors": [
     404
    ],
-   "line": 4341,
+   "line": 4575,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -7276,7 +7582,7 @@
     500,
     501
    ],
-   "line": 4378,
+   "line": 4612,
    "source": "server.py",
    "modules": [
     "indexer.py",
@@ -7295,7 +7601,7 @@
    "errors": [
     404
    ],
-   "line": 4366,
+   "line": 4600,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -7314,7 +7620,7 @@
     403,
     404
    ],
-   "line": 4712,
+   "line": 4946,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -7332,7 +7638,7 @@
    "errors": [
     404
    ],
-   "line": 3831,
+   "line": 4052,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -7356,7 +7662,7 @@
     500,
     501
    ],
-   "line": 4401,
+   "line": 4635,
    "source": "server.py",
    "modules": [
     "albums.py",
@@ -7378,7 +7684,7 @@
     403,
     404
    ],
-   "line": 4712,
+   "line": 4946,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -7397,7 +7703,7 @@
     403,
     404
    ],
-   "line": 4639,
+   "line": 4873,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -7416,7 +7722,7 @@
     403,
     404
    ],
-   "line": 4712,
+   "line": 4946,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -7435,7 +7741,7 @@
     403,
     404
    ],
-   "line": 4639,
+   "line": 4873,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -7456,7 +7762,7 @@
     403,
     404
    ],
-   "line": 4419,
+   "line": 4653,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -7477,7 +7783,7 @@
     403,
     404
    ],
-   "line": 4440,
+   "line": 4674,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -7501,7 +7807,7 @@
     500,
     501
    ],
-   "line": 4427,
+   "line": 4661,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -7520,7 +7826,7 @@
     403,
     404
    ],
-   "line": 4712,
+   "line": 4946,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -7536,7 +7842,7 @@
    "handler": "search_music",
    "guards": [],
    "errors": [],
-   "line": 3829,
+   "line": 4050,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -7556,7 +7862,7 @@
    "errors": [
     403
    ],
-   "line": 4415,
+   "line": 4649,
    "source": "server.py",
    "modules": [
     "albums.py",
@@ -7575,7 +7881,7 @@
    "errors": [
     404
    ],
-   "line": 3837,
+   "line": 4058,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -7591,7 +7897,7 @@
    "handler": "peer_status",
    "guards": [],
    "errors": [],
-   "line": 3817,
+   "line": 4038,
    "source": "server.py",
    "modules": [
     "indexer.py",
@@ -7610,7 +7916,7 @@
    "errors": [
     400
    ],
-   "line": 3808,
+   "line": 4029,
    "source": "server.py",
    "modules": [
     "indexer.py",
@@ -7632,7 +7938,7 @@
     400,
     403
    ],
-   "line": 4498,
+   "line": 4732,
    "source": "server.py",
    "modules": [
     "indexer.py",
@@ -7655,7 +7961,7 @@
     403,
     404
    ],
-   "line": 4467,
+   "line": 4701,
    "source": "server.py",
    "modules": [
     "indexer.py",
@@ -7678,7 +7984,7 @@
     403,
     404
    ],
-   "line": 4467,
+   "line": 4701,
    "source": "server.py",
    "modules": [
     "indexer.py",
@@ -7701,7 +8007,7 @@
     403,
     404
    ],
-   "line": 4467,
+   "line": 4701,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -7723,7 +8029,7 @@
     403,
     404
    ],
-   "line": 4467,
+   "line": 4701,
    "source": "server.py",
    "modules": [
     "indexer.py",
@@ -7746,7 +8052,7 @@
     403,
     404
    ],
-   "line": 4467,
+   "line": 4701,
    "source": "server.py",
    "modules": [
     "indexer.py",
@@ -7767,7 +8073,7 @@
    "errors": [
     403
    ],
-   "line": 4505,
+   "line": 4739,
    "source": "server.py",
    "modules": [
     "indexer.py",
@@ -7790,7 +8096,7 @@
     400,
     403
    ],
-   "line": 4491,
+   "line": 4725,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -7806,7 +8112,7 @@
    "handler": "peer_projects",
    "guards": [],
    "errors": [],
-   "line": 3806,
+   "line": 4027,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -7822,7 +8128,7 @@
    "handler": "peer_reachable",
    "guards": [],
    "errors": [],
-   "line": 3813,
+   "line": 4034,
    "source": "server.py",
    "modules": [
     "peers.py"
@@ -7843,7 +8149,7 @@
    "errors": [
     403
    ],
-   "line": 4509,
+   "line": 4743,
    "source": "server.py",
    "modules": [
     "albums.py",
@@ -7862,7 +8168,7 @@
    "handler": "peer_job",
    "guards": [],
    "errors": [],
-   "line": 3815,
+   "line": 4036,
    "source": "server.py",
    "modules": []
   },
@@ -7876,7 +8182,7 @@
    "handler": "cancel_peer_send",
    "guards": [],
    "errors": [],
-   "line": 4465,
+   "line": 4699,
    "source": "server.py",
    "modules": []
   },
@@ -7896,7 +8202,7 @@
     400,
     403
    ],
-   "line": 4484,
+   "line": 4718,
    "source": "server.py",
    "modules": [
     "indexer.py",
@@ -7913,7 +8219,7 @@
    "handler": "_pick_audio",
    "guards": [],
    "errors": [],
-   "line": 4592,
+   "line": 4826,
    "source": "server.py",
    "modules": []
   },
@@ -7927,7 +8233,7 @@
    "handler": "_pick_folder",
    "guards": [],
    "errors": [],
-   "line": 4590,
+   "line": 4824,
    "source": "server.py",
    "modules": []
   },
@@ -7941,7 +8247,7 @@
    "handler": "installed_plugins",
    "guards": [],
    "errors": [],
-   "line": 3802,
+   "line": 4023,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -7957,7 +8263,7 @@
    "handler": "projects",
    "guards": [],
    "errors": [],
-   "line": 3845,
+   "line": 4066,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -7975,7 +8281,7 @@
    "errors": [
     404
    ],
-   "line": 3901,
+   "line": 4122,
    "source": "server.py",
    "modules": [
     "audio_check.py",
@@ -7996,7 +8302,7 @@
    "errors": [
     404
    ],
-   "line": 3913,
+   "line": 4134,
    "source": "server.py",
    "modules": [
     "indexer.py",
@@ -8015,7 +8321,7 @@
    "errors": [
     404
    ],
-   "line": 3919,
+   "line": 4140,
    "source": "server.py",
    "modules": [
     "indexer.py",
@@ -8034,7 +8340,7 @@
    "errors": [
     404
    ],
-   "line": 3939,
+   "line": 4160,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -8052,7 +8358,7 @@
    "errors": [
     404
    ],
-   "line": 3945,
+   "line": 4166,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -8071,7 +8377,7 @@
     400,
     404
    ],
-   "line": 4201,
+   "line": 4435,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -8089,7 +8395,7 @@
    "errors": [
     404
    ],
-   "line": 4183,
+   "line": 4417,
    "source": "server.py",
    "modules": [
     "daw_render.py",
@@ -8109,7 +8415,7 @@
    "errors": [
     404
    ],
-   "line": 3908,
+   "line": 4129,
    "source": "server.py",
    "modules": [
     "indexer.py",
@@ -8131,7 +8437,7 @@
     403,
     404
    ],
-   "line": 4522,
+   "line": 4756,
    "source": "server.py",
    "modules": [
     "delivery.py",
@@ -8150,7 +8456,7 @@
    "errors": [
     404
    ],
-   "line": 4250,
+   "line": 4484,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -8169,7 +8475,7 @@
     400,
     404
    ],
-   "line": 4240,
+   "line": 4474,
    "source": "server.py",
    "modules": [
     "key_jobs.py"
@@ -8187,7 +8493,7 @@
    "errors": [
     404
    ],
-   "line": 4255,
+   "line": 4489,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -8211,7 +8517,7 @@
     409,
     501
    ],
-   "line": 4265,
+   "line": 4499,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -8230,7 +8536,7 @@
     400,
     404
    ],
-   "line": 4211,
+   "line": 4445,
    "source": "server.py",
    "modules": []
   },
@@ -8246,7 +8552,7 @@
    "errors": [
     404
    ],
-   "line": 4224,
+   "line": 4458,
    "source": "server.py",
    "modules": []
   },
@@ -8262,10 +8568,13 @@
    "errors": [
     404
    ],
-   "line": 4260,
+   "line": 4494,
    "source": "server.py",
    "modules": [
-    "indexer.py"
+    "audio_check.py",
+    "inbox.py",
+    "indexer.py",
+    "render_jobs.py"
    ]
   },
   {
@@ -8280,7 +8589,7 @@
    "errors": [
     404
    ],
-   "line": 3925,
+   "line": 4146,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -8299,7 +8608,7 @@
     400,
     404
    ],
-   "line": 4136,
+   "line": 4370,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -8317,7 +8626,7 @@
    "errors": [
     404
    ],
-   "line": 3931,
+   "line": 4152,
    "source": "server.py",
    "modules": [
     "indexer.py",
@@ -8336,10 +8645,13 @@
    "errors": [
     404
    ],
-   "line": 4235,
+   "line": 4469,
    "source": "server.py",
    "modules": [
-    "indexer.py"
+    "audio_check.py",
+    "inbox.py",
+    "indexer.py",
+    "render_jobs.py"
    ]
   },
   {
@@ -8354,7 +8666,7 @@
    "errors": [
     404
    ],
-   "line": 4189,
+   "line": 4423,
    "source": "server.py",
    "modules": [
     "daw_render.py",
@@ -8372,7 +8684,7 @@
    "handler": "_serve_sample",
    "guards": [],
    "errors": [],
-   "line": 3936,
+   "line": 4157,
    "source": "server.py",
    "modules": []
   },
@@ -8389,7 +8701,7 @@
     404,
     409
    ],
-   "line": 4145,
+   "line": 4379,
    "source": "server.py",
    "modules": [
     "indexer.py",
@@ -8409,7 +8721,7 @@
    "errors": [
     404
    ],
-   "line": 4159,
+   "line": 4393,
    "source": "server.py",
    "modules": [
     "daw_render.py",
@@ -8429,7 +8741,7 @@
    "errors": [
     404
    ],
-   "line": 4224,
+   "line": 4458,
    "source": "server.py",
    "modules": []
   },
@@ -8446,7 +8758,7 @@
     400,
     404
    ],
-   "line": 3852,
+   "line": 4073,
    "source": "server.py",
    "modules": [
     "daw_render.py",
@@ -8467,7 +8779,7 @@
    "errors": [
     404
    ],
-   "line": 3861,
+   "line": 4082,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -8483,7 +8795,7 @@
    "handler": "projects_favorite",
    "guards": [],
    "errors": [],
-   "line": 4233,
+   "line": 4467,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -8499,7 +8811,7 @@
    "handler": "projects_label",
    "guards": [],
    "errors": [],
-   "line": 4231,
+   "line": 4465,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -8515,7 +8827,7 @@
    "handler": "random_project",
    "guards": [],
    "errors": [],
-   "line": 3849,
+   "line": 4070,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -8536,7 +8848,7 @@
    "errors": [
     403
    ],
-   "line": 4567,
+   "line": 4801,
    "source": "server.py",
    "modules": [
     "indexer.py",
@@ -8553,7 +8865,7 @@
    "handler": "release_agenda",
    "guards": [],
    "errors": [],
-   "line": 3884,
+   "line": 4105,
    "source": "server.py",
    "modules": [
     "indexer.py",
@@ -8575,7 +8887,7 @@
     400,
     403
    ],
-   "line": 4037,
+   "line": 4271,
    "source": "server.py",
    "modules": [
     "indexer.py",
@@ -8594,7 +8906,7 @@
    "errors": [
     404
    ],
-   "line": 4708,
+   "line": 4942,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -8612,7 +8924,7 @@
    "errors": [
     404
    ],
-   "line": 4634,
+   "line": 4868,
    "source": "server.py",
    "modules": [
     "indexer.py",
@@ -8631,7 +8943,7 @@
    "errors": [
     404
    ],
-   "line": 3886,
+   "line": 4107,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -8657,7 +8969,7 @@
     500,
     501
    ],
-   "line": 4067,
+   "line": 4301,
    "source": "server.py",
    "modules": [
     "indexer.py",
@@ -8680,7 +8992,7 @@
     403,
     404
    ],
-   "line": 4044,
+   "line": 4278,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -8698,7 +9010,7 @@
    "errors": [
     404
    ],
-   "line": 4702,
+   "line": 4936,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -8716,7 +9028,7 @@
    "errors": [
     404
    ],
-   "line": 4628,
+   "line": 4862,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -8738,7 +9050,7 @@
     403,
     404
    ],
-   "line": 4055,
+   "line": 4289,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -8760,7 +9072,7 @@
     403,
     500
    ],
-   "line": 4084,
+   "line": 4318,
    "source": "server.py",
    "modules": [
     "delivery.py",
@@ -8785,7 +9097,7 @@
     500,
     503
    ],
-   "line": 4093,
+   "line": 4327,
    "source": "server.py",
    "modules": [
     "releases.py"
@@ -8801,7 +9113,7 @@
    "handler": "release_profiles",
    "guards": [],
    "errors": [],
-   "line": 3882,
+   "line": 4103,
    "source": "server.py",
    "modules": [
     "releases.py"
@@ -8824,7 +9136,7 @@
     500,
     503
    ],
-   "line": 4104,
+   "line": 4338,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -8840,7 +9152,7 @@
    "handler": "render_status",
    "guards": [],
    "errors": [],
-   "line": 3800,
+   "line": 4021,
    "source": "server.py",
    "modules": [
     "daw_render.py",
@@ -8865,7 +9177,7 @@
     403,
     500
    ],
-   "line": 4165,
+   "line": 4399,
    "source": "server.py",
    "modules": [
     "render_jobs.py"
@@ -8881,7 +9193,7 @@
    "handler": "render_batch",
    "guards": [],
    "errors": [],
-   "line": 4134,
+   "line": 4368,
    "source": "server.py",
    "modules": [
     "daw_render.py",
@@ -8907,7 +9219,7 @@
     500,
     501
    ],
-   "line": 4309,
+   "line": 4543,
    "source": "server.py",
    "modules": [
     "indexer.py",
@@ -8924,7 +9236,7 @@
    "handler": "slow_plugins",
    "guards": [],
    "errors": [],
-   "line": 3798,
+   "line": 4019,
    "source": "server.py",
    "modules": [
     "render_jobs.py"
@@ -8940,7 +9252,7 @@
    "handler": "forget_slow_plugins",
    "guards": [],
    "errors": [],
-   "line": 4178,
+   "line": 4412,
    "source": "server.py",
    "modules": [
     "render_jobs.py"
@@ -8956,7 +9268,7 @@
    "handler": "renders.stop",
    "guards": [],
    "errors": [],
-   "line": 4180,
+   "line": 4414,
    "source": "server.py",
    "modules": [
     "render_jobs.py"
@@ -8972,7 +9284,7 @@
    "handler": "link_samples_auto",
    "guards": [],
    "errors": [],
-   "line": 4117,
+   "line": 4351,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -8988,7 +9300,7 @@
    "handler": "link_sample",
    "guards": [],
    "errors": [],
-   "line": 4115,
+   "line": 4349,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -9004,7 +9316,7 @@
    "handler": "missing_samples",
    "guards": [],
    "errors": [],
-   "line": 3957,
+   "line": 4178,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -9020,7 +9332,7 @@
    "handler": "sample_usage",
    "guards": [],
    "errors": [],
-   "line": 3955,
+   "line": 4176,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -9036,7 +9348,7 @@
    "handler": "scanner.start",
    "guards": [],
    "errors": [],
-   "line": 4030,
+   "line": 4253,
    "source": "server.py",
    "modules": [
     "scan_manager.py"
@@ -9052,7 +9364,7 @@
    "handler": "stop_scan",
    "guards": [],
    "errors": [],
-   "line": 4195,
+   "line": 4429,
    "source": "server.py",
    "modules": [
     "scan_manager.py"
@@ -9068,7 +9380,7 @@
    "handler": "settings",
    "guards": [],
    "errors": [],
-   "line": 3980,
+   "line": 4203,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -9084,7 +9396,7 @@
    "handler": "save_settings",
    "guards": [],
    "errors": [],
-   "line": 4765,
+   "line": 4999,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -9108,7 +9420,7 @@
     500,
     501
    ],
-   "line": 4451,
+   "line": 4685,
    "source": "server.py",
    "modules": [
     "inbox.py",
@@ -9126,7 +9438,7 @@
    "handler": "shared_overview",
    "guards": [],
    "errors": [],
-   "line": 3804,
+   "line": 4025,
    "source": "server.py",
    "modules": [
     "delivery.py",
@@ -9144,7 +9456,7 @@
    "handler": "sounds",
    "guards": [],
    "errors": [],
-   "line": 3951,
+   "line": 4172,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -9160,7 +9472,7 @@
    "handler": "sound_matches",
    "guards": [],
    "errors": [],
-   "line": 3970,
+   "line": 4193,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -9178,7 +9490,7 @@
    "errors": [
     409
    ],
-   "line": 4549,
+   "line": 4783,
    "source": "server.py",
    "modules": [
     "scan_manager.py"
@@ -9194,7 +9506,7 @@
    "handler": "state",
    "guards": [],
    "errors": [],
-   "line": 3785,
+   "line": 4006,
    "source": "server.py",
    "modules": [
     "indexer.py",
@@ -9217,7 +9529,7 @@
    "errors": [
     403
    ],
-   "line": 4022,
+   "line": 4245,
    "source": "server.py",
    "modules": []
   },
@@ -9233,7 +9545,7 @@
    "errors": [
     404
    ],
-   "line": 3965,
+   "line": 4188,
    "source": "server.py",
    "modules": [
     "cleanup.py"
@@ -9256,7 +9568,7 @@
     403,
     500
    ],
-   "line": 4279,
+   "line": 4513,
    "source": "server.py",
    "modules": [
     "indexer.py"
@@ -9369,11 +9681,15 @@
    ],
    "readers": [
     "cleanup.py",
-    "server.py"
+    "maintenance.py",
+    "server.py",
+    "tests/test_maintenance.py"
    ],
    "writers": [
     "cleanup.py",
-    "server.py"
+    "maintenance.py",
+    "server.py",
+    "tests/test_maintenance.py"
    ]
   },
   {
@@ -9848,6 +10164,7 @@
     "dawscanner.py",
     "feedback.py",
     "indexer.py",
+    "maintenance.py",
     "render_audit.py",
     "server.py",
     "tests/test_audio.py",
@@ -9855,6 +10172,7 @@
     "tests/test_indexer.py",
     "tests/test_keys.py",
     "tests/test_live.py",
+    "tests/test_maintenance.py",
     "tests/test_packaging.py",
     "tests/test_releases.py",
     "tests/test_scan_manager.py",
@@ -9862,6 +10180,7 @@
    ],
    "writers": [
     "indexer.py",
+    "maintenance.py",
     "server.py",
     "tests/test_artists.py",
     "tests/test_audio.py",
@@ -9872,6 +10191,7 @@
     "tests/test_indexer.py",
     "tests/test_keys.py",
     "tests/test_logic.py",
+    "tests/test_maintenance.py",
     "tests/test_releases.py",
     "tests/test_server.py",
     "tests/test_track_render.py"
@@ -9894,10 +10214,12 @@
     "created_at"
    ],
    "readers": [
-    "indexer.py"
+    "indexer.py",
+    "tests/test_releases.py"
    ],
    "writers": [
-    "indexer.py"
+    "indexer.py",
+    "tests/test_releases.py"
    ]
   },
   {
@@ -9959,10 +10281,12 @@
     "created_at"
    ],
    "readers": [
-    "indexer.py"
+    "indexer.py",
+    "tests/test_releases.py"
    ],
    "writers": [
-    "indexer.py"
+    "indexer.py",
+    "tests/test_releases.py"
    ]
   },
   {
@@ -9995,15 +10319,19 @@
    "readers": [
     "cleanup.py",
     "indexer.py",
+    "maintenance.py",
     "player.py",
     "tests/test_cleanup.py",
     "tests/test_cli.py",
-    "tests/test_indexer.py"
+    "tests/test_indexer.py",
+    "tests/test_maintenance.py"
    ],
    "writers": [
     "indexer.py",
+    "maintenance.py",
     "tests/test_cleanup.py",
-    "tests/test_cli.py"
+    "tests/test_cli.py",
+    "tests/test_maintenance.py"
    ]
   },
   {
@@ -10018,15 +10346,19 @@
    "readers": [
     "cleanup.py",
     "indexer.py",
+    "maintenance.py",
     "player.py",
     "server.py",
     "tests/test_cleanup.py",
     "tests/test_indexer.py",
-    "tests/test_live.py"
+    "tests/test_live.py",
+    "tests/test_maintenance.py"
    ],
    "writers": [
     "indexer.py",
-    "tests/test_cleanup.py"
+    "maintenance.py",
+    "tests/test_cleanup.py",
+    "tests/test_maintenance.py"
    ]
   },
   {
@@ -10043,16 +10375,20 @@
    "readers": [
     "cleanup.py",
     "indexer.py",
+    "maintenance.py",
     "player.py",
     "server.py",
     "tests/test_indexer.py",
-    "tests/test_live.py"
+    "tests/test_live.py",
+    "tests/test_maintenance.py"
    ],
    "writers": [
     "indexer.py",
+    "maintenance.py",
     "tests/test_cleanup.py",
     "tests/test_cli.py",
-    "tests/test_indexer.py"
+    "tests/test_indexer.py",
+    "tests/test_maintenance.py"
    ]
   },
   {
@@ -10141,6 +10477,17 @@
    "path": "tests/test_backup.py",
    "lines": 216,
    "tests": 13,
+   "subsystem": "tests",
+   "doc": ""
+  },
+  {
+   "id": "test:tests/test_boot_ui.py",
+   "kind": "test",
+   "key": "tests/test_boot_ui.py",
+   "label": "test_boot_ui.py",
+   "path": "tests/test_boot_ui.py",
+   "lines": 407,
+   "tests": 9,
    "subsystem": "tests",
    "doc": ""
   },
@@ -10315,8 +10662,8 @@
    "key": "tests/test_indexer.py",
    "label": "test_indexer.py",
    "path": "tests/test_indexer.py",
-   "lines": 1821,
-   "tests": 82,
+   "lines": 1901,
+   "tests": 86,
    "subsystem": "tests",
    "doc": ""
   },
@@ -10348,8 +10695,19 @@
    "key": "tests/test_language.py",
    "label": "test_language.py",
    "path": "tests/test_language.py",
-   "lines": 121,
-   "tests": 6,
+   "lines": 150,
+   "tests": 7,
+   "subsystem": "tests",
+   "doc": ""
+  },
+  {
+   "id": "test:tests/test_licensing.py",
+   "kind": "test",
+   "key": "tests/test_licensing.py",
+   "label": "test_licensing.py",
+   "path": "tests/test_licensing.py",
+   "lines": 188,
+   "tests": 20,
    "subsystem": "tests",
    "doc": ""
   },
@@ -10396,6 +10754,17 @@
    "tests": 3,
    "subsystem": "tests",
    "doc": "De Logic-mix in de engine, met een nep-soundfile zodat numpy genoeg is."
+  },
+  {
+   "id": "test:tests/test_maintenance.py",
+   "kind": "test",
+   "key": "tests/test_maintenance.py",
+   "label": "test_maintenance.py",
+   "path": "tests/test_maintenance.py",
+   "lines": 477,
+   "tests": 20,
+   "subsystem": "tests",
+   "doc": "Onderhoudspagina: de index tegen de schijf en veilige reparaties."
   },
   {
    "id": "test:tests/test_migrations.py",
@@ -10491,8 +10860,8 @@
    "key": "tests/test_releases.py",
    "label": "test_releases.py",
    "path": "tests/test_releases.py",
-   "lines": 653,
-   "tests": 29,
+   "lines": 870,
+   "tests": 37,
    "subsystem": "tests",
    "doc": "Releasebegeleiding: distributeurprofielen, deadline en BumaStemra.\n\nDe app uploadt niets; deze tests controleren de profielen, de berekende\nuiterste uploaddatum, het werkblad en de routes die de browser openen."
   },
@@ -10546,7 +10915,7 @@
    "key": "tests/test_server.py",
    "label": "test_server.py",
    "path": "tests/test_server.py",
-   "lines": 2614,
+   "lines": 2624,
    "tests": 112,
    "subsystem": "tests",
    "doc": ""
@@ -10601,8 +10970,8 @@
    "key": "tests/test_ui_markup.py",
    "label": "test_ui_markup.py",
    "path": "tests/test_ui_markup.py",
-   "lines": 48,
-   "tests": 2,
+   "lines": 100,
+   "tests": 5,
    "subsystem": "tests",
    "doc": ""
   },
@@ -10645,7 +11014,17 @@
    "key": "web/app.js",
    "label": "app.js",
    "path": "web/app.js",
-   "lines": 17311,
+   "lines": 17808,
+   "subsystem": "ui",
+   "doc": "UI-bestand zonder buildstap"
+  },
+  {
+   "id": "frontend:web/boot.js",
+   "kind": "frontend",
+   "key": "web/boot.js",
+   "label": "boot.js",
+   "path": "web/boot.js",
+   "lines": 158,
    "subsystem": "ui",
    "doc": "UI-bestand zonder buildstap"
   },
@@ -10655,7 +11034,7 @@
    "key": "web/guide.js",
    "label": "guide.js",
    "path": "web/guide.js",
-   "lines": 1338,
+   "lines": 1354,
    "subsystem": "ui",
    "doc": "UI-bestand zonder buildstap"
   },
@@ -10665,7 +11044,7 @@
    "key": "web/i18n.js",
    "label": "i18n.js",
    "path": "web/i18n.js",
-   "lines": 261,
+   "lines": 262,
    "subsystem": "ui",
    "doc": "UI-bestand zonder buildstap"
   },
@@ -10675,7 +11054,7 @@
    "key": "web/index.html",
    "label": "index.html",
    "path": "web/index.html",
-   "lines": 1809,
+   "lines": 1930,
    "subsystem": "ui",
    "doc": "UI-markup"
   },
@@ -10685,7 +11064,7 @@
    "key": "web/nl.js",
    "label": "nl.js",
    "path": "web/nl.js",
-   "lines": 3846,
+   "lines": 4245,
    "subsystem": "ui",
    "doc": "UI-bestand zonder buildstap"
   },
@@ -10695,7 +11074,7 @@
    "key": "web/style.css",
    "label": "style.css",
    "path": "web/style.css",
-   "lines": 6261,
+   "lines": 6789,
    "subsystem": "ui",
    "doc": "UI-bestand zonder buildstap"
   },
@@ -10705,7 +11084,7 @@
    "key": "web/themes.js",
    "label": "themes.js",
    "path": "web/themes.js",
-   "lines": 429,
+   "lines": 495,
    "subsystem": "ui",
    "doc": "UI-bestand zonder buildstap"
   },
@@ -10716,7 +11095,7 @@
    "label": "README.md",
    "path": "README.md",
    "subsystem": "docs",
-   "lines": 136,
+   "lines": 138,
    "title": "DAWScanner",
    "doc": "handgeschreven; de graph vult dit aan"
   },
@@ -10827,6 +11206,7 @@
    "third_party": "no",
    "users": [
     "indexer.py",
+    "licensing.py",
     "mkbundle.py",
     "releases.py",
     "tests/test_releases.py"
@@ -10903,6 +11283,7 @@
     "tests/test_diagnostics.py",
     "tests/test_language.py",
     "tests/test_live.py",
+    "tests/test_maintenance.py",
     "tests/test_music.py",
     "tests/test_peers.py",
     "tests/test_releases.py",
@@ -10964,6 +11345,7 @@
     "inbox.py",
     "indexer.py",
     "key_jobs.py",
+    "licensing.py",
     "mkbundle.py",
     "peers.py",
     "render_audit.py",
@@ -10980,7 +11362,9 @@
     "tests/test_keys.py",
     "tests/test_knowledge_graph.py",
     "tests/test_language.py",
+    "tests/test_licensing.py",
     "tests/test_live.py",
+    "tests/test_maintenance.py",
     "tests/test_music.py",
     "tests/test_peers.py",
     "tests/test_plugins.py",
@@ -11076,8 +11460,10 @@
     "inbox.py",
     "indexer.py",
     "key_jobs.py",
+    "licensing.py",
     "logic_arrange.py",
     "logic_parse.py",
+    "maintenance.py",
     "mkapp.py",
     "mkbundle.py",
     "packaging/make_icon.py",
@@ -11097,6 +11483,7 @@
     "tests/test_audio.py",
     "tests/test_audio_check.py",
     "tests/test_backup.py",
+    "tests/test_boot_ui.py",
     "tests/test_cleanup.py",
     "tests/test_cli.py",
     "tests/test_daw_render.py",
@@ -11113,10 +11500,12 @@
     "tests/test_keys.py",
     "tests/test_knowledge_graph.py",
     "tests/test_language.py",
+    "tests/test_licensing.py",
     "tests/test_live.py",
     "tests/test_logic.py",
     "tests/test_logic_arrange.py",
     "tests/test_logic_render.py",
+    "tests/test_maintenance.py",
     "tests/test_mkbundle.py",
     "tests/test_music.py",
     "tests/test_packaging.py",
@@ -11179,6 +11568,17 @@
    ]
   },
   {
+   "id": "external:platform",
+   "kind": "external",
+   "key": "platform",
+   "label": "platform",
+   "third_party": "no",
+   "users": [
+    "diagnostics.py",
+    "licensing.py"
+   ]
+  },
+  {
    "id": "external:plistlib",
    "kind": "external",
    "key": "plistlib",
@@ -11227,6 +11627,7 @@
     "peers.py",
     "render_audit.py",
     "render_jobs.py",
+    "tests/test_language.py",
     "tests/test_mkbundle.py",
     "tests/test_ui_markup.py",
     "track_render.py"
@@ -11242,6 +11643,16 @@
     "cleanup.py",
     "feedback.py",
     "peers.py"
+   ]
+  },
+  {
+   "id": "external:selenium",
+   "kind": "external",
+   "key": "selenium",
+   "label": "selenium",
+   "third_party": "yes",
+   "users": [
+    "tests/test_boot_ui.py"
    ]
   },
   {
@@ -11274,6 +11685,7 @@
    "label": "socket",
    "third_party": "no",
    "users": [
+    "licensing.py",
     "peers.py",
     "server.py",
     "tests/test_packaging.py"
@@ -11396,6 +11808,7 @@
     "engine/plugins.py",
     "indexer.py",
     "key_jobs.py",
+    "licensing.py",
     "mkapp.py",
     "mkbundle.py",
     "render_audit.py",
@@ -11450,6 +11863,7 @@
     "tests/test_audio.py",
     "tests/test_audio_check.py",
     "tests/test_backup.py",
+    "tests/test_boot_ui.py",
     "tests/test_cleanup.py",
     "tests/test_cli.py",
     "tests/test_daw_render.py",
@@ -11465,10 +11879,12 @@
     "tests/test_keys.py",
     "tests/test_knowledge_graph.py",
     "tests/test_language.py",
+    "tests/test_licensing.py",
     "tests/test_live.py",
     "tests/test_logic.py",
     "tests/test_logic_arrange.py",
     "tests/test_logic_render.py",
+    "tests/test_maintenance.py",
     "tests/test_migrations.py",
     "tests/test_mkbundle.py",
     "tests/test_music.py",
@@ -11523,12 +11939,14 @@
     "scan_manager.py",
     "server.py",
     "tests/test_audio.py",
+    "tests/test_boot_ui.py",
     "tests/test_daw_render.py",
     "tests/test_diagnostics.py",
     "tests/test_engine_guard.py",
     "tests/test_indexer.py",
     "tests/test_language.py",
     "tests/test_live.py",
+    "tests/test_maintenance.py",
     "tests/test_music.py",
     "tests/test_packaging.py",
     "tests/test_peers.py",
@@ -11559,6 +11977,8 @@
     "feedback.py",
     "indexer.py",
     "key_jobs.py",
+    "licensing.py",
+    "maintenance.py",
     "peers.py",
     "render_audit.py",
     "render_jobs.py",
@@ -11574,9 +11994,11 @@
     "tests/test_keys.py",
     "tests/test_live.py",
     "tests/test_logic.py",
+    "tests/test_maintenance.py",
     "tests/test_packaging.py",
     "tests/test_peers.py",
     "tests/test_plugins.py",
+    "tests/test_releases.py",
     "tests/test_render_jobs.py",
     "tests/test_scan_manager.py",
     "tests/test_server.py",
@@ -11623,7 +12045,8 @@
     "engine/importer.py",
     "engine/model.py",
     "engine/pyflp_compat.py",
-    "engine/revival.py"
+    "engine/revival.py",
+    "licensing.py"
    ]
   },
   {
@@ -11638,6 +12061,7 @@
     "tests/test_audio.py",
     "tests/test_audio_check.py",
     "tests/test_backup.py",
+    "tests/test_boot_ui.py",
     "tests/test_cleanup.py",
     "tests/test_cli.py",
     "tests/test_daw_render.py",
@@ -11657,10 +12081,12 @@
     "tests/test_keys.py",
     "tests/test_knowledge_graph.py",
     "tests/test_language.py",
+    "tests/test_licensing.py",
     "tests/test_live.py",
     "tests/test_logic.py",
     "tests/test_logic_arrange.py",
     "tests/test_logic_render.py",
+    "tests/test_maintenance.py",
     "tests/test_migrations.py",
     "tests/test_mkbundle.py",
     "tests/test_music.py",
@@ -11694,6 +12120,7 @@
    "users": [
     "backup.py",
     "dawscanner.py",
+    "licensing.py",
     "peers.py",
     "places.py",
     "server.py",
@@ -12628,6 +13055,28 @@
    "sources": [
     "gebruiker, 24 nov 2026 (vervolgstap 8)"
    ]
+  },
+  {
+   "id": "decision:D38",
+   "kind": "decision",
+   "key": "D38",
+   "label": "D38 — Gratis versie plus Pro, met licentiesleutels via Polar",
+   "title": "Gratis versie plus Pro, met licentiesleutels via Polar",
+   "status": "actief",
+   "rationale": "Om DAWScanner te kunnen verkopen: de bibliotheek (scannen, zoeken, luisteren) blijft gratis, Pro-functies (renderstudio, beatpacks, release, delen, opruimen) vragen een licentie. Polar is merchant of record en levert de sleutels; de app praat alleen met Polar's klant-endpoints zonder token. Lemon Squeezy viel af: die sluit op 31 maart 2027.",
+   "invariants": [
+    "De gratis functies gaan nooit op slot; een onbekende functie is gratis",
+    "Geen telemetrie: alleen sleutel, activatie-id en computernaam naar Polar, alleen bij activeren, controleren of vrijgeven",
+    "Geen API-token in de app",
+    "Pro blijft OFFLINE_GRACE_DAYS werken zonder netwerk; alleen een expliciete intrekking door Polar zet Pro uit",
+    "refresh() gooit nooit een fout en blokkeert het opstarten niet"
+   ],
+   "modules": [
+    "licensing.py"
+   ],
+   "sources": [
+    "gebruiker, 30 nov 2026: DAWScanner verkopen"
+   ]
   }
  ],
  "edges": [
@@ -12803,6 +13252,16 @@
   },
   {
    "source": "subsystem:overig",
+   "target": "module:licensing.py",
+   "kind": "contains"
+  },
+  {
+   "source": "subsystem:overig",
+   "target": "module:maintenance.py",
+   "kind": "contains"
+  },
+  {
+   "source": "subsystem:overig",
    "target": "module:peers.py",
    "kind": "contains"
   },
@@ -12938,6 +13397,11 @@
   },
   {
    "source": "subsystem:tests",
+   "target": "module:tests/test_boot_ui.py",
+   "kind": "contains"
+  },
+  {
+   "source": "subsystem:tests",
    "target": "module:tests/test_cleanup.py",
    "kind": "contains"
   },
@@ -13033,6 +13497,11 @@
   },
   {
    "source": "subsystem:tests",
+   "target": "module:tests/test_licensing.py",
+   "kind": "contains"
+  },
+  {
+   "source": "subsystem:tests",
    "target": "module:tests/test_live.py",
    "kind": "contains"
   },
@@ -13049,6 +13518,11 @@
   {
    "source": "subsystem:tests",
    "target": "module:tests/test_logic_render.py",
+   "kind": "contains"
+  },
+  {
+   "source": "subsystem:tests",
+   "target": "module:tests/test_maintenance.py",
    "kind": "contains"
   },
   {
@@ -13827,6 +14301,41 @@
    "weight": 1
   },
   {
+   "source": "module:maintenance.py",
+   "target": "module:cleanup.py",
+   "kind": "imports",
+   "names": [
+    "cleanup"
+   ],
+   "calls": [
+    "_trash_report -> cleanup.list_trash",
+    "_trash_report -> cleanup.trash_root",
+    "_trash_report -> cleanup.trash_totals",
+    "repair -> cleanup.prune_broken"
+   ],
+   "deferred": false,
+   "weight": 4
+  },
+  {
+   "source": "module:maintenance.py",
+   "target": "module:indexer.py",
+   "kind": "imports",
+   "names": [
+    "indexer"
+   ],
+   "calls": [
+    "check -> indexer.get_settings",
+    "create_export_dir -> indexer.get_settings",
+    "forget_projects -> indexer.get_settings",
+    "mark_sample_paths_missing -> indexer.get_settings",
+    "remove_setting_paths -> indexer.get_settings",
+    "remove_setting_paths -> indexer.save_settings",
+    "unlink_renders -> indexer.get_settings"
+   ],
+   "deferred": false,
+   "weight": 7
+  },
+  {
    "source": "module:peers.py",
    "target": "module:albums.py",
    "kind": "imports",
@@ -14299,6 +14808,20 @@
   },
   {
    "source": "module:server.py",
+   "target": "module:maintenance.py",
+   "kind": "imports",
+   "names": [
+    "maintenance"
+   ],
+   "calls": [
+    "_run_maintenance -> maintenance.check",
+    "repair_maintenance -> maintenance.repair"
+   ],
+   "deferred": false,
+   "weight": 2
+  },
+  {
+   "source": "module:server.py",
    "target": "module:peers.py",
    "kind": "imports",
    "names": [
@@ -14723,6 +15246,17 @@
    ],
    "deferred": false,
    "weight": 2
+  },
+  {
+   "source": "module:tests/test_boot_ui.py",
+   "target": "module:server.py",
+   "kind": "imports",
+   "names": [
+    "create_server"
+   ],
+   "calls": [],
+   "deferred": false,
+   "weight": 1
   },
   {
    "source": "module:tests/test_cleanup.py",
@@ -15297,10 +15831,10 @@
     "test_a_card_round_trip -> indexer.update_contact",
     "test_a_code_and_a_name_both_find_their_card -> indexer.contact_by_name",
     "test_a_code_and_a_name_both_find_their_card -> indexer.contact_for_peer",
-    "... +207"
+    "... +214"
    ],
    "deferred": false,
-   "weight": 237
+   "weight": 244
   },
   {
    "source": "module:tests/test_indexer.py",
@@ -15372,6 +15906,43 @@
    "calls": [],
    "deferred": false,
    "weight": 1
+  },
+  {
+   "source": "module:tests/test_licensing.py",
+   "target": "module:licensing.py",
+   "kind": "imports",
+   "names": [
+    "licensing"
+   ],
+   "calls": [
+    "activate -> licensing.activate",
+    "test_activate_offline_is_explained -> licensing.activate",
+    "test_activate_stores_activation_and_unlocks_pro -> licensing.allowed",
+    "test_activate_stores_activation_and_unlocks_pro -> licensing.status",
+    "test_activate_unknown_key_gives_plain_message_and_saves_nothing -> licensing.activate",
+    "test_activation_limit_is_explained -> licensing.activate",
+    "test_corrupt_file_is_treated_as_free -> licensing.status",
+    "test_deactivate_clears_local_state -> licensing.deactivate",
+    "test_deactivate_clears_local_state -> licensing.status",
+    "test_empty_key_is_refused_before_network -> licensing.activate",
+    "test_expired_license_is_free -> licensing._parse_time",
+    "test_expired_license_is_free -> licensing.status",
+    "test_missing_organization_is_a_clear_error -> licensing.activate",
+    "test_no_key_is_free_and_free_features_are_allowed -> licensing.allowed",
+    "test_no_key_is_free_and_free_features_are_allowed -> licensing.status",
+    "test_pro_pauses_after_grace_and_returns_after_check -> licensing.refresh",
+    "test_pro_pauses_after_grace_and_returns_after_check -> licensing.status",
+    "test_pro_survives_offline_within_grace -> licensing.refresh",
+    "test_pro_survives_offline_within_grace -> licensing.status",
+    "test_refresh_is_rate_limited -> licensing.refresh",
+    "test_revoked_key_falls_back_to_free -> licensing.refresh",
+    "test_revoked_key_falls_back_to_free -> licensing.status",
+    "test_server_error_changes_nothing -> licensing.refresh",
+    "test_server_error_changes_nothing -> licensing.status",
+    "test_unknown_feature_is_never_locked -> licensing.allowed"
+   ],
+   "deferred": false,
+   "weight": 25
   },
   {
    "source": "module:tests/test_live.py",
@@ -15521,6 +16092,88 @@
    "calls": [],
    "deferred": false,
    "weight": 2
+  },
+  {
+   "source": "module:tests/test_maintenance.py",
+   "target": "module:cleanup.py",
+   "kind": "imports",
+   "names": [
+    "cleanup"
+   ],
+   "calls": [
+    "test_a_malformed_trash_manifest_does_not_break_the_check -> cleanup.trash_root",
+    "test_cleaning_the_trash_manifest_never_deletes_a_file -> cleanup.list_trash",
+    "test_cleaning_the_trash_manifest_never_deletes_a_file -> cleanup.move_to_trash",
+    "test_cleaning_the_trash_manifest_never_deletes_a_file -> cleanup.trash_root"
+   ],
+   "deferred": false,
+   "weight": 4
+  },
+  {
+   "source": "module:tests/test_maintenance.py",
+   "target": "module:indexer.py",
+   "kind": "imports",
+   "names": [
+    "indexer"
+   ],
+   "calls": [
+    "check -> indexer.session",
+    "project -> indexer.session",
+    "repair -> indexer.session",
+    "sample -> indexer.session",
+    "setUp -> indexer.init_db",
+    "setUp -> indexer.session",
+    "test_a_broken_render_is_unlinked_but_never_deleted -> indexer.session",
+    "test_a_logic_project_bundle_is_not_missing -> indexer.session",
+    "test_a_missing_volume_root_is_never_created -> indexer.save_settings",
+    "test_a_missing_volume_root_is_never_created -> indexer.session",
+    "test_a_plugin_folder_on_a_missing_disk_is_reported -> indexer.save_settings",
+    "test_a_plugin_folder_on_a_missing_disk_is_reported -> indexer.session",
+    "test_a_project_in_a_missing_subfolder_is_not_forgotten -> indexer.session",
+    "test_a_render_under_a_missing_folder_is_not_unlinked -> indexer.session",
+    "test_a_sample_in_a_missing_subfolder_is_not_marked -> indexer.session",
+    "test_a_sample_under_an_unreachable_folder_is_left_alone -> indexer.save_settings",
+    "test_a_sample_under_an_unreachable_folder_is_left_alone -> indexer.session",
+    "test_a_stale_sample_path_marks_samples_missing -> indexer.session",
+    "test_an_unreachable_root_is_never_forgotten -> indexer.session",
+    "test_forgetting_a_project_also_clears_the_cleanup_page -> indexer.session",
+    "test_missing_projects_are_forgotten_without_touching_the_disk -> indexer.session",
+    "test_missing_sample_and_plugin_folders_can_be_removed -> indexer.get_settings",
+    "test_missing_sample_and_plugin_folders_can_be_removed -> indexer.save_settings",
+    "test_missing_sample_and_plugin_folders_can_be_removed -> indexer.session",
+    "test_repair_skips_anything_that_is_healthy_again -> indexer.session",
+    "test_the_export_folder_can_be_created_from_the_check -> indexer.save_settings",
+    "test_the_export_folder_can_be_created_from_the_check -> indexer.session",
+    "test_the_export_folder_is_not_offered_under_a_read_only_parent -> indexer.save_settings",
+    "test_the_export_folder_is_not_offered_under_a_read_only_parent -> indexer.session"
+   ],
+   "deferred": false,
+   "weight": 29
+  },
+  {
+   "source": "module:tests/test_maintenance.py",
+   "target": "module:maintenance.py",
+   "kind": "imports",
+   "names": [
+    "maintenance"
+   ],
+   "calls": [
+    "check -> maintenance.check",
+    "repair -> maintenance.repair"
+   ],
+   "deferred": false,
+   "weight": 2
+  },
+  {
+   "source": "module:tests/test_maintenance.py",
+   "target": "module:server.py",
+   "kind": "imports",
+   "names": [
+    "create_server"
+   ],
+   "calls": [],
+   "deferred": false,
+   "weight": 1
   },
   {
    "source": "module:tests/test_migrations.py",
@@ -15957,6 +16610,8 @@
    ],
    "calls": [
     "project -> indexer.session",
+    "send -> indexer.add_release_item",
+    "send -> indexer.session",
     "test_a_plan_can_be_changed_and_removed_without_touching_projects -> indexer.session",
     "test_a_release_shows_its_own_cover_or_the_album_cover -> indexer.music_add_asset",
     "test_a_release_shows_its_own_cover_or_the_album_cover -> indexer.session",
@@ -15970,11 +16625,14 @@
     "test_project_credits_travel_to_a_release_and_back -> indexer.session",
     "test_splits_are_kept_per_track_and_warn_when_they_do_not_add_up -> indexer.create_contact",
     "test_splits_are_kept_per_track_and_warn_when_they_do_not_add_up -> indexer.session",
+    "test_the_migration_merges_existing_duplicate_project_rows -> indexer._migrate",
+    "test_the_migration_merges_existing_duplicate_project_rows -> indexer.session",
+    "test_two_sends_at_once_still_leave_one_row -> indexer.session",
     "track -> indexer.music_add_track",
     "track -> indexer.session"
    ],
    "deferred": false,
-   "weight": 16
+   "weight": 21
   },
   {
    "source": "module:tests/test_releases.py",
@@ -17123,6 +17781,22 @@
    ]
   },
   {
+   "source": "module:indexer.py",
+   "target": "endpoint:POST /api/maintenance/repair",
+   "kind": "serves",
+   "calls": [
+    "indexer.session"
+   ]
+  },
+  {
+   "source": "module:maintenance.py",
+   "target": "endpoint:POST /api/maintenance/repair",
+   "kind": "serves",
+   "calls": [
+    "maintenance.repair"
+   ]
+  },
+  {
    "source": "module:inbox.py",
    "target": "endpoint:GET /api/music",
    "kind": "serves",
@@ -17928,11 +18602,42 @@
    ]
   },
   {
+   "source": "module:audio_check.py",
+   "target": "endpoint:POST /api/projects/:int/open",
+   "kind": "serves",
+   "calls": [
+    "audio_check.problems"
+   ]
+  },
+  {
+   "source": "module:inbox.py",
+   "target": "endpoint:POST /api/projects/:int/open",
+   "kind": "serves",
+   "calls": [
+    "inbox.shared_info"
+   ]
+  },
+  {
    "source": "module:indexer.py",
    "target": "endpoint:POST /api/projects/:int/open",
    "kind": "serves",
    "calls": [
-    "indexer.increment_open"
+    "indexer.get_project",
+    "indexer.get_settings",
+    "indexer.increment_open",
+    "indexer.project_credits",
+    "indexer.project_moments",
+    "indexer.project_note",
+    "indexer.project_tags",
+    "indexer.session"
+   ]
+  },
+  {
+   "source": "module:render_jobs.py",
+   "target": "endpoint:POST /api/projects/:int/open",
+   "kind": "serves",
+   "calls": [
+    "render_jobs.render_info"
    ]
   },
   {
@@ -17972,11 +18677,42 @@
    ]
   },
   {
+   "source": "module:audio_check.py",
+   "target": "endpoint:POST /api/projects/:int/render",
+   "kind": "serves",
+   "calls": [
+    "audio_check.problems"
+   ]
+  },
+  {
+   "source": "module:inbox.py",
+   "target": "endpoint:POST /api/projects/:int/render",
+   "kind": "serves",
+   "calls": [
+    "inbox.shared_info"
+   ]
+  },
+  {
    "source": "module:indexer.py",
    "target": "endpoint:POST /api/projects/:int/render",
    "kind": "serves",
    "calls": [
+    "indexer.get_project",
+    "indexer.get_settings",
+    "indexer.project_credits",
+    "indexer.project_moments",
+    "indexer.project_note",
+    "indexer.project_tags",
+    "indexer.session",
     "indexer.set_render_link"
+   ]
+  },
+  {
+   "source": "module:render_jobs.py",
+   "target": "endpoint:POST /api/projects/:int/render",
+   "kind": "serves",
+   "calls": [
+    "render_jobs.render_info"
    ]
   },
   {
@@ -18003,6 +18739,7 @@
    "calls": [
     "render_jobs.engine_problem",
     "render_jobs.enqueue",
+    "render_jobs.last_options",
     "render_jobs.status"
    ]
   },
@@ -18054,6 +18791,7 @@
    "calls": [
     "render_jobs.engine_problem",
     "render_jobs.enqueue",
+    "render_jobs.last_options",
     "render_jobs.status"
    ]
   },
@@ -18686,7 +19424,7 @@
    "source": "module:tests/test_indexer.py",
    "target": "table:audio_files",
    "kind": "writes",
-   "weight": 2
+   "weight": 4
   },
   {
    "source": "module:tests/test_music.py",
@@ -18731,6 +19469,18 @@
    "weight": 4
   },
   {
+   "source": "module:maintenance.py",
+   "target": "table:cleanup_items",
+   "kind": "reads",
+   "weight": 1
+  },
+  {
+   "source": "module:maintenance.py",
+   "target": "table:cleanup_items",
+   "kind": "writes",
+   "weight": 1
+  },
+  {
    "source": "module:server.py",
    "target": "table:cleanup_items",
    "kind": "reads",
@@ -18741,6 +19491,18 @@
    "target": "table:cleanup_items",
    "kind": "writes",
    "weight": 1
+  },
+  {
+   "source": "module:tests/test_maintenance.py",
+   "target": "table:cleanup_items",
+   "kind": "reads",
+   "weight": 2
+  },
+  {
+   "source": "module:tests/test_maintenance.py",
+   "target": "table:cleanup_items",
+   "kind": "writes",
+   "weight": 2
   },
   {
    "source": "module:indexer.py",
@@ -19199,6 +19961,18 @@
    "weight": 28
   },
   {
+   "source": "module:maintenance.py",
+   "target": "table:projects",
+   "kind": "reads",
+   "weight": 4
+  },
+  {
+   "source": "module:maintenance.py",
+   "target": "table:projects",
+   "kind": "writes",
+   "weight": 4
+  },
+  {
    "source": "module:render_audit.py",
    "target": "table:projects",
    "kind": "reads",
@@ -19301,6 +20075,18 @@
    "weight": 1
   },
   {
+   "source": "module:tests/test_maintenance.py",
+   "target": "table:projects",
+   "kind": "reads",
+   "weight": 8
+  },
+  {
+   "source": "module:tests/test_maintenance.py",
+   "target": "table:projects",
+   "kind": "writes",
+   "weight": 4
+  },
+  {
    "source": "module:tests/test_packaging.py",
    "target": "table:projects",
    "kind": "reads",
@@ -19346,13 +20132,25 @@
    "source": "module:indexer.py",
    "target": "table:release_items",
    "kind": "reads",
-   "weight": 15
+   "weight": 24
   },
   {
    "source": "module:indexer.py",
    "target": "table:release_items",
    "kind": "writes",
-   "weight": 9
+   "weight": 12
+  },
+  {
+   "source": "module:tests/test_releases.py",
+   "target": "table:release_items",
+   "kind": "reads",
+   "weight": 4
+  },
+  {
+   "source": "module:tests/test_releases.py",
+   "target": "table:release_items",
+   "kind": "writes",
+   "weight": 2
   },
   {
    "source": "module:indexer.py",
@@ -19376,19 +20174,31 @@
    "source": "module:indexer.py",
    "target": "table:release_plans",
    "kind": "writes",
-   "weight": 8
+   "weight": 9
   },
   {
    "source": "module:indexer.py",
    "target": "table:release_splits",
    "kind": "reads",
-   "weight": 5
+   "weight": 7
   },
   {
    "source": "module:indexer.py",
    "target": "table:release_splits",
    "kind": "writes",
-   "weight": 5
+   "weight": 7
+  },
+  {
+   "source": "module:tests/test_releases.py",
+   "target": "table:release_splits",
+   "kind": "reads",
+   "weight": 1
+  },
+  {
+   "source": "module:tests/test_releases.py",
+   "target": "table:release_splits",
+   "kind": "writes",
+   "weight": 1
   },
   {
    "source": "module:indexer.py",
@@ -19416,6 +20226,18 @@
   },
   {
    "source": "module:indexer.py",
+   "target": "table:sample_names",
+   "kind": "writes",
+   "weight": 1
+  },
+  {
+   "source": "module:maintenance.py",
+   "target": "table:sample_names",
+   "kind": "reads",
+   "weight": 2
+  },
+  {
+   "source": "module:maintenance.py",
    "target": "table:sample_names",
    "kind": "writes",
    "weight": 1
@@ -19457,6 +20279,18 @@
    "weight": 3
   },
   {
+   "source": "module:tests/test_maintenance.py",
+   "target": "table:sample_names",
+   "kind": "reads",
+   "weight": 3
+  },
+  {
+   "source": "module:tests/test_maintenance.py",
+   "target": "table:sample_names",
+   "kind": "writes",
+   "weight": 2
+  },
+  {
    "source": "module:cleanup.py",
    "target": "table:sample_paths",
    "kind": "reads",
@@ -19470,6 +20304,18 @@
   },
   {
    "source": "module:indexer.py",
+   "target": "table:sample_paths",
+   "kind": "writes",
+   "weight": 2
+  },
+  {
+   "source": "module:maintenance.py",
+   "target": "table:sample_paths",
+   "kind": "reads",
+   "weight": 4
+  },
+  {
+   "source": "module:maintenance.py",
    "target": "table:sample_paths",
    "kind": "writes",
    "weight": 2
@@ -19511,6 +20357,18 @@
    "weight": 1
   },
   {
+   "source": "module:tests/test_maintenance.py",
+   "target": "table:sample_paths",
+   "kind": "reads",
+   "weight": 4
+  },
+  {
+   "source": "module:tests/test_maintenance.py",
+   "target": "table:sample_paths",
+   "kind": "writes",
+   "weight": 2
+  },
+  {
    "source": "module:cleanup.py",
    "target": "table:samples",
    "kind": "reads",
@@ -19527,6 +20385,18 @@
    "target": "table:samples",
    "kind": "writes",
    "weight": 6
+  },
+  {
+   "source": "module:maintenance.py",
+   "target": "table:samples",
+   "kind": "reads",
+   "weight": 5
+  },
+  {
+   "source": "module:maintenance.py",
+   "target": "table:samples",
+   "kind": "writes",
+   "weight": 1
   },
   {
    "source": "module:player.py",
@@ -19569,6 +20439,18 @@
    "target": "table:samples",
    "kind": "reads",
    "weight": 1
+  },
+  {
+   "source": "module:tests/test_maintenance.py",
+   "target": "table:samples",
+   "kind": "reads",
+   "weight": 4
+  },
+  {
+   "source": "module:tests/test_maintenance.py",
+   "target": "table:samples",
+   "kind": "writes",
+   "weight": 2
   },
   {
    "source": "module:indexer.py",
@@ -19648,6 +20530,11 @@
   {
    "source": "test:tests/test_backup.py",
    "target": "module:indexer.py",
+   "kind": "tests"
+  },
+  {
+   "source": "test:tests/test_boot_ui.py",
+   "target": "module:server.py",
    "kind": "tests"
   },
   {
@@ -19866,6 +20753,11 @@
    "kind": "tests"
   },
   {
+   "source": "test:tests/test_licensing.py",
+   "target": "module:licensing.py",
+   "kind": "tests"
+  },
+  {
    "source": "test:tests/test_live.py",
    "target": "module:indexer.py",
    "kind": "tests"
@@ -19893,6 +20785,26 @@
   {
    "source": "test:tests/test_logic_render.py",
    "target": "module:engine/logic_render.py",
+   "kind": "tests"
+  },
+  {
+   "source": "test:tests/test_maintenance.py",
+   "target": "module:cleanup.py",
+   "kind": "tests"
+  },
+  {
+   "source": "test:tests/test_maintenance.py",
+   "target": "module:indexer.py",
+   "kind": "tests"
+  },
+  {
+   "source": "test:tests/test_maintenance.py",
+   "target": "module:maintenance.py",
+   "kind": "tests"
+  },
+  {
+   "source": "test:tests/test_maintenance.py",
+   "target": "module:server.py",
    "kind": "tests"
   },
   {
@@ -20172,6 +21084,11 @@
   },
   {
    "source": "subsystem:ui",
+   "target": "frontend:web/boot.js",
+   "kind": "contains"
+  },
+  {
+   "source": "subsystem:ui",
    "target": "frontend:web/guide.js",
    "kind": "contains"
   },
@@ -20198,6 +21115,11 @@
   {
    "source": "frontend:web/index.html",
    "target": "frontend:web/themes.js",
+   "kind": "loads"
+  },
+  {
+   "source": "frontend:web/index.html",
+   "target": "frontend:web/boot.js",
    "kind": "loads"
   },
   {
@@ -20337,7 +21259,7 @@
    "source": "frontend:web/app.js",
    "target": "endpoint:GET /api/albums",
    "kind": "calls",
-   "weight": 2
+   "weight": 1
   },
   {
    "source": "frontend:web/app.js",
@@ -20396,6 +21318,24 @@
   {
    "source": "frontend:web/app.js",
    "target": "endpoint:GET /api/cleanup",
+   "kind": "calls",
+   "weight": 1
+  },
+  {
+   "source": "frontend:web/app.js",
+   "target": "endpoint:GET /api/maintenance",
+   "kind": "calls",
+   "weight": 1
+  },
+  {
+   "source": "frontend:web/app.js",
+   "target": "endpoint:POST /api/maintenance/check",
+   "kind": "calls",
+   "weight": 1
+  },
+  {
+   "source": "frontend:web/app.js",
+   "target": "endpoint:POST /api/maintenance/repair",
    "kind": "calls",
    "weight": 1
   },
@@ -21061,18 +22001,6 @@
   },
   {
    "source": "frontend:web/app.js",
-   "target": "endpoint:DELETE /api/release/agenda/:int/items/:int",
-   "kind": "calls",
-   "weight": 4
-  },
-  {
-   "source": "frontend:web/app.js",
-   "target": "endpoint:PATCH /api/release/agenda/:int/items/:int",
-   "kind": "calls",
-   "weight": 4
-  },
-  {
-   "source": "frontend:web/app.js",
    "target": "endpoint:POST /api/release/agenda/:int/items",
    "kind": "calls",
    "weight": 2
@@ -21094,6 +22022,18 @@
    "target": "endpoint:POST /api/release/open",
    "kind": "calls",
    "weight": 2
+  },
+  {
+   "source": "frontend:web/app.js",
+   "target": "endpoint:DELETE /api/release/agenda/:int/items/:int",
+   "kind": "calls",
+   "weight": 3
+  },
+  {
+   "source": "frontend:web/app.js",
+   "target": "endpoint:PATCH /api/release/agenda/:int/items/:int",
+   "kind": "calls",
+   "weight": 3
   },
   {
    "source": "frontend:web/app.js",
@@ -21338,6 +22278,11 @@
    "kind": "uses"
   },
   {
+   "source": "module:licensing.py",
+   "target": "external:datetime",
+   "kind": "uses"
+  },
+  {
    "source": "module:mkbundle.py",
    "target": "external:datetime",
    "kind": "uses"
@@ -21444,6 +22389,11 @@
   },
   {
    "source": "module:tests/test_live.py",
+   "target": "external:http",
+   "kind": "uses"
+  },
+  {
+   "source": "module:tests/test_maintenance.py",
    "target": "external:http",
    "kind": "uses"
   },
@@ -21573,6 +22523,11 @@
    "kind": "uses"
   },
   {
+   "source": "module:licensing.py",
+   "target": "external:json",
+   "kind": "uses"
+  },
+  {
    "source": "module:mkbundle.py",
    "target": "external:json",
    "kind": "uses"
@@ -21653,7 +22608,17 @@
    "kind": "uses"
   },
   {
+   "source": "module:tests/test_licensing.py",
+   "target": "external:json",
+   "kind": "uses"
+  },
+  {
    "source": "module:tests/test_live.py",
+   "target": "external:json",
+   "kind": "uses"
+  },
+  {
+   "source": "module:tests/test_maintenance.py",
    "target": "external:json",
    "kind": "uses"
   },
@@ -21953,12 +22918,22 @@
    "kind": "uses"
   },
   {
+   "source": "module:licensing.py",
+   "target": "external:os",
+   "kind": "uses"
+  },
+  {
    "source": "module:logic_arrange.py",
    "target": "external:os",
    "kind": "uses"
   },
   {
    "source": "module:logic_parse.py",
+   "target": "external:os",
+   "kind": "uses"
+  },
+  {
+   "source": "module:maintenance.py",
    "target": "external:os",
    "kind": "uses"
   },
@@ -22058,6 +23033,11 @@
    "kind": "uses"
   },
   {
+   "source": "module:tests/test_boot_ui.py",
+   "target": "external:os",
+   "kind": "uses"
+  },
+  {
    "source": "module:tests/test_cleanup.py",
    "target": "external:os",
    "kind": "uses"
@@ -22138,6 +23118,11 @@
    "kind": "uses"
   },
   {
+   "source": "module:tests/test_licensing.py",
+   "target": "external:os",
+   "kind": "uses"
+  },
+  {
    "source": "module:tests/test_live.py",
    "target": "external:os",
    "kind": "uses"
@@ -22154,6 +23139,11 @@
   },
   {
    "source": "module:tests/test_logic_render.py",
+   "target": "external:os",
+   "kind": "uses"
+  },
+  {
+   "source": "module:tests/test_maintenance.py",
    "target": "external:os",
    "kind": "uses"
   },
@@ -22364,6 +23354,16 @@
   },
   {
    "source": "module:diagnostics.py",
+   "target": "external:platform",
+   "kind": "uses"
+  },
+  {
+   "source": "module:licensing.py",
+   "target": "external:platform",
+   "kind": "uses"
+  },
+  {
+   "source": "module:diagnostics.py",
    "target": "external:plistlib",
    "kind": "uses"
   },
@@ -22483,6 +23483,11 @@
    "kind": "uses"
   },
   {
+   "source": "module:tests/test_language.py",
+   "target": "external:re",
+   "kind": "uses"
+  },
+  {
    "source": "module:tests/test_mkbundle.py",
    "target": "external:re",
    "kind": "uses"
@@ -22510,6 +23515,11 @@
   {
    "source": "module:peers.py",
    "target": "external:secrets",
+   "kind": "uses"
+  },
+  {
+   "source": "module:tests/test_boot_ui.py",
+   "target": "external:selenium",
    "kind": "uses"
   },
   {
@@ -22580,6 +23590,11 @@
   {
    "source": "module:webview2.py",
    "target": "external:shutil",
+   "kind": "uses"
+  },
+  {
+   "source": "module:licensing.py",
+   "target": "external:socket",
    "kind": "uses"
   },
   {
@@ -22923,6 +23938,11 @@
    "kind": "uses"
   },
   {
+   "source": "module:licensing.py",
+   "target": "external:sys",
+   "kind": "uses"
+  },
+  {
    "source": "module:mkapp.py",
    "target": "external:sys",
    "kind": "uses"
@@ -23103,6 +24123,11 @@
    "kind": "uses"
   },
   {
+   "source": "module:tests/test_boot_ui.py",
+   "target": "external:tempfile",
+   "kind": "uses"
+  },
+  {
    "source": "module:tests/test_cleanup.py",
    "target": "external:tempfile",
    "kind": "uses"
@@ -23178,6 +24203,11 @@
    "kind": "uses"
   },
   {
+   "source": "module:tests/test_licensing.py",
+   "target": "external:tempfile",
+   "kind": "uses"
+  },
+  {
    "source": "module:tests/test_live.py",
    "target": "external:tempfile",
    "kind": "uses"
@@ -23194,6 +24224,11 @@
   },
   {
    "source": "module:tests/test_logic_render.py",
+   "target": "external:tempfile",
+   "kind": "uses"
+  },
+  {
+   "source": "module:tests/test_maintenance.py",
    "target": "external:tempfile",
    "kind": "uses"
   },
@@ -23378,6 +24413,11 @@
    "kind": "uses"
   },
   {
+   "source": "module:tests/test_boot_ui.py",
+   "target": "external:threading",
+   "kind": "uses"
+  },
+  {
    "source": "module:tests/test_daw_render.py",
    "target": "external:threading",
    "kind": "uses"
@@ -23404,6 +24444,11 @@
   },
   {
    "source": "module:tests/test_live.py",
+   "target": "external:threading",
+   "kind": "uses"
+  },
+  {
+   "source": "module:tests/test_maintenance.py",
    "target": "external:threading",
    "kind": "uses"
   },
@@ -23513,6 +24558,16 @@
    "kind": "uses"
   },
   {
+   "source": "module:licensing.py",
+   "target": "external:time",
+   "kind": "uses"
+  },
+  {
+   "source": "module:maintenance.py",
+   "target": "external:time",
+   "kind": "uses"
+  },
+  {
    "source": "module:peers.py",
    "target": "external:time",
    "kind": "uses"
@@ -23588,6 +24643,11 @@
    "kind": "uses"
   },
   {
+   "source": "module:tests/test_maintenance.py",
+   "target": "external:time",
+   "kind": "uses"
+  },
+  {
    "source": "module:tests/test_packaging.py",
    "target": "external:time",
    "kind": "uses"
@@ -23599,6 +24659,11 @@
   },
   {
    "source": "module:tests/test_plugins.py",
+   "target": "external:time",
+   "kind": "uses"
+  },
+  {
+   "source": "module:tests/test_releases.py",
    "target": "external:time",
    "kind": "uses"
   },
@@ -23703,6 +24768,11 @@
    "kind": "uses"
   },
   {
+   "source": "module:licensing.py",
+   "target": "external:typing",
+   "kind": "uses"
+  },
+  {
    "source": "module:tests/test_access.py",
    "target": "external:unittest",
    "kind": "uses"
@@ -23724,6 +24794,11 @@
   },
   {
    "source": "module:tests/test_backup.py",
+   "target": "external:unittest",
+   "kind": "uses"
+  },
+  {
+   "source": "module:tests/test_boot_ui.py",
    "target": "external:unittest",
    "kind": "uses"
   },
@@ -23823,6 +24898,11 @@
    "kind": "uses"
   },
   {
+   "source": "module:tests/test_licensing.py",
+   "target": "external:unittest",
+   "kind": "uses"
+  },
+  {
    "source": "module:tests/test_live.py",
    "target": "external:unittest",
    "kind": "uses"
@@ -23839,6 +24919,11 @@
   },
   {
    "source": "module:tests/test_logic_render.py",
+   "target": "external:unittest",
+   "kind": "uses"
+  },
+  {
+   "source": "module:tests/test_maintenance.py",
    "target": "external:unittest",
    "kind": "uses"
   },
@@ -23959,6 +25044,11 @@
   },
   {
    "source": "module:dawscanner.py",
+   "target": "external:urllib",
+   "kind": "uses"
+  },
+  {
+   "source": "module:licensing.py",
    "target": "external:urllib",
    "kind": "uses"
   },
@@ -24846,43 +25936,48 @@
    "source": "decision:D37",
    "target": "frontend:web/app.js",
    "kind": "applies-to"
+  },
+  {
+   "source": "decision:D38",
+   "target": "module:licensing.py",
+   "kind": "applies-to"
   }
  ],
  "stats": {
-  "nodes": 477,
-  "edges": 1731,
+  "nodes": 492,
+  "edges": 1819,
   "node_kinds": {
-   "decision": 35,
+   "decision": 36,
    "doc": 2,
-   "endpoint": 175,
-   "external": 49,
-   "frontend": 7,
-   "module": 106,
+   "endpoint": 178,
+   "external": 51,
+   "frontend": 8,
+   "module": 111,
    "process": 5,
    "subsystem": 12,
    "table": 36,
-   "test": 50
+   "test": 53
   },
   "edge_kinds": {
-   "applies-to": 132,
-   "calls": 162,
-   "contains": 115,
-   "imports": 216,
-   "loads": 5,
-   "reads": 89,
+   "applies-to": 133,
+   "calls": 165,
+   "contains": 121,
+   "imports": 225,
+   "loads": 6,
+   "reads": 101,
    "runs": 18,
-   "serves": 229,
-   "tests": 113,
-   "uses": 578,
-   "writes": 74
+   "serves": 237,
+   "tests": 119,
+   "uses": 608,
+   "writes": 86
   },
-  "python_modules": 106,
-  "python_lines": 44546,
-  "endpoints": 175,
+  "python_modules": 111,
+  "python_lines": 47398,
+  "endpoints": 178,
   "tables": 36,
-  "test_files": 50,
-  "test_functions": 720,
-  "decisions": 35,
+  "test_files": 53,
+  "test_functions": 785,
+  "decisions": 36,
   "processes": 5
  },
  "architecture": {

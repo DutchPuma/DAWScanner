@@ -1,6 +1,7 @@
 import http.client
 import json
 import os
+import re
 import tempfile
 import threading
 import unittest
@@ -118,4 +119,32 @@ class TranslationHygieneTests(unittest.TestCase):
         self.assertEqual(
             orphans, [],
             "vertalingen zonder bron in de app: %s" % " | ".join(key[:60] for key in orphans[:3]),
+        )
+
+
+class PatternPlaceholderTests(unittest.TestCase):
+    """Een patroon vervangt {} door {0}, {1}, …; een letterlijke {} blijft staan."""
+
+    @classmethod
+    def setUpClass(cls):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, "web", "nl.js"), encoding="utf-8") as handle:
+            data = json.loads(handle.read().split("=", 1)[1].rstrip().rstrip(";"))
+        cls.patterns = data["patterns"]
+
+    def test_every_translation_fills_its_placeholders(self):
+        broken = []
+        for source, target in self.patterns:
+            slots = source.count("{}")
+            if "{}" in target:
+                broken.append((source, target, "letterlijke {}"))
+                continue
+            for index in re.findall(r"\{(\d+)\}", target):
+                if int(index) >= slots:
+                    broken.append((source, target, "{%s} zonder plaats" % index))
+                    break
+        self.assertEqual(
+            broken, [],
+            "vertaalpatronen met een kapotte plaatsaanduiding: %s"
+            % " | ".join("%r -> %r (%s)" % row for row in broken[:3]),
         )

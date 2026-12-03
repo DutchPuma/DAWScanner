@@ -145,10 +145,10 @@ window.DAWSCANNER_NL ={
     "whole song": "hele nummer",
     "Play the whole song; the tracks that sound light up in the list": "Speel het hele nummer; de sporen die klinken lichten op in de lijst",
     "Tracks per project": "Sporen per project",
-  "Search tracks": "Sporen zoeken",
-  "All on": "Alles aan",
-  "All off": "Alles uit",
-        "Stop listening": "Stoppen met luisteren",
+    "Search tracks": "Sporen zoeken",
+    "All on": "Alles aan",
+    "All off": "Alles uit",
+    "Stop listening": "Stoppen met luisteren",
     "Listen to this track on its own": "Luister naar dit spoor op zichzelf",
     "Back to the default": "Terug naar de standaard",
     "your choice": "jouw keuze",
@@ -419,7 +419,7 @@ window.DAWSCANNER_NL ={
     "Give the release a name.": "Geef de release een naam.",
     "Choose a distributor and a release date first.": "Kies eerst een distributeur en een releasedatum.",
     "Pick a distributor and a release date. DAWScanner works out when the upload has to be in, shows that distributor's rules, and writes a release folder with the catalogue, a BumaStemra sheet and your metadata.": "Kies een distributeur en een releasedatum. DAWScanner rekent uit wanneer de upload uiterlijk binnen moet zijn, toont de regels van die distributeur en schrijft een releasemap met de catalogus, een BumaStemra-werkblad en je metadata.",
-    "Register each work in MijnBumaStemra, with every writer and share. DAWScanner puts a ready-to-fill sheet in the release folder.": "Meld elk werk aan in MijnBumaStemra, met elke schrijver en zijn aandeel. DAWScanner zet een invulbaar werkblad in de releasemap.",
+    "Register each work in MijnBumaStemra, with every writer and share. The sheet in the release folder lists the same credits, including producers (they register with SENA), so its percentages match the release card.": "Meld elk werk aan in MijnBumaStemra, met elke schrijver en zijn aandeel. Het werkblad in de releasemap telt dezelfde credits, ook producers (die melden zich bij SENA), zodat de percentages kloppen met de releasekaart.",
     "Choose a distributor and a release date, then write the release folder and continue to that distributor": "Kies een distributeur en een releasedatum, schrijf de releasemap en ga daarna door naar die distributeur",
     "Ready EP": "Ready EP",
     "Their library": "Hun bibliotheek",
@@ -1196,6 +1196,15 @@ window.DAWSCANNER_NL ={
     "Play the project's timeline": "De tijdlijn van het project afspelen",
     "Play the render": "De render afspelen",
     "Play the render (the audio file next to the project)": "De render afspelen (het audiobestand naast het project)",
+    "Splits saved": "Splits opgeslagen",
+    "Release saved to the agenda": "Release opgeslagen in de agenda",
+    "Release removed from the agenda": "Release uit de agenda gehaald",
+    "Release status updated": "Releasestatus bijgewerkt",
+    "The synced list is empty again.": "De gesynchroniseerde lijst is weer leeg.",
+    "Nothing to remove.": "Niets om te verwijderen.",
+    "not 100%": "niet 100%",
+    "all approved": "alles goedgekeurd",
+    "scanned": "gescand",
     "Playback speed": "Afspeelsnelheid",
     "Playback speed — tempo and pitch together, like a tape": "Afspeelsnelheid — tempo en toonhoogte samen, zoals een bandje",
     "Playback starts as soon as the beginning is ready.": "Afspelen begint zodra het begin klaar is.",
@@ -1989,6 +1998,7 @@ window.DAWSCANNER_NL ={
     "Send this project to one of your contacts over Tailscale": "Stuur dit project via Tailscale naar een van je contacten",
     "Send this project to a contact": "Stuur dit project naar een contact",
     "Send this project to the release agenda": "Stuur dit project naar de release agenda",
+    "Checking the release agenda…": "Release-agenda wordt geladen…",
     "Send this project to the release agenda with a phase": "Stuur dit project met een fase naar de release agenda",
     "Send to the release agenda": "Naar de release agenda",
     "Project status": "Projectstatus",
@@ -2047,44 +2057,257 @@ window.DAWSCANNER_NL ={
     "1 track queued — you can keep working.": "1 spoor in de wachtrij — je kunt gewoon doorwerken.",
     "1 track queued for FL Studio — keep FL closed meanwhile.": "1 spoor in de wachtrij voor FL Studio — houd FL zolang dicht.",
     "choose at least one track": "kies minstens één spoor",
-    "FL Studio is not installed on this computer, so a render with effects is not possible.": "FL Studio staat niet op deze computer, dus renderen met effecten kan niet."
+    "FL Studio is not installed on this computer, so a render with effects is not possible.": "FL Studio staat niet op deze computer, dus renderen met effecten kan niet.",
+    "Check the index against the disk and repair what is safe": "Controleer de index tegen de schijf en herstel wat veilig is",
+    "The index checked against the disk: missing projects, broken renders, stale sample and plugin paths, the export folder and the trash.": "De index naast de schijf: verdwenen projecten, kapotte renders, verlopen sample- en pluginpaden, de exportmap en de prullenbak.",
+    "Repairs only change the index or DAWScanner's settings. Your project files, renders, samples and plugins are never moved or deleted; the only thing this page may create is the export folder you chose.": "Reparaties wijzigen alleen de index of de instellingen van DAWScanner. Je projectbestanden, renders, samples en plugins worden nooit verplaatst of verwijderd; het enige dat deze pagina kan aanmaken is de exportmap die je koos.",
+    "The check could not finish.": "De controle kon niet worden afgerond.",
+    "The index could not be checked": "De index kon niet worden gecontroleerd",
+    "Comparing the index with the disk. Nothing is changed while the check runs.": "De index wordt met de schijf vergeleken. Tijdens de controle wordt niets gewijzigd.",
+    "Everything in the index matches the disk.": "Alles in de index komt overeen met de schijf.",
+    "Projects that are gone": "Projecten die weg zijn",
+    "The index still points at these files, but the disk does not have them. Forgetting removes only the index row and its samples; nothing on disk is touched.": "De index wijst nog naar deze bestanden, maar de schijf heeft ze niet meer. Vergeten haalt alleen de indexregel en de samples weg; op de schijf wordt niets aangeraakt.",
+    "Broken render links": "Kapotte renderkoppelingen",
+    "The render this project points at is missing, empty or unreadable. Unlinking only clears that pointer; the project and any files stay where they are.": "De render waar dit project naar wijst ontbreekt, is leeg of onleesbaar. Ontkoppelen wist alleen die verwijzing; het project en alle bestanden blijven staan.",
+    "Sample paths that expired": "Verlopen samplepaden",
+    "These resolved sample files are gone. Marking them missing clears the broken path and lets \"Fix samples\" look for them again; the sample names stay in the index.": "Deze gevonden samplebestanden zijn weg. Als ontbrekend markeren wist het kapotte pad, zodat \"Samples herstellen\" opnieuw kan zoeken; de samplenamen blijven in de index.",
+    "Missing sample folders": "Ontbrekende samplemappen",
+    "These folders in Settings are gone. Removing them from the settings does not touch any file; reconnect the disk instead if it is only unplugged.": "Deze mappen uit Instellingen zijn weg. Ze uit de instellingen halen raakt geen enkel bestand; sluit de schijf opnieuw aan als hij alleen losgekoppeld is.",
+    "Missing plugin folders": "Ontbrekende pluginmappen",
+    "These plugin folders in Settings are gone. Removing them from the settings does not uninstall or delete any plugin.": "Deze pluginmappen uit Instellingen zijn weg. Ze uit de instellingen halen verwijdert of deïnstalleert geen enkele plugin.",
+    "Unreachable folders": "Onbereikbare mappen",
+    "These folders are not on the disk right now. DAWScanner leaves everything that lives there alone; nothing is counted as missing and nothing can be forgotten.": "Deze mappen staan nu niet op de schijf. DAWScanner laat alles wat daar staat met rust; niets telt als verdwenen en niets kan worden vergeten.",
+    "Open the trash": "Prullenbak openen",
+    "Clean up broken entries": "Kapotte regels opruimen",
+    "Create folder": "Map aanmaken",
+    "Mark missing": "Als ontbrekend markeren",
+    "Remove from settings": "Uit instellingen halen",
+    "Everything matches the disk": "Alles komt overeen met de schijf",
+    "No missing projects, broken renders or expired sample paths. The export folder is ready and the trash holds nothing.": "Geen verdwenen projecten, kapotte renders of verlopen samplepaden. De exportmap is klaar en de prullenbak is leeg.",
+    "Projects and sample paths are compared one by one.": "Projecten en samplepaden worden één voor één vergeleken.",
+    "Export folder created — checking again…": "Exportmap aangemaakt — opnieuw controleren…",
+    "The export folder already exists.": "De exportmap bestaat al.",
+    "Repair done — checking again…": "Reparatie klaar — opnieuw controleren…",
+    "Project render": "Projectrender",
+    "the file is gone": "het bestand is weg",
+    "it is a folder, not a file": "het is een map, geen bestand",
+    "it is not a file": "het is geen bestand",
+    "the file cannot be read": "het bestand kan niet worden gelezen",
+    "the file is empty": "het bestand is leeg",
+    "still in the index, no longer on the disk": "nog in de index, niet meer op de schijf",
+    "Configured in Settings": "Ingesteld in Instellingen",
+    "not on the disk": "niet op de schijf",
+    "project still points here": "project wijst hier nog naar",
+    "projects still point here": "projecten wijzen hier nog naar",
+    "reconnect the disk and check again": "sluit de schijf opnieuw aan en controleer opnieuw",
+    "in the index": "in de index",
+    "missing project": "verdwenen project",
+    "missing projects": "verdwenen projecten",
+    "broken render": "kapotte render",
+    "broken renders": "kapotte renders",
+    "stale sample path": "verlopen samplepad",
+    "stale sample paths": "verlopen samplepaden",
+    "missing folder": "ontbrekende map",
+    "missing folders": "ontbrekende mappen",
+    "trash entries": "prullenbakregels",
+    "path": "pad",
+    "paths": "paden",
+    "offline": "offline",
+    "No export folder is chosen yet. Choose one in Settings to export renders and audio there.": "Er is nog geen exportmap gekozen. Kies er een in Instellingen om renders en audio daar naartoe te schrijven.",
+    "Check the index": "Controleer de index",
+    "What needs attention": "Wat aandacht nodig heeft",
+    "Sample folder": "Samplemap",
+    "Plugin folder": "Pluginmap",
+    "path offline": "pad offline",
+    "paths offline": "paden offline",
+    "Render links offline": "Renderkoppelingen offline",
+    "One or more render links point to a folder that is not reachable. They are left alone; reconnect the disk and check again.": "Een of meer renderkoppelingen wijzen naar een map die niet bereikbaar is. Ze blijven met rust; sluit de schijf opnieuw aan en controleer opnieuw.",
+    "Project folder": "Projectmap",
+    "Reconnect the disk and check again": "Sluit de schijf opnieuw aan en controleer opnieuw",
+    "folder offline": "map offline",
+    "folders offline": "mappen offline",
+    "Render folder": "Render-map",
+    "sample paths": "samplepaden",
+    "Studio index": "Studio-index",
+    "First start": "Eerste start",
+    "Your whole studio, connected": "Je hele studio, verbonden",
+    "FL Studio and Logic files, samples, renders and releases — read from this computer, never uploaded.": "FL Studio- en Logic-bestanden, samples, renders en releases — gelezen van deze computer, nooit geüpload.",
+    "BPM, keys, plugins and versions": "BPM, toonsoorten, plugins en versies",
+    "Know what is missing before you open": "Zie wat ontbreekt voordat je opent",
+    "Renders": "Renders",
+    "Songs, tracks and stems in one queue": "Nummers, sporen en stems in één wachtrij",
+    "Releases": "Releases",
+    "Beatpacks, credits and a release agenda": "Beatpacks, credits en een release-agenda",
+    "The index checked against the disk": "De index naast de schijf gecontroleerd",
+    "Share": "Delen",
+    "Straight to another producer": "Direct naar een andere producer",
+    "Local index": "Lokale index",
+    "Local-first": "Lokaal eerst",
+    "no account": "geen account",
+    "no cloud": "geen cloud",
+    "Look around first": "Eerst rondkijken",
+    "Set up my folders": "Mijn mappen instellen",
+    "Welcome screen": "Welkomstscherm",
+    "The welcome screen from the very first start": "Het welkomstscherm van de allereerste start",
+    "Use a render next to a project as its preview": "Gebruik een render naast een project als preview",
+    "(an audio file with the same name, such as Track.wav next to Track.flp)": "(een audiobestand met dezelfde naam, zoals Track.wav naast Track.flp)",
+    "Turn this off to keep the scanner from linking new previews. Previews you already have stay; a scan will not add new ones. Takes effect on the next scan.": "Zet dit uit om de scanner geen nieuwe previews te laten koppelen. Preview die je al hebt blijven staan; een scan voegt geen nieuwe toe. Geldt vanaf de volgende scan.",
+    "Visual effects": "Visuele effecten",
+    "Full": "Volledig",
+    "Reduced": "Beperkt",
+    "Off": "Uit",
+    "Full keeps the glass, glow and motion. Reduced drops blur and ambient motion. Off is flat and static for slower computers.": "Volledig houdt glas, gloed en beweging. Beperkt haalt blur en sfeerbeweging weg. Uit is vlak en statisch voor tragere computers.",
+    "The first-start look: a deep grid, glass and cyan glow.": "De eerste-startlook: een diep raster, glas en cyaan gloed."
   },
   "patterns": [
-    ["{}: {} beats for {}.", "{0}: {1} beats voor {2}."],
-    ["{} is used again in the next render.", "{0} wordt bij de volgende render weer gebruikt."],
-    ["Found {} samples — {} projects fixed", "{0} samples gevonden — {1} projecten hersteld"],
-    ["Found 1 sample — {} projects fixed", "1 sample gevonden — {0} projecten hersteld"],
-    ["Found {} samples — 1 project fixed", "{0} samples gevonden — 1 project hersteld"],
-    ["Found 1 sample — 1 project fixed", "1 sample gevonden — 1 project hersteld"],
-    ["Nothing found in {} folders ({} files searched).", "Niets gevonden in {0} mappen ({1} bestanden doorzocht)."],
-    ["Check “{}”: {}", "Controleer “{0}”: {1}"],
-    ["Check before sending: {}", "Controleer voor het versturen: {0}"],
-    ["{}: {} beats, ready to send. The artist opens “Listen & pick” in the zip and sends his picks back.", "{0}: {1} beats, klaar om te versturen. De artiest opent “Listen & pick” in de zip en stuurt zijn keuzes terug."],
-    ["Key: {}", "Toonsoort: {0}"],
-    ["{} versions", "{0} versies"],
-    ["{} is silent", "{0} is stil"],
-    ["{} clips ({}% of the samples at full level)", "{0} clipt ({1}% van de samples op vol niveau)"],
-    ["{} is only {} s long", "{0} is maar {1} s lang"],
-    ["{} of {} files are silent", "{0} van {1} bestanden zijn stil"],
-    ["{} did not respond and was skipped; the render continued without it.", "{0} reageerde niet en is overgeslagen; de render ging zonder door."],
-    ["{} was too slow for this render and was skipped.", "{0} was te traag voor deze render en is overgeslagen."],
-    ["{} gave an error and was skipped.", "{0} gaf een fout en is overgeslagen."],
-    ["{} was skipped (too slow or stuck in an earlier render).", "{0} is overgeslagen (te traag of vastgelopen bij een eerdere render)."],
-    ["Render {} instrumentals", "{0} instrumentals renderen"],
-    ["Render {} acapellas", "{0} acapella's renderen"],
-    ["Play the project itself: its arrangement, without {} (Space)", "Het project zelf afspelen: het arrangement, zonder {0} (spatie)"],
-    ["{} queued for FL Studio — keep FL closed meanwhile.", "{0} in de wachtrij voor FL Studio — houd FL zolang dicht."],
-    ["The {} queued for FL Studio — keep FL closed meanwhile.", "De {0} staat in de wachtrij voor FL Studio — houd FL zolang dicht."],
-    ["{}: {} beats, ready to send.", "{0}: {1} beats, klaar om te versturen."],
-    ["{}: {} beats. {} without a render was left out.", "{0}: {1} beats. {2} zonder render is weggelaten."],
-    ["{}: {} beats. {} without a render were left out.", "{0}: {1} beats. {2} zonder render zijn weggelaten."],
-    ["{} project folders · {} projects · sizes not measured yet.", "{0} projectmappen · {1} projecten · groottes nog niet gemeten."],
-    ["{} folders hold one project each.", "{0} mappen hebben elk één project."],
-    ["{} rendered in {} ({} tracks)", "{0} gerenderd in {1} ({2} sporen)"],
-    ["{} is only available for FL Studio projects", "{0} kan alleen voor FL Studio-projecten"],
-    ["{} is only available for FL Studio projects.", "{0} kan alleen voor FL Studio-projecten."],
-    ["Send “{}” to the release agenda", "Stuur “{0}” naar de release agenda"],
-    ["“{}” is on “{}” · {}", "“{0}” staat op “{1}” · {2}"],
+    [
+      "{}: {} beats for {}.",
+      "{0}: {1} beats voor {2}."
+    ],
+    [
+      "{} is used again in the next render.",
+      "{0} wordt bij de volgende render weer gebruikt."
+    ],
+    [
+      "Found {} samples — {} projects fixed",
+      "{0} samples gevonden — {1} projecten hersteld"
+    ],
+    [
+      "Found 1 sample — {} projects fixed",
+      "1 sample gevonden — {0} projecten hersteld"
+    ],
+    [
+      "Found {} samples — 1 project fixed",
+      "{0} samples gevonden — 1 project hersteld"
+    ],
+    [
+      "Found 1 sample — 1 project fixed",
+      "1 sample gevonden — 1 project hersteld"
+    ],
+    [
+      "Nothing found in {} folders ({} files searched).",
+      "Niets gevonden in {0} mappen ({1} bestanden doorzocht)."
+    ],
+    [
+      "Check “{}”: {}",
+      "Controleer “{0}”: {1}"
+    ],
+    [
+      "Check before sending: {}",
+      "Controleer voor het versturen: {0}"
+    ],
+    [
+      "{}: {} beats, ready to send. The artist opens “Listen & pick” in the zip and sends his picks back.",
+      "{0}: {1} beats, klaar om te versturen. De artiest opent “Listen & pick” in de zip en stuurt zijn keuzes terug."
+    ],
+    [
+      "Key: {}",
+      "Toonsoort: {0}"
+    ],
+    [
+      "{} versions",
+      "{0} versies"
+    ],
+    [
+      "{} is silent",
+      "{0} is stil"
+    ],
+    [
+      "{} clips ({}% of the samples at full level)",
+      "{0} clipt ({1}% van de samples op vol niveau)"
+    ],
+    [
+      "{} is only {} s long",
+      "{0} is maar {1} s lang"
+    ],
+    [
+      "{} of {} files are silent",
+      "{0} van {1} bestanden zijn stil"
+    ],
+    [
+      "{} did not respond and was skipped; the render continued without it.",
+      "{0} reageerde niet en is overgeslagen; de render ging zonder door."
+    ],
+    [
+      "{} was too slow for this render and was skipped.",
+      "{0} was te traag voor deze render en is overgeslagen."
+    ],
+    [
+      "{} gave an error and was skipped.",
+      "{0} gaf een fout en is overgeslagen."
+    ],
+    [
+      "{} was skipped (too slow or stuck in an earlier render).",
+      "{0} is overgeslagen (te traag of vastgelopen bij een eerdere render)."
+    ],
+    [
+      "Render {} instrumentals",
+      "{0} instrumentals renderen"
+    ],
+    [
+      "the shares add up to {}%, not 100%",
+      "de aandelen tellen op tot {0}%, niet 100%"
+    ],
+    [
+      "the shares add up to {}%, not 100%.",
+      "de aandelen tellen op tot {0}%, niet 100%."
+    ],
+    [
+      "Render {} acapellas",
+      "{0} acapella's renderen"
+    ],
+    [
+      "Play the project itself: its arrangement, without {} (Space)",
+      "Het project zelf afspelen: het arrangement, zonder {0} (spatie)"
+    ],
+    [
+      "{} queued for FL Studio — keep FL closed meanwhile.",
+      "{0} in de wachtrij voor FL Studio — houd FL zolang dicht."
+    ],
+    [
+      "The {} queued for FL Studio — keep FL closed meanwhile.",
+      "De {0} staat in de wachtrij voor FL Studio — houd FL zolang dicht."
+    ],
+    [
+      "{}: {} beats, ready to send.",
+      "{0}: {1} beats, klaar om te versturen."
+    ],
+    [
+      "{}: {} beats. {} without a render was left out.",
+      "{0}: {1} beats. {2} zonder render is weggelaten."
+    ],
+    [
+      "{}: {} beats. {} without a render were left out.",
+      "{0}: {1} beats. {2} zonder render zijn weggelaten."
+    ],
+    [
+      "{} project folders · {} projects · sizes not measured yet.",
+      "{0} projectmappen · {1} projecten · groottes nog niet gemeten."
+    ],
+    [
+      "{} folders hold one project each.",
+      "{0} mappen hebben elk één project."
+    ],
+    [
+      "{} rendered in {} ({} tracks)",
+      "{0} gerenderd in {1} ({2} sporen)"
+    ],
+    [
+      "{} is only available for FL Studio projects",
+      "{0} kan alleen voor FL Studio-projecten"
+    ],
+    [
+      "{} is only available for FL Studio projects.",
+      "{0} kan alleen voor FL Studio-projecten."
+    ],
+    [
+      "Send “{}” to the release agenda",
+      "Stuur “{0}” naar de release agenda"
+    ],
+    [
+      "“{}” is on “{}” · {}",
+      "“{0}” staat op “{1}” · {2}"
+    ],
     [
       "{} projects have no track ticked and are skipped.",
       "{0} projecten hebben geen spoor aangevinkt en worden overgeslagen."
@@ -2231,7 +2454,7 @@ window.DAWSCANNER_NL ={
     ],
     [
       "Stop sharing {}",
-      "{} niet meer delen"
+      "{0} niet meer delen"
     ],
     [
       "Live listening: {}",
@@ -3034,6 +3257,10 @@ window.DAWSCANNER_NL ={
       "Alle {0} tonen"
     ],
     [
+      "Show {} more ({} of {})",
+      "Toon {0} meer ({1} van {2})"
+    ],
+    [
       "Surface: {}.",
       "Oppervlak: {0}."
     ],
@@ -3712,6 +3939,174 @@ window.DAWSCANNER_NL ={
     [
       "Track {} of {}: {} — {}",
       "Spoor {0} van {1}: {2} — {3}"
+    ],
+    [
+      "{} thing needs attention. Every fix below changes only the index or the settings.",
+      "{0} ding vraagt aandacht. Elke reparatie hieronder wijzigt alleen de index of de instellingen."
+    ],
+    [
+      "{} things need attention. Every fix below changes only the index or the settings.",
+      "{0} dingen vragen aandacht. Elke reparatie hieronder wijzigt alleen de index of de instellingen."
+    ],
+    [
+      "Checked {} · {}s",
+      "Gecontroleerd {0} · {1}s"
+    ],
+    [
+      "Forget all {}",
+      "Alle {0} vergeten"
+    ],
+    [
+      "Unlink all {}",
+      "Alle {0} ontkoppelen"
+    ],
+    [
+      "Mark all {} missing",
+      "Alle {0} als ontbrekend markeren"
+    ],
+    [
+      "Remove all {}",
+      "Alle {0} verwijderen"
+    ],
+    [
+      "The export folder is gone: {}. It can be created again; nothing else is created.",
+      "De exportmap is weg: {0}. Hij kan opnieuw worden aangemaakt; verder wordt niets aangemaakt."
+    ],
+    [
+      "The export folder is gone and the folder above it is not reachable or writable: {}. Reconnect the disk or choose another folder in Settings.",
+      "De exportmap is weg en de map erboven is niet bereikbaar of beschrijfbaar: {0}. Sluit de schijf opnieuw aan of kies een andere map in Instellingen."
+    ],
+    [
+      "The export path is not a folder: {}. Choose another folder in Settings.",
+      "Het exportpad is geen map: {0}. Kies een andere map in Instellingen."
+    ],
+    [
+      "The export folder cannot be written to: {}. Choose another folder in Settings or fix its permissions.",
+      "In de exportmap kan niet worden geschreven: {0}. Kies een andere map in Instellingen of herstel de rechten."
+    ],
+    [
+      "{} project forgotten — checking again…",
+      "{0} project vergeten — opnieuw controleren…"
+    ],
+    [
+      "{} projects forgotten — checking again…",
+      "{0} projecten vergeten — opnieuw controleren…"
+    ],
+    [
+      "{} project forgotten · {} skipped — checking again…",
+      "{0} project vergeten · {1} overgeslagen — opnieuw controleren…"
+    ],
+    [
+      "{} projects forgotten · {} skipped — checking again…",
+      "{0} projecten vergeten · {1} overgeslagen — opnieuw controleren…"
+    ],
+    [
+      "{} render link unlinked — checking again…",
+      "{0} renderkoppeling ontkoppeld — opnieuw controleren…"
+    ],
+    [
+      "{} render links unlinked — checking again…",
+      "{0} renderkoppelingen ontkoppeld — opnieuw controleren…"
+    ],
+    [
+      "{} sample marked missing — checking again…",
+      "{0} sample als ontbrekend gemarkeerd — opnieuw controleren…"
+    ],
+    [
+      "{} samples marked missing — checking again…",
+      "{0} samples als ontbrekend gemarkeerd — opnieuw controleren…"
+    ],
+    [
+      "{} folder removed from the settings — checking again…",
+      "{0} map uit de instellingen gehaald — opnieuw controleren…"
+    ],
+    [
+      "{} folders removed from the settings — checking again…",
+      "{0} mappen uit de instellingen gehaald — opnieuw controleren…"
+    ],
+    [
+      "{} broken trash entry cleaned up — checking again…",
+      "{0} kapotte prullenbakregel opgeruimd — opnieuw controleren…"
+    ],
+    [
+      "{} broken trash entries cleaned up — checking again…",
+      "{0} kapotte prullenbakregels opgeruimd — opnieuw controleren…"
+    ],
+    [
+      "{} project still points here",
+      "{0} project wijst hier nog naar"
+    ],
+    [
+      "{} projects still point here",
+      "{0} projecten wijzen hier nog naar"
+    ],
+    [
+      "{} path is offline. Nothing there is changed; reconnect the disk and check again.",
+      "{0} pad is offline. Daar wordt niets gewijzigd; sluit de schijf opnieuw aan en controleer opnieuw."
+    ],
+    [
+      "{} paths are offline. Nothing there is changed; reconnect the disk and check again.",
+      "{0} paden zijn offline. Daar wordt niets gewijzigd; sluit de schijf opnieuw aan en controleer opnieuw."
+    ],
+    [
+      "{} trash file is gone from the trash",
+      "{0} prullenbakbestand is weg uit de prullenbak"
+    ],
+    [
+      "{} trash files are gone from the trash",
+      "{0} prullenbakbestanden zijn weg uit de prullenbak"
+    ],
+    [
+      "{} file no longer at the original path",
+      "{0} bestand staat niet meer op het oorspronkelijke pad"
+    ],
+    [
+      "{} files no longer at the original path",
+      "{0} bestanden staan niet meer op het oorspronkelijke pad"
+    ],
+    [
+      "{} empty round",
+      "{0} lege ronde"
+    ],
+    [
+      "{} empty rounds",
+      "{0} lege rondes"
+    ],
+    [
+      "{} folder without a manifest (left alone)",
+      "{0} map zonder manifest (met rust gelaten)"
+    ],
+    [
+      "{} folders without a manifest (left alone)",
+      "{0} mappen zonder manifest (met rust gelaten)"
+    ],
+    [
+      "{} trash entry cleaned up — checking again…",
+      "{0} prullenbakregel opgeruimd — opnieuw controleren…"
+    ],
+    [
+      "{} trash entries cleaned up — checking again…",
+      "{0} prullenbakregels opgeruimd — opnieuw controleren…"
+    ],
+    [
+      "{} empty trash round cleaned up — checking again…",
+      "{0} lege prullenbakronde opgeruimd — opnieuw controleren…"
+    ],
+    [
+      "{} empty trash rounds cleaned up — checking again…",
+      "{0} lege prullenbakrondes opgeruimd — opnieuw controleren…"
+    ],
+    [
+      "{} folder is offline. Nothing there is changed; reconnect the disk and check again.",
+      "{0} map is offline. Daar wordt niets gewijzigd; sluit de schijf opnieuw aan en controleer opnieuw."
+    ],
+    [
+      "{} folders are offline. Nothing there is changed; reconnect the disk and check again.",
+      "{0} mappen zijn offline. Daar wordt niets gewijzigd; sluit de schijf opnieuw aan en controleer opnieuw."
+    ],
+    [
+      "Showing the first {} of {}. The card's fix still handles all of them.",
+      "De eerste {0} van {1} worden getoond. De reparatie voor de hele kaart geldt voor ze allemaal."
     ]
   ],
   "html": {
@@ -3719,7 +4114,7 @@ window.DAWSCANNER_NL ={
     "Keys work on the selected row: <b>Space</b> plays, <b>1–9</b> gives a label, <b>F</b> favorite, <b>O</b> opens in FL, <b>R</b> shows it in Finder. Double-click opens the project, a right-click shows every action. Made a mistake? <b>Undo</b> in the message, or <b>⌘Z</b>.": "Toetsen werken op de geselecteerde rij: <b>spatie</b> speelt, <b>1–9</b> geeft een label, <b>F</b> favoriet, <b>O</b> opent in FL, <b>R</b> toont het in Finder. Dubbelklikken opent het project, rechtsklikken toont alle acties. Iets fout gedaan? <b>Ongedaan maken</b> in de melding, of <b>⌘Z</b>.",
     "<b>Group versions</b> shows one row per song: the newest real save, with “Song v2”, “final” and FL's autosaves under the <b>versions</b> badge. Click the badge to see and open the older ones.": "<b>Versies groeperen</b> toont één rij per nummer: de nieuwste echte opslag, met “Song v2”, “final” en de autosaves van FL onder het label <b>versies</b>. Klik erop om de oudere te zien en te openen.",
     "The <b>Key</b> column shows the key DAWScanner hears in the render (“Am”, “F#m”, “Eb”). It only shows one when it is fairly sure. Search with <b>key:Am</b>, set it yourself in a project's panel, and use <b>Find keys</b> on Insights for every render at once. Bounces in Music and music you received get a BPM and key too, and a project without its own tempo shows the one from its render, like <b>~141</b>.": "De kolom <b>Key</b> toont de toonsoort die DAWScanner in de render hoort (“Am”, “F#m”, “Eb”). Hij toont er alleen een als hij redelijk zeker is. Zoek met <b>key:Am</b>, stel hem zelf in via het projectpaneel, en gebruik <b>Toonsoorten zoeken</b> op Inzichten voor alle renders tegelijk. Bounces in Muziek en ontvangen muziek krijgen ook een BPM en toonsoort, en een project zonder eigen tempo toont dat uit zijn render, zoals <b>~141</b>.",
-    "Who wrote or produced this song and with what share. Fill it in once: a release takes it over as splits and the BumaStemra sheet fills in the writers. The total shows when it does not add up to 100%.": "Wie dit nummer schreef of produceerde en met welk deel. Eén keer invullen: een release neemt het over als splits en het BumaStemra-werkblad vult de schrijvers in. Het totaal laat zien wanneer het niet op 100% uitkomt.",
+    "Who wrote or produced this song and with what share. Fill it in once: a release takes it over as splits and the BumaStemra sheet fills in the same credits — producers too, with a SENA note. The total shows when it does not add up to 100%.": "Wie dit nummer schreef of produceerde en met welk deel. Eén keer invullen: een release neemt het over als splits en het BumaStemra-werkblad vult dezelfde credits in — ook producers, met een SENA-regel. Het totaal laat zien wanneer het niet op 100% uitkomt.",
     "A note on a spot in the song: play it, type “hook too quiet” and press Enter — it lands on the time that is playing. Click a time to jump there. Notes from an artist (via the listening page) show their name.": "Een notitie op een plek in het nummer: speel af, typ “hook te zacht” en druk op Enter — hij komt op de tijd die speelt. Klik op een tijd om erheen te springen. Notities van een artiest (via de luisterpagina) staan er met zijn naam bij.",
     "<b>Instrumental</b> renders the song without the vocals, <b>Acapella</b> only the vocals — each as one wav with effects, via FL Studio. Vocal tracks are found by name (vocal, vox, adlib, bgv…); check the ticks per project before you render.": "<b>Instrumental</b> rendert het nummer zonder de zang, <b>Acapella</b> alleen de zang — elk als één wav met effecten, via FL Studio. Zangsporen worden op naam herkend (vocal, vox, adlib, bgv…); controleer de vinkjes per project voordat je rendert.",
     "When a render is done, DAWScanner listens to it: silent, clipping or only a few seconds long gives a warning in the queue and in the project. A plugin that freezes (Auto-Tune often does) is skipped instead of blocking the render; Settings → Plugins lists those.": "Als een render klaar is, luistert DAWScanner hem na: stil, clippen of maar een paar seconden lang geeft een waarschuwing in de wachtrij en bij het project. Een plugin die blijft hangen (Auto-Tune doet dat vaak) wordt overgeslagen in plaats van de render te blokkeren; Instellingen → Plugins toont die.",
@@ -3751,11 +4146,10 @@ window.DAWSCANNER_NL ={
     "<b>Stems</b> (in the render studio) writes every mixer insert as a wet and a dry FLAC, so you can hand the song to another DAW or producer. <b>Reaper session…</b> here turns those stems into a Reaper project (session.rpp) next to them.": "<b>Stems</b> (in de renderstudio) schrijft elk mixerinsert als een natte en een droge FLAC, zodat je het nummer aan een andere DAW of producer kunt geven. <b>Reaper-sessie…</b> hier maakt van die stems een Reaper-project (session.rpp) ernaast.",
     "Every plugin the project uses, and every sample with a dot: found, not found, or an FL Studio factory sound. <b>⧉</b> behind a sample shows which other projects use it. For Logic projects this tab lists the audio files. Fixing what is missing comes in the Clean up chapter.": "Elke plugin die het project gebruikt, en elke sample met een stip: gevonden, niet gevonden, of een fabrieksgeluid van FL Studio. <b>⧉</b> achter een sample laat zien welke andere projecten hem gebruiken. Bij Logic-projecten staan hier de audiobestanden. Herstellen wat ontbreekt komt in het hoofdstuk Opruimen.",
     "Choose what goes along — the project file, the render, the samples — and how it leaves: <b>Make ZIP</b> into your export folder, <b>Send with WeTransfer</b>, straight to a contact over Tailscale, or <b>Share live</b> so they can listen while you are both online. The Share &amp; receive chapter tells more.": "Kies wat er meegaat — het projectbestand, de render, de samples — en hoe het weggaat: <b>ZIP maken</b> in je exportmap, <b>Versturen met WeTransfer</b>, rechtstreeks naar een contact via Tailscale, of <b>Live delen</b> zodat de ander kan luisteren zolang jullie allebei online zijn. Het hoofdstuk Delen &amp; ontvangen vertelt meer.",
-    "<b>Render…</b> above the list makes audio for many projects in one go: <b>Projects without audio</b>, <b>Everything in this list again</b>, <b>The selected projects</b>, or the selected ones <b>full via FL Studio</b>. DAWScanner's own renders are raw; with FL Studio every effect is in, and FL opens and closes by itself for each project.": "<b>Renderen…</b> boven de lijst maakt audio voor veel projecten in één keer: <b>Projecten zonder audio</b>, <b>Alles in deze lijst opnieuw</b>, <b>De geselecteerde projecten</b>, of de geselecteerde <b>volledig via FL Studio</b>. DAWde eigen render van DAWScanners zijn rauw; met FL Studio zitten alle effecten erin, en FL opent en sluit zichzelf per project.",
+    "<b>Render…</b> above the list opens the render studio with the projects you selected. There you choose what goes in — raw or full via FL Studio, the whole song or separate tracks — and where it lands. Without a selection the studio starts on the projects that have no audio yet.": "<b>Renderen…</b> boven de lijst opent de renderstudio met de projecten die je selecteerde. Daar kies je wat erin gaat — rauw of volledig via FL Studio, het hele nummer of losse sporen — en waar het terechtkomt. Zonder selectie begint de studio bij de projecten die nog geen audio hebben.",
     "Two kinds of render. <b>Raw</b> is made by DAWScanner itself, in the background: only what was recorded and played, every insert straight to the master — handy for raw vocals or to hear a project quickly. <b>Full</b> goes through FL Studio and sounds exactly like FL, effects and plugins included; FL has to be closed when it starts. Logic Pro cannot render from the command line, so for Logic DAWScanner mixes the audio regions itself, with or without plugins. Your project file never changes: DAWScanner always renders from a copy.": "Er zijn twee soorten renders. <b>Rauw</b> maakt DAWScanner zelf, op de achtergrond: alleen wat er is opgenomen en gespeeld, elk insert rechtstreeks naar de master — handig voor rauwe vocals of om een project snel te horen. <b>Volledig</b> gaat via FL Studio en klinkt precies als in FL, met effecten en plugins; FL moet dicht zijn als hij begint. Logic Pro kan niet vanaf de opdrachtregel renderen, dus bij Logic mixt DAWScanner de audioregio's zelf, met of zonder plugins. Je projectbestand verandert nooit: DAWScanner rendert altijd vanuit een kopie.",
     "<b>Review this list</b> (or <b>Review</b> in the menu) goes through the list one project at a time. Listen, press <b>1–9</b> for the label with that number, or <b>→</b> to skip; <b>Esc</b> stops. DAWScanner also asks for a new look at projects you keep opening, or that you have not judged for two months.": "<b>Deze lijst beoordelen</b> (of <b>Beoordelen</b> in het menu) loopt de lijst project voor project door. Luister, druk op <b>1–9</b> voor het label met dat nummer, of <b>→</b> om over te slaan; <b>Esc</b> stopt. DAWScanner vraagt ook om een nieuwe blik op projecten die je steeds weer opent, of die je twee maanden niet hebt beoordeeld.",
     "<b>Project folders</b>: where your FL Studio and Logic projects live, one per line — a local folder or a mounted share. <b>Sample libraries</b> help DAWScanner recognise missing samples. <b>Path mappings</b> translate the paths of another computer, such as a Windows drive, to folders on this one. <b>Access</b> shows whether the app can reach all of it, with <b>Check again</b>. After saving, the scan starts by itself.": "<b>Projectmappen</b>: waar je FL Studio- en Logic-projecten staan, één per regel — een map op deze computer of een gekoppelde share. <b>Samplebibliotheken</b> helpen DAWScanner ontbrekende samples te herkennen. <b>Padvertalingen</b> zetten de paden van een andere computer, zoals een Windows-schijf, om naar mappen op deze. <b>Toegang</b> laat zien of de app overal bij kan, met <b>Opnieuw controleren</b>. Na het opslaan begint de scan vanzelf.",
-    "<b>Scan speed</b>: low lets playing and browsing go first, high finishes sooner. It applies right away, also to a scan that is already running.": "<b>Scansnelheid</b>: laag laat afspelen en bladeren voorgaan, hoog is sneller klaar. Het geldt meteen, ook voor een scan die al loopt.",
     "<b>Export folder</b> is where zips land. <b>Your name</b> goes into every zip, so the other DAWScanner shows who sent it. <b>Email to</b> is the address your zips usually go to — the WeTransfer window gets it filled in. <b>Music you share</b> decides whether others may change the tracklist of an album you send, and <b>Contact cards…</b> keeps the people you send to.": "<b>Exportmap</b> is waar zips terechtkomen. <b>Je naam</b> gaat mee in elke zip, zodat de andere DAWScanner laat zien wie hem stuurde. <b>E-mail naar</b> is het adres waar je zips meestal heen gaan — het WeTransfer-venster vult het voor je in. <b>Muziek die je deelt</b> bepaalt of anderen de tracklist van een album dat je stuurt mogen veranderen, en <b>Contactkaarten…</b> bewaart de mensen naar wie je stuurt.",
     "The plugins found on this computer: VST3, and Audio Units on a Mac. A render that uses plugins plays through these with the settings saved in the project; a plugin that is not here is left out. <b>Look again</b> after installing a plugin.": "De plugins die op deze computer zijn gevonden: VST3, en Audio Units op een Mac. Een render met plugins speelt hierdoor af met de instellingen uit het project; een plugin die hier niet is, blijft weg. <b>Opnieuw zoeken</b> na het installeren van een plugin.",
     "<b>Language</b>: English or Nederlands. <b>Interface</b>: <b>Scrolling</b> moves the whole page, <b>Fixed</b> keeps the top bar and menu in place. <b>◐ Themes…</b> picks or makes a theme. <b>Show the tour again</b> starts this tour, and <b>Keyboard shortcuts</b> lists every key.": "<b>Taal</b>: English of Nederlands. <b>Interface</b>: <b>Scrollen</b> laat de hele pagina bewegen, <b>Vast</b> houdt de bovenbalk en het menu op hun plek. <b>◐ Thema's…</b> kiest of maakt een thema. <b>Rondleiding opnieuw</b> start deze rondleiding, en <b>Sneltoetsen</b> toont alle toetsen.",
@@ -3840,6 +4234,11 @@ window.DAWSCANNER_NL ={
     "Next to <b>Library</b>, <b>Listen &amp; judge</b>, <b>Share &amp; receive</b> and <b>Clean up</b>, and in the title of every page, sits a small <b>ⓘ</b>. Click it whenever you wonder what something is for: you get a short explanation, and on most pages a <b>Walk through this page</b> button that shows just that page step by step.": "Naast <b>Bibliotheek</b>, <b>Luisteren &amp; beoordelen</b>, <b>Delen &amp; ontvangen</b> en <b>Opruimen</b>, en in de titel van elke pagina, staat een kleine <b>ⓘ</b>. Klik erop als je je afvraagt waar iets voor is: je krijgt een korte uitleg, en op de meeste pagina's een knop <b>Rondleiding op deze pagina</b> die alleen die pagina stap voor stap laat zien.",
     "<b>Contacts</b> in the top bar opens your contact book straight away: the producers whose Tailscale code you saved. One click on a name connects you, so sending a project or sharing live needs no copying and pasting.": "<b>Contacten</b> in de bovenbalk opent meteen je contactenboekje: de producers van wie je de Tailscale-code bewaarde. Eén klik op een naam verbindt je, dus een project sturen of live delen kan zonder kopiëren en plakken.",
     "<b>Raw</b> — without any effect: no plugins like Auto-Tune, no FL effects or EQ. Fast, made by DAWScanner.": "<b>Rauw</b> — zonder enig effect: geen plugins zoals Auto-Tune, geen FL-effecten of EQ. Snel, gemaakt door DAWScanner.",
-    "<b>With all effects</b> — FL Studio renders each track itself, exactly as in FL. FL opens once per track; close FL first.": "<b>Met alle effecten</b> — FL Studio rendert elk spoor zelf, precies zoals in FL. FL opent één keer per spoor; sluit FL eerst."
+    "<b>With all effects</b> — FL Studio renders each track itself, exactly as in FL. FL opens once per track; close FL first.": "<b>Met alle effecten</b> — FL Studio rendert elk spoor zelf, precies zoals in FL. FL opent één keer per spoor; sluit FL eerst.",
+    "The index next to the disk. <b>Check again</b> compares project files, render links, resolved sample paths, the export folder and the trash. Each card lists what is wrong with a fix per row and a fix for the whole card: <b>Forget</b>, <b>Unlink</b>, <b>Mark missing</b>, <b>Remove from settings</b>, <b>Create folder</b> and <b>Clean up broken entries</b>. Repairs only change the index or the settings — never your files; an unreachable disk is listed separately and left alone. <b>← All projects</b> goes back.": "De index naast de schijf. <b>Opnieuw controleren</b> vergelijkt projectbestanden, renderkoppelingen, gevonden samplepaden, de exportmap en de prullenbak. Elke kaart laat zien wat er mis is, met een reparatie per regel en één voor de hele kaart: <b>Vergeten</b>, <b>Ontkoppelen</b>, <b>Als ontbrekend markeren</b>, <b>Uit instellingen halen</b>, <b>Map aanmaken</b> en <b>Kapotte regels opruimen</b>. Reparaties wijzigen alleen de index of de instellingen — nooit je bestanden; een onbereikbare schijf staat apart en blijft met rust. <b>← Alle projecten</b> gaat terug.",
+    "<b>Check again</b> compares the index with the disk: every project file, every resolved sample and render, the export folder and the trash. The check only reads; a progress bar shows how far it is.": "<b>Opnieuw controleren</b> vergelijkt de index met de schijf: elk projectbestand, elke gevonden sample en render, de exportmap en de prullenbak. De controle leest alleen; een voortgangsbalk laat zien hoe ver hij is.",
+    "Each card is one kind of problem, with a fix per row and one for the whole card. Fixes only change the index or DAWScanner's settings: no project, render, sample or plugin is ever moved or deleted. A folder that is not reachable — an unplugged disk — is listed separately and left alone.": "Elke kaart is één soort probleem, met een reparatie per regel en één voor de hele kaart. Reparaties wijzigen alleen de index of de instellingen van DAWScanner: geen project, render, sample of plugin wordt ooit verplaatst of verwijderd. Een map die niet bereikbaar is — een losgekoppelde schijf — staat apart en blijft met rust.",
+    "Every project. <em>One quiet place.</em>": "Elk project. <em>Eén rustige plek.</em>",
+    "<b>Scan speed</b>: low lets playing and browsing go first, high finishes sooner. It applies right away, also to a scan that is already running. <b>Use a render next to a project as its preview</b> links an audio file with the same name automatically; turn it off to keep the scanner from making new preview links.": "<b>Scansnelheid</b>: laag laat afspelen en bladeren voorgaan, hoog is sneller klaar. Het geldt meteen, ook voor een scan die al loopt. <b>Gebruik een render naast een project als preview</b> koppelt automatisch een audiobestand met dezelfde naam; zet het uit om geen nieuwe previewkoppelingen te maken."
   }
 };

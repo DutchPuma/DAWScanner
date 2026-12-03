@@ -39,7 +39,7 @@ APP_NAME = "DAWScanner"
 # De bundel-ID blijft de oude: macOS koppelt toestemmingen (Volledige schijftoegang,
 # microfoon) aan deze ID; een nieuwe ID zou je die allemaal opnieuw laten geven.
 BUNDLE_ID = "com.dutchpuma.dawscanner"
-DEFAULT_VERSION = "1.4.2"
+DEFAULT_VERSION = "1.4.3"
 
 HERE = Path(__file__).resolve().parent
 ENTRY = HERE / "server.py"

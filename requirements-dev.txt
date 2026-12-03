@@ -1,3 +1,6 @@
 # Test- en buildgereedschap. Niet nodig om de app te draaien.
 -r requirements.txt
 pytest==9.1.1
+selenium==4.38.0
+# tests/test_boot_ui.py gebruikt Selenium met de lokaal geïnstalleerde Chrome;
+# zonder Chrome slaat de suite die browsertests over.

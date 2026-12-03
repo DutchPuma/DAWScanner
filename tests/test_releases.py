@@ -9,6 +9,7 @@ import json
 import os
 import tempfile
 import threading
+import time
 import unittest
 from unittest import mock
 
@@ -185,6 +186,79 @@ class ReleaseServerTests(unittest.TestCase):
             self.assertIn("audio/01%20-%20One.wav", handle.read())
         with open(os.path.join(result["folder"], "catalog.csv"), encoding="utf-8") as handle:
             self.assertIn("audio", handle.readline().strip().split(","))
+
+    def test_a_second_export_leaves_no_old_track_copies(self):
+        one = os.path.join(self.tmp.name, "one.wav")
+        two = os.path.join(self.tmp.name, "two.wav")
+        for path, payload in ((one, b"RIFF-one"), (two, b"RIFF-two")):
+            with open(path, "wb") as handle:
+                handle.write(payload)
+        projects = {
+            1: {"id": 1, "title": "One", "name": "one.flp", "kind": "flp",
+                "path": os.path.join(self.tmp.name, "one.flp"), "dir": self.tmp.name,
+                "tempo": 140, "genre": "", "category": "", "label_id": None,
+                "samples_total": 0, "samples_missing": 0, "mtime": 0,
+                "preview": one, "linked_render": ""},
+            2: {"id": 2, "title": "Two", "name": "two.flp", "kind": "flp",
+                "path": os.path.join(self.tmp.name, "two.flp"), "dir": self.tmp.name,
+                "tempo": 0, "genre": "", "category": "", "label_id": None,
+                "samples_total": 0, "samples_missing": 0, "mtime": 0,
+                "preview": two, "linked_render": ""},
+        }
+        settings = {"export_dir": self.export, "share_name": "Puma",
+                    "share_allow_edit": False}
+        with mock.patch.object(indexer, "get_project",
+                               side_effect=lambda _conn, pid: projects.get(pid)), \
+                mock.patch.object(indexer, "get_settings", return_value=settings):
+            first = self.server.app.export_release({
+                "project_ids": [1, 2], "name": "Ready EP", "copy_audio": True,
+            })
+            audio = os.path.join(first["folder"], "audio")
+            self.assertTrue(os.path.isfile(os.path.join(audio, "02 - Two.wav")))
+            # Iets wat de gebruiker zelf in audio/ zet, blijft staan.
+            mine = os.path.join(audio, "hoes-notitie.txt")
+            with open(mine, "w", encoding="utf-8") as handle:
+                handle.write("keep me")
+            second = self.server.app.export_release({
+                "project_ids": [1], "name": "Ready EP", "copy_audio": True,
+            })
+            self.assertEqual(second["removed_audio"], 1)
+            self.assertFalse(os.path.exists(os.path.join(audio, "02 - Two.wav")))
+            self.assertTrue(os.path.isfile(os.path.join(audio, "01 - One.wav")))
+            third = self.server.app.export_release({
+                "project_ids": [1], "name": "Ready EP", "copy_audio": False,
+            })
+        # Een export zonder kopieën haalt de oude kopieën alsnog weg.
+        self.assertEqual(third["removed_audio"], 1)
+        self.assertFalse(os.path.exists(os.path.join(audio, "01 - One.wav")))
+        self.assertTrue(os.path.isfile(mine))
+
+    def test_a_case_only_title_change_keeps_the_new_copy(self):
+        render = os.path.join(self.tmp.name, "one.wav")
+        with open(render, "wb") as handle:
+            handle.write(b"RIFF")
+        project = {
+            "id": 1, "title": "One", "name": "one.flp", "kind": "flp",
+            "path": os.path.join(self.tmp.name, "one.flp"), "dir": self.tmp.name,
+            "tempo": 140, "genre": "", "category": "", "label_id": None,
+            "samples_total": 0, "samples_missing": 0, "mtime": 0,
+            "preview": render, "linked_render": "",
+        }
+        settings = {"export_dir": self.export, "share_name": "Puma",
+                    "share_allow_edit": False}
+        with mock.patch.object(indexer, "get_project", return_value=project), \
+                mock.patch.object(indexer, "get_settings", return_value=settings):
+            first = self.server.app.export_release({
+                "project_ids": [1], "name": "Ready EP", "copy_audio": True,
+            })
+            audio = os.path.join(first["folder"], "audio")
+            # APFS is hoofdletterongevoelig: dit houdt de oude bestandsnaam.
+            project["title"] = "one"
+            second = self.server.app.export_release({
+                "project_ids": [1], "name": "Ready EP", "copy_audio": True,
+            })
+        self.assertEqual(second["removed_audio"], 0)
+        self.assertEqual(os.listdir(audio), ["01 - one.wav"])
 
     def test_export_reports_tracks_without_a_render(self):
         project = {
@@ -542,10 +616,143 @@ class ReleaseTracksAndSplitsTests(unittest.TestCase):
         moved = json.loads(body)
         self.assertEqual(moved["done"], 1)
         self.assertEqual(moved["progress"], 50)
-
         status, _ = self.call("PATCH", f"/api/release/agenda/{saved['id']}/items/{item_id}",
                               {"status": "nope"})
         self.assertEqual(status, 400)
+
+    def test_a_bounce_keeps_its_splits_on_the_buma_sheet(self):
+        bounce = self.track("Bounce")
+        project = self.project("One")
+        saved = self.start([{"kind": "project", "project_id": project},
+                            {"kind": "audio", "track_id": bounce}])
+        bounce_item = saved["items"][1]["id"]
+        status, body = self.call(
+            "POST", f"/api/release/agenda/{saved['id']}/items/{bounce_item}/splits",
+            {"splits": [{"name": "Nina", "role": "producer", "share": 100}]})
+        self.assertEqual(status, 200, body)
+        export = os.path.join(self.tmp.name, "export")
+        os.makedirs(export)
+        settings = {"export_dir": export, "share_name": "Puma",
+                    "share_allow_edit": False}
+        with mock.patch.object(indexer, "get_settings", return_value=settings):
+            result = self.server.app.export_release({
+                "release_id": saved["id"], "name": "Ready EP", "copy_audio": False,
+            })
+        with open(os.path.join(result["folder"], "bumastemra-werken.txt"),
+                  encoding="utf-8") as handle:
+            sheet = handle.read()
+        self.assertIn("producer: Nina", sheet)
+
+    def test_the_same_project_goes_on_a_release_only_once(self):
+        """Nog eens sturen is de fase verzetten, niet een tweede regel maken."""
+        sketch = self.project("Sketch")
+        saved = self.start([{"kind": "project", "project_id": sketch, "status": "idea"}])
+        status, body = self.call("POST", f"/api/release/agenda/{saved['id']}/items",
+                                 {"kind": "project", "project_id": sketch, "status": "mix"})
+        self.assertEqual(status, 201, body)
+        again = json.loads(body)
+        self.assertEqual(again["track_count"], 1)
+        self.assertEqual([item["kind"] for item in again["items"]], ["project"])
+        self.assertEqual(again["items"][0]["id"], saved["items"][0]["id"])
+        self.assertEqual([item["status"] for item in again["items"]], ["mix"])
+
+        # Een andere fase via dezelfde route blijft dezelfde regel.
+        status, body = self.call("POST", f"/api/release/agenda/{saved['id']}/items",
+                                 {"kind": "project", "project_id": sketch, "status": "master"})
+        self.assertEqual(status, 201, body)
+        final = json.loads(body)
+        self.assertEqual(final["track_count"], 1)
+        self.assertEqual(final["items"][0]["status"], "master")
+        self.assertEqual(final["items"][0]["id"], saved["items"][0]["id"])
+
+    def test_the_same_bounce_goes_on_a_release_only_once(self):
+        """Nog eens "+ Track…" op dezelfde bounce voegt geen tweede regel toe."""
+        bounce = self.track("Bounce")
+        saved = self.start([{"kind": "audio", "track_id": bounce}])
+        self.assertEqual(saved["track_count"], 1)
+        status, body = self.call("POST", f"/api/release/agenda/{saved['id']}/items",
+                                 {"kind": "audio", "track_id": bounce})
+        self.assertEqual(status, 201, body)
+        again = json.loads(body)
+        self.assertEqual(again["track_count"], 1)
+        self.assertEqual([item["id"] for item in again["items"]],
+                         [saved["items"][0]["id"]])
+
+    def test_credits_added_later_reach_the_release_when_you_send_again(self):
+        one = self.project("Later")
+        saved = self.start([{"kind": "project", "project_id": one}])
+        self.assertEqual(saved["items"][0]["splits"], [])
+        status, _ = self.call("POST", f"/api/projects/{one}/credits", {"credits": [
+            {"name": "Puma", "role": "composer", "share": 100}]})
+        self.assertEqual(status, 200)
+        status, body = self.call("POST", f"/api/release/agenda/{saved['id']}/items",
+                                 {"kind": "project", "project_id": one, "status": "progress"})
+        self.assertEqual(status, 201, body)
+        again = json.loads(body)
+        self.assertEqual(again["track_count"], 1)
+        self.assertEqual([(s["name"], s["share"]) for s in again["items"][0]["splits"]],
+                         [("Puma", 100)])
+        self.assertEqual(again["items"][0]["status"], "progress")
+
+    def test_two_sends_at_once_still_leave_one_row(self):
+        one = self.project("Race")
+        saved = self.start([{"kind": "project", "project_id": one}])
+        with indexer.session(self.db) as conn:
+            conn.execute("DELETE FROM release_items WHERE release_id = ?", (saved["id"],))
+            conn.commit()
+        errors = []
+
+        def send(phase):
+            try:
+                with indexer.session(self.db) as conn:
+                    indexer.add_release_item(
+                        conn, saved["id"],
+                        {"kind": "project", "project_id": one, "status": phase})
+            except Exception as error:  # een mislukte thread mag niet stil zijn
+                errors.append(error)
+
+        threads = [threading.Thread(target=send, args=(phase,))
+                   for phase in ("mix", "master", "done", "progress")]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        self.assertEqual(errors, [])
+        with indexer.session(self.db) as conn:
+            rows = conn.execute("SELECT id FROM release_items WHERE release_id = ?",
+                                (saved["id"],)).fetchall()
+        self.assertEqual(len(rows), 1)
+
+    def test_the_migration_merges_existing_duplicate_project_rows(self):
+        one = self.project("Dubbel")
+        saved = self.start([{"kind": "project", "project_id": one, "status": "idea"}])
+        with indexer.session(self.db) as conn:
+            conn.execute("DROP INDEX idx_release_items_project")
+            conn.execute(
+                "INSERT INTO release_items(release_id, position, kind, project_id, title, "
+                "                          status, created_at) VALUES(?, 9, 'project', ?, 'Dubbel', 'mix', ?)",
+                (saved["id"], one, time.time()),
+            )
+            conn.commit()
+            rows = conn.execute("SELECT id FROM release_items WHERE release_id = ? ORDER BY id",
+                                (saved["id"],)).fetchall()
+            self.assertEqual(len(rows), 2)
+            keep, extra = rows[0]["id"], rows[1]["id"]
+            # De tweede rij heeft de splits; die horen na de migratie bij de eerste.
+            conn.execute(
+                "INSERT INTO release_splits(item_id, name, role, share, status, created_at) "
+                "VALUES(?, 'Puma', 'composer', 100, 'pending', ?)", (extra, time.time()))
+            conn.commit()
+            indexer._migrate(conn)
+            conn.commit()
+            remaining = conn.execute("SELECT id FROM release_items WHERE release_id = ?",
+                                     (saved["id"],)).fetchall()
+            self.assertEqual([row["id"] for row in remaining], [keep])
+            self.assertEqual(len(conn.execute("SELECT 1 FROM release_splits WHERE item_id = ?",
+                                              (keep,)).fetchall()), 1)
+            self.assertIsNotNone(conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'index' "
+                "AND name = 'idx_release_items_project'").fetchone())
 
     def test_a_song_can_be_added_later_and_taken_off_again(self):
         saved = self.start([{"kind": "project", "project_id": self.project("One")}])
@@ -579,7 +786,9 @@ class ReleaseTracksAndSplitsTests(unittest.TestCase):
         self.assertEqual([(s["name"], s["share"]) for s in saved["items"][0]["splits"]],
                          [("Puma", 60), ("Nina", 30)])
         later = self.call("POST", f"/api/release/agenda/{saved['id']}/items", {"kind": "project", "project_id": one})
-        self.assertEqual(len(json.loads(later[1])["items"][1]["splits"]), 2)
+        again = json.loads(later[1])
+        self.assertEqual(again["track_count"], 1)
+        self.assertEqual(len(again["items"][0]["splits"]), 2)
         # Andersom: splits bij een project zonder credits worden zijn credits.
         two = self.project("Two")
         saved = self.start([{"kind": "project", "project_id": two}])
@@ -587,12 +796,20 @@ class ReleaseTracksAndSplitsTests(unittest.TestCase):
         self.call("POST", path, {"splits": [{"name": "Mabuto", "role": "producer", "share": 100}]})
         with indexer.session(self.db) as conn:
             self.assertEqual(indexer.project_credits(conn, two)["credits"][0]["name"], "Mabuto")
-        # Het BumaStemra-werkblad vult schrijvers in die er al zijn.
+        # Het BumaStemra-werkblad telt dezelfde rollen als de releasekaart:
+        # componist, tekstschrijver én producer. 60 + 40 is samen 100%.
         import releases
         lines = releases._track_line(1, {"title": "One", "credits": [
             {"name": "Puma", "role": "composer", "share": 60}, {"name": "Mabuto", "role": "producer", "share": 40}]})
         self.assertIn("writer: Puma", lines[1])
-        self.assertTrue(any("add up to 60%" in line for line in lines))
+        self.assertTrue(any("producer: Mabuto" in line for line in lines))
+        self.assertFalse(any("⚠" in line for line in lines))
+        self.assertTrue(any("SENA" in line and "release card" in line for line in lines))
+        # En als het niet optelt, waarschuwt de sheet met hetzelfde totaal.
+        short = releases._track_line(1, {"title": "One", "credits": [
+            {"name": "Puma", "role": "composer", "share": 60},
+            {"name": "Mabuto", "role": "producer", "share": 20}]})
+        self.assertTrue(any("add up to 80%" in line for line in short))
 
     def test_splits_are_kept_per_track_and_warn_when_they_do_not_add_up(self):
         with indexer.session(self.db) as conn:

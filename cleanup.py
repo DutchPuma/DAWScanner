@@ -471,17 +471,23 @@ def list_trash(db_path: str) -> list[dict]:
         if not manifest:
             continue
         items = []
-        for entry in manifest.get("items", []):
+        raw_items = manifest.get("items")
+        for entry in raw_items if isinstance(raw_items, list) else []:
+            if not isinstance(entry, dict):
+                continue
             entry = dict(entry)
-            entry["exists"] = bool(entry.get("trashed")) and os.path.exists(entry["trashed"])
+            trashed = entry.get("trashed")
+            entry["exists"] = isinstance(trashed, str) and bool(trashed) and os.path.exists(trashed)
             entry.pop("trashed", None)
             items.append(entry)
+        raw_skipped = manifest.get("skipped")
+        skipped = raw_skipped if isinstance(raw_skipped, list) else []
         batches.append({
             "id": manifest.get("id") or name,
             "created_at": manifest.get("created_at"),
             "note": manifest.get("note") or "",
             "items": items,
-            "skipped": manifest.get("skipped") or [],
+            "skipped": skipped,
             "count": sum(1 for item in items if not item.get("restored")),
             "bytes": sum(item.get("size", 0) for item in items if not item.get("restored")),
         })
@@ -615,3 +621,66 @@ def purge_all(db_path: str) -> dict:
         freed += result["bytes"]
         batches += 1
     return {"removed": removed, "bytes": freed, "batches": batches}
+
+
+def prune_broken(db_path: str) -> dict:
+    """Ruim alleen de administratie van de prullenbak op.
+
+    Een bestand dat niet meer in de prullenbak staat (weggehaald of al
+    teruggezet) houdt anders voor altijd een regel vast. Deze functie haalt
+    zulke regels uit het manifest en verwijdert een lege batchmap. Bestaande
+    bestanden worden nooit aangeraakt; een map zonder manifest blijft staan.
+    """
+    root = trash_root(db_path)
+    forgotten = tidied = batches_removed = orphans = 0
+    if not os.path.isdir(root):
+        return {"forgotten": 0, "tidied": 0, "batches_removed": 0, "orphans": 0}
+    for name in sorted(os.listdir(root)):
+        folder = os.path.join(root, name)
+        if not os.path.isdir(folder):
+            continue
+        manifest = _read_manifest(folder)
+        if not manifest:
+            orphans += 1
+            continue
+        items, skipped = [], []
+        raw_items = manifest.get("items")
+        for entry in raw_items if isinstance(raw_items, list) else []:
+            if not isinstance(entry, dict):
+                forgotten += 1
+                continue
+            if entry.get("restored") or entry.get("purged"):
+                tidied += 1
+                continue
+            trashed = entry.get("trashed")
+            if not isinstance(trashed, str) or not trashed or not os.path.isfile(trashed):
+                forgotten += 1
+                continue
+            items.append(entry)
+        raw_skipped = manifest.get("skipped")
+        for entry in raw_skipped if isinstance(raw_skipped, list) else []:
+            if not isinstance(entry, dict):
+                continue
+            path = entry.get("path")
+            if isinstance(path, str) and path and not os.path.isfile(path):
+                forgotten += 1
+                continue
+            skipped.append(entry)
+        if items or skipped:
+            if items != manifest.get("items") or skipped != manifest.get("skipped"):
+                manifest["items"] = items
+                manifest["skipped"] = skipped
+                _write_manifest(folder, manifest)
+            continue
+        try:
+            os.remove(_manifest_path(folder))
+        except OSError:
+            continue
+        try:
+            os.rmdir(folder)
+        except OSError:
+            # Er staat nog iets anders in (van de gebruiker): laat de map staan.
+            continue
+        batches_removed += 1
+    return {"forgotten": forgotten, "tidied": tidied,
+            "batches_removed": batches_removed, "orphans": orphans}

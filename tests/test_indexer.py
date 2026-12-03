@@ -272,6 +272,39 @@ class IndexerTests(unittest.TestCase):
             {p["name"]: p["count"] for p in facets["plugins"]}, {"Serum": 1, "Vital": 1}
         )
 
+    def test_auto_preview_can_be_switched_off(self):
+        self.configure(auto_preview=False)
+        self.scan()
+        track = next(
+            item for item in self.projects(q="Track A.flp")["items"]
+            if item["path"].endswith("Techno/Track A.flp")
+        )
+        self.assertIsNone(track["preview_url"])
+
+        # Een preview die er al was, blijft staan als het automatisch koppelen
+        # later uitgaat; alleen nieuwe koppelingen worden gestopt.
+        self.configure(auto_preview=True)
+        self.scan()
+        track = next(
+            item for item in self.projects(q="Track A.flp")["items"]
+            if item["path"].endswith("Techno/Track A.flp")
+        )
+        self.assertIsNotNone(track["preview_url"])
+        self.configure(auto_preview=False)
+        self.scan()
+        track = next(
+            item for item in self.projects(q="Track A.flp")["items"]
+            if item["path"].endswith("Techno/Track A.flp")
+        )
+        self.assertIsNotNone(track["preview_url"])
+
+    def test_auto_preview_setting_defaults_to_on(self):
+        with indexer.connect(self.db) as conn:
+            self.assertTrue(indexer.get_settings(conn)["auto_preview"])
+        self.configure(auto_preview=False)
+        with indexer.connect(self.db) as conn:
+            self.assertFalse(indexer.get_settings(conn)["auto_preview"])
+
     def test_fl_user_data_token_resolves_next_to_the_project(self):
         # FL Studio 20+ bewaart samples als %FLStudioUserData%/Projects/…; dat
         # is een gewoon bestand en geen factory-sample.
@@ -1340,11 +1373,14 @@ class IndexerTests(unittest.TestCase):
             fh.write(b"RIFF" + b"\x00" * 32)
         os.makedirs(os.path.join(home, "Music", "Splice"))  # bestaat, maar leeg
         with indexer.connect(self.db) as conn:
-            folders = indexer.sample_search_folders({"roots": [], "sample_roots": []}, home=home)
-            self.assertEqual(folders, [os.path.join(home, "Splice"), os.path.join(home, "Music")])
-            # Een map binnen een map die al op de lijst staat, telt niet dubbel.
-            nested = indexer.sample_search_folders({"roots": [home], "sample_roots": []}, home=home)
-            self.assertEqual(nested, [home])
+            # Deze test gaat over de mappen in de eigen omgeving, niet over een
+            # FL Studio die toevallig op deze Mac in /Applications staat.
+            with mock.patch.object(indexer.sys, "platform", "linux"):
+                folders = indexer.sample_search_folders({"roots": [], "sample_roots": []}, home=home)
+                self.assertEqual(folders, [os.path.join(home, "Splice"), os.path.join(home, "Music")])
+                # Een map binnen een map die al op de lijst staat, telt niet dubbel.
+                nested = indexer.sample_search_folders({"roots": [home], "sample_roots": []}, home=home)
+                self.assertEqual(nested, [home])
             result = indexer.link_samples_auto(conn, folders)
             self.assertEqual(result["names"], 1)
             self.assertEqual(result["projects"], 2)
@@ -1439,6 +1475,50 @@ class SoundQueryTests(unittest.TestCase):
         self.assertEqual(term["term"], "kick")
         self.assertEqual(term["total"], 9)
         self.assertEqual(len(term["items"]), 4)
+
+
+    def test_equal_names_keep_a_stable_order(self):
+        with indexer.connect(self.db) as conn:
+            for root in ("One", "Two", "Three"):
+                conn.execute(
+                    "INSERT INTO audio_files(path, root, dir, name, size, mtime, duration, format, scanned_at) "
+                    "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (os.path.join(self.library, root, "kick.wav"), self.library,
+                     os.path.join(self.library, root), "kick.wav", 100, 1.0, 1.0,
+                     "wav", time.time()),
+                )
+            conn.commit()
+            first = [(item["id"], item["path"]) for item in
+                     indexer.query_sound_matches(conn, "kick", 0, 2)["items"]]
+            second = [(item["id"], item["path"]) for item in
+                      indexer.query_sound_matches(conn, "kick", 1, 2)["items"]]
+            again = [(item["id"], item["path"]) for item in
+                     indexer.query_sound_matches(conn, "kick", 0, 2)["items"]]
+        self.assertEqual(len(first), 2)
+        self.assertEqual(len(second), 1)
+        self.assertFalse({path for _, path in first} & {path for _, path in second})
+        self.assertEqual(first, again)
+
+    def test_matches_page_past_two_hundred(self):
+        indexer.collect_sound_queries(self.db)
+        with indexer.connect(self.db) as conn:
+            conn.executemany(
+                "INSERT INTO audio_files(path, root, dir, name, size, mtime, duration, format, scanned_at) "
+                "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                [(os.path.join(self.library, f"kick {index:03}.wav"), self.library,
+                  self.library, f"kick {index:03}.wav", 100, 1.0, 1.0, "wav", time.time())
+                 for index in range(260)],
+            )
+            conn.commit()
+            first = indexer.query_sound_matches(conn, "kick", 0, 200)
+            second = indexer.query_sound_matches(conn, "kick", 1, 200)
+            tail = indexer.query_sound_matches(conn, "kick", 2, 200)
+        self.assertEqual(first["total"], 260)
+        self.assertEqual(len(first["items"]), 200)
+        self.assertEqual(len(second["items"]), 60)
+        self.assertEqual(tail["items"], [])
+        paths = {item["path"] for item in first["items"]}
+        self.assertFalse(paths & {item["path"] for item in second["items"]})
 
 
 class IndexMaintenanceTests(unittest.TestCase):

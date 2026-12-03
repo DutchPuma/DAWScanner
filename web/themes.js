@@ -12,6 +12,9 @@
   const ACTIVE_KEY = "dawscanner.theme";
   const CUSTOM_KEY = "dawscanner.themes";
   const SURFACE_KEY = "dawscanner.surface";
+  const EFFECTS_KEY = "dawscanner.effects";
+  const DEFAULT_THEME = "soundcore";
+  const DEFAULT_SURFACE = "core";
 
   // Het eerste thema is precies de kleuren die de app altijd had; de rest
   // komt uit de generator.
@@ -56,8 +59,47 @@
   /* De vaste bibliotheek. `hue` is de tint van het oppervlak, `accent` de tint
    * van de accentkleur als die een andere mag zijn — een zwart thema met
    * elektrisch blauw, of een violet thema met cyaan. */
+  const SOUND_CORE = {
+    "--bg": "#050a12",
+    "--bg-rgb": "5, 10, 18",
+    "--bg-soft": "#081321",
+    "--panel": "#0a1728",
+    "--panel-2": "#0e2036",
+    "--panel-3": "#142a46",
+    "--line": "#1b3552",
+    "--line-soft": "#132a43",
+    "--line-strong": "#2b5275",
+    "--text": "#eef6ff",
+    "--text-soft": "#c5d9ea",
+    "--muted": "#95aabd",
+    "--muted-2": "#7e95aa",
+    "--accent": "#66e3ff",
+    "--accent-rgb": "102, 227, 255",
+    "--accent-2": "#8aeaff",
+    "--accent-3": "#35c8ee",
+    "--accent-text": "#bff6ff",
+    "--accent-ink": "#03121b",
+    "--accent-soft": "rgba(102, 227, 255, 0.12)",
+    "--accent-line": "rgba(102, 227, 255, 0.45)",
+    "--red": "#ff6b7d",
+    "--red-rgb": "255, 107, 125",
+    "--red-2": "#ff4b62",
+    "--red-text": "#ffc7d0",
+    "--red-soft": "rgba(255, 107, 125, 0.12)",
+    "--green": "#4ee0b0",
+    "--green-rgb": "78, 224, 176",
+    "--green-soft": "rgba(78, 224, 176, 0.12)",
+    "--blue": "#76a7ff",
+    "--blue-rgb": "118, 167, 255",
+    "--blue-text": "#d3e2ff",
+    "--violet": "#9b8cff",
+    "--violet-rgb": "155, 140, 255",
+    "--shadow": "0 18px 50px rgba(0, 0, 0, 0.5)",
+  };
+
   const BUILTIN = [
     { id: "systeem", name: "System", hue: 212, mode: "dark", system: true },
+    { id: "soundcore", name: "Sound Core", hue: 205, mode: "dark", vars: SOUND_CORE },
     { id: "middernacht", name: "Midnight", hue: 32, mode: "dark", vars: MIDDERNACHT },
     { id: "studio", name: "Studio", hue: 212, mode: "dark" },
     { id: "mint", name: "Mint", hue: 162, mode: "dark" },
@@ -101,6 +143,7 @@
   /* Oppervlaktestijlen staan los van het thema: je kiest een tint en een
    * materiaal. `vlak` is de app zoals hij altijd was. */
   const SURFACES = [
+    { id: "core", name: "Core", hint: "The first-start look: a deep grid, glass and cyan glow." },
     { id: "vlak", name: "Standard", hint: "Solid panels with a soft edge." },
     { id: "glas", name: "Glass", hint: "Translucent panels with blur; the colour cloud behind the app shows through." },
     { id: "neon", name: "Neon", hint: "Accent glow along edges, buttons and the active row." },
@@ -114,15 +157,44 @@
   ];
 
   function surfaceId(value) {
-    return SURFACES.some((item) => item.id === value) ? value : "vlak";
+    return SURFACES.some((item) => item.id === value) ? value : DEFAULT_SURFACE;
   }
 
   function surface() {
     try {
       return surfaceId(window.localStorage.getItem(SURFACE_KEY));
     } catch {
-      return "vlak";
+      return DEFAULT_SURFACE;
     }
+  }
+
+  // Spiegel van de <option>-waarden in index.html: hier alleen om een
+  // opgeslagen of programmatische waarde te valideren.
+  const EFFECTS = ["full", "reduced", "off"];
+
+  function effectsId(value) {
+    return EFFECTS.includes(value) ? value : "full";
+  }
+
+  function effects() {
+    try {
+      const stored = window.localStorage.getItem(EFFECTS_KEY);
+      if (stored) return effectsId(stored);
+    } catch {
+      /* opslag geblokkeerd: respecteer nog steeds de systeemstand */
+    }
+    return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "reduced" : "full";
+  }
+
+  function setEffects(value) {
+    const clean = effectsId(value);
+    try {
+      window.localStorage.setItem(EFFECTS_KEY, clean);
+    } catch {
+      /* opslag geblokkeerd: geldt alleen deze sessie */
+    }
+    document.documentElement.dataset.effects = clean;
+    return clean;
   }
 
   /* Glas maakt de panelen van het thema zelf doorschijnend. Zo houdt elk thema
@@ -334,6 +406,7 @@
     root.dataset.scheme = look.mode;
     root.dataset.theme = look.id || "eigen";
     root.dataset.surface = surface();
+    root.dataset.effects = effects();
     writeJSON(ACTIVE_KEY, theme);
     return vars;
   }
@@ -354,7 +427,7 @@
   function current() {
     const stored = readJSON(ACTIVE_KEY, null);
     if (isTheme(stored)) return stored;
-    return BUILTIN[0];
+    return BUILTIN.find((theme) => theme.id === DEFAULT_THEME) || BUILTIN[0];
   }
 
   function saveCustom(theme) {
@@ -370,7 +443,7 @@
     const list = custom().filter((item) => item.id !== id);
     writeJSON(CUSTOM_KEY, list);
     const active = current();
-    if (active && active.id === id) apply(BUILTIN[0]);
+    if (active && active.id === id) apply(BUILTIN.find((theme) => theme.id === DEFAULT_THEME) || BUILTIN[0]);
   }
 
   function list() {
@@ -388,6 +461,7 @@
     root.dataset.scheme = theme.mode;
     root.dataset.theme = theme.id || "eigen";
     root.dataset.surface = surface();
+    root.dataset.effects = effects();
   }
 
   if (window.matchMedia) {
@@ -400,8 +474,11 @@
   window.DAWScannerThemes = {
     BUILTIN,
     SURFACES,
+    EFFECTS,
     surface,
     setSurface,
+    effects,
+    setEffects,
     boot,
     palette,
     varsFor,

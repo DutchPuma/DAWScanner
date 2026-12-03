@@ -733,6 +733,25 @@
       "sources": [
         "gebruiker, 24 nov 2026 (vervolgstap 8)"
       ]
+    },
+    {
+      "id": "D38",
+      "title": "Gratis versie plus Pro, met licentiesleutels via Polar",
+      "status": "actief",
+      "rationale": "Om DAWScanner te kunnen verkopen: de bibliotheek (scannen, zoeken, luisteren) blijft gratis, Pro-functies (renderstudio, beatpacks, release, delen, opruimen) vragen een licentie. Polar is merchant of record en levert de sleutels; de app praat alleen met Polar's klant-endpoints zonder token. Lemon Squeezy viel af: die sluit op 31 maart 2027.",
+      "invariants": [
+        "De gratis functies gaan nooit op slot; een onbekende functie is gratis",
+        "Geen telemetrie: alleen sleutel, activatie-id en computernaam naar Polar, alleen bij activeren, controleren of vrijgeven",
+        "Geen API-token in de app",
+        "Pro blijft OFFLINE_GRACE_DAYS werken zonder netwerk; alleen een expliciete intrekking door Polar zet Pro uit",
+        "refresh() gooit nooit een fout en blokkeert het opstarten niet"
+      ],
+      "modules": [
+        "licensing.py"
+      ],
+      "sources": [
+        "gebruiker, 30 nov 2026: DAWScanner verkopen"
+      ]
     }
   ]
 }

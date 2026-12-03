@@ -120,7 +120,7 @@ Logic Pro: title, artist and genre from the bundle's project information, the te
 
 ## Status
 
-Version 1.4.2. Built and used daily on a Mac with a library of ~16,000 `.flp` files, so the macOS path is the well-trodden one.
+Version 1.4.3. Built and used daily on a Mac with a library of ~16,000 `.flp` files, so the macOS path is the well-trodden one.
 
 Known limits, stated honestly:
 

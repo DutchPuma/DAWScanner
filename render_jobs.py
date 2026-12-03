@@ -247,6 +247,12 @@ class RenderQueue:
         self._stop = False
 
     # ------------------------------------------------------------ publiek
+    def last_options(self, project_id: int) -> dict | None:
+        """De keuzes van de laatste render van dit project, voor "opnieuw"."""
+        with self._lock:
+            options = self._options.get(int(project_id))
+            return dict(options) if options else None
+
     def enqueue(self, project_ids, force: bool = False, options: dict | None = None) -> int:
         added = 0
         with self._lock:
@@ -296,7 +302,9 @@ class RenderQueue:
             if current and current.get("started") and (current.get("progress") or 0) >= 3:
                 elapsed = time.time() - float(current["started"])
                 eta = round(max(0.0, elapsed / (max(1, current["progress"]) / 100) - elapsed), 1)
-            remaining = (eta or average or 0) + (average or 0) * max(0, len(self._queue) - 1) if (eta or average) else None
+            # De wachtrij bevat alleen wat nog moet; de lopende render zit in
+            # current. Elk wachtend project kost ongeveer een gemiddelde render.
+            remaining = (eta or average or 0) + (average or 0) * max(0, len(self._queue)) if (eta or average) else None
             return {
                 "running": self._current is not None,
                 "current": self._current,
@@ -498,7 +506,9 @@ class RenderQueue:
                 pass
 
         if self._stop:
-            self._update(project_id, state="failed", error="stopped")
+            # Gestopt is niet mislukt: de balk hoort geen "1 render failed" met
+            # een Retry-knop te tonen voor werk dat je zelf stopte.
+            self._update(project_id, state="stopped", error="Stopped")
             return
         ready = (os.path.isdir(out) and bool(os.listdir(out))) if (stems or track_list) else os.path.isfile(out)
         if result and result.get("ok") and ready and track_list:

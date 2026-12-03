@@ -20,7 +20,7 @@ BASE=${BASE:-ubuntu:24.04}
 IMAGE=${IMAGE:-dawscanner-deb-builder:ubuntu24.04-amd64}
 
 VERSION=${VERSION:-$(sed -n 's/^DEFAULT_VERSION = "\(.*\)"/\1/p' "$REPO/mkapp.py" | head -1)}
-VERSION=${VERSION:-1.4.0}
+VERSION=${VERSION:-1.4.3}
 DEB="$OUT/dawscanner_${VERSION}_amd64.deb"
 
 mkdir -p "$OUT"

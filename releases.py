@@ -83,7 +83,8 @@ BUMA = {
                    "idee-vastleggen-en-beschermen/uw-idee-vastleggen/"),
     "note": ("BumaStemra collects performance royalties and does not create copyright. "
              "Register each work in MijnBumaStemra, with every writer and share; the sheet "
-             "in the release folder is ready to fill in."),
+             "in the release folder lists the same credits, including producers (they "
+             "register with SENA), so its percentages match the release card."),
     "steps": (
         "Register each work yourself in MijnBumaStemra → Werken, as soon as it is finished.",
         "List every rightsholder with a percentage, including people who are not BumaStemra members.",
@@ -171,20 +172,32 @@ def _track_line(index: int, project: dict) -> list[str]:
     if project.get("tempo"):
         bits.append(f"{project['tempo']} BPM")
     suffix = f" ({', '.join(bits)})" if bits else ""
-    credits = [c for c in (project.get("credits") or []) if c.get("role") in ("composer", "lyricist")]
+    # Alle rollen die de releasekaart telt (composer, lyricist, producer), zodat
+    # de sheet en de kaart dezelfde mensen én hetzelfde percentage laten zien.
+    # Een producer staat bij SENA, niet bij BumaStemra; die regel zegt dat erbij.
+    credits = list(project.get("credits") or [])
     if credits:
         # Wat je bij het project of de release invulde, staat er al.
         lines = [f"  {index}. {title}{suffix}"]
-        lines += [f"     writer: {c['name']:<22}  role: {c['role']:<9}  share: {c['share']:g} %" for c in credits]
+        for credit in credits:
+            role = str(credit.get("role") or "composer")
+            label = "producer" if role == "producer" else "writer"
+            lines.append(
+                f"     {label}: {credit['name']:<22}  role: {role:<9}  "
+                f"share: {credit['share']:g} %"
+            )
         total = sum(float(c.get("share") or 0) for c in credits)
         if abs(total - 100) >= 0.01:
             lines.append(f"     ⚠ the shares add up to {total:g}%, not 100%.")
+        if any(str(c.get("role")) == "producer" for c in credits):
+            lines.append("     producers are registered with SENA, not BumaStemra; "
+                         "they are listed here so the shares match the release card.")
         lines.append("     co-authors approve this registration; the shares must add up to 100%.")
         return lines
     return [
         f"  {index}. {title}{suffix}",
-        "     writers: ______________________  role: composer / lyricist  share: ______ %",
-        "     writers: ______________________  role: composer / lyricist  share: ______ %",
+        "     credit:  ______________________  role: composer / lyricist  share: ______ %",
+        "     credit:  ______________________  role: composer / lyricist / producer  share: ______ %",
         "     co-authors approve this registration; the shares must add up to 100%.",
     ]
 

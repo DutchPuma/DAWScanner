@@ -122,7 +122,7 @@ const GUIDE = {
   },
   projectCredits: {
     title: "Credits",
-    text: "Who wrote or produced this song and with what share. Fill it in once: a release takes it over as splits and the BumaStemra sheet fills in the writers. The total shows when it does not add up to 100%.",
+    text: "Who wrote or produced this song and with what share. Fill it in once: a release takes it over as splits and the BumaStemra sheet fills in the same credits — producers too, with a SENA note. The total shows when it does not add up to 100%.",
   },
   projectMoments: {
     title: "Moments",
@@ -163,6 +163,14 @@ const GUIDE = {
   cleanup: {
     title: "Clean up",
     text: "<b>Missing samples</b>: projects whose samples DAWScanner cannot find, with a way to link them. <b>Duplicate files</b>: the same file in more places. <b>Unused audio</b>: audio clips that are on no timeline. <b>Audio by length</b> and <b>Sound search</b> help you find bounces and sounds.",
+  },
+  maintenanceCheck: {
+    title: "Check the index",
+    text: "<b>Check again</b> compares the index with the disk: every project file, every resolved sample and render, the export folder and the trash. The check only reads; a progress bar shows how far it is.",
+  },
+  maintenanceSections: {
+    title: "What needs attention",
+    text: "Each card is one kind of problem, with a fix per row and one for the whole card. Fixes only change the index or DAWScanner's settings: no project, render, sample or plugin is ever moved or deleted. A folder that is not reachable — an unplugged disk — is listed separately and left alone.",
   },
   settings: {
     title: "Settings",
@@ -270,7 +278,7 @@ const GUIDE = {
   },
   renderMenu: {
     title: "Render many at once",
-    text: "<b>Render…</b> above the list makes audio for many projects in one go: <b>Projects without audio</b>, <b>Everything in this list again</b>, <b>The selected projects</b>, or the selected ones <b>full via FL Studio</b>. DAWScanner's own renders are raw; with FL Studio every effect is in, and FL opens and closes by itself for each project.",
+    text: "<b>Render…</b> above the list opens the render studio with the projects you selected. There you choose what goes in — raw or full via FL Studio, the whole song or separate tracks — and where it lands. Without a selection the studio starts on the projects that have no audio yet.",
   },
   renderHow: {
     title: "Raw or full",
@@ -294,7 +302,7 @@ const GUIDE = {
   },
   setScanning: {
     title: "Scanning",
-    text: "<b>Scan speed</b>: low lets playing and browsing go first, high finishes sooner. It applies right away, also to a scan that is already running.",
+    text: "<b>Scan speed</b>: low lets playing and browsing go first, high finishes sooner. It applies right away, also to a scan that is already running. <b>Use a render next to a project as its preview</b> links an audio file with the same name automatically; turn it off to keep the scanner from making new preview links.",
   },
   setSharing: {
     title: "Sharing",
@@ -395,6 +403,10 @@ const TOUR = [
 /* Extra stappen per pagina. Ze horen niet bij de grote tour (die houdt zijn
    nummering), maar wel bij de rondleiding die de ⓘ van die pagina start. */
 const PAGE_STEPS = {
+  maintenance: [
+    { targets: ["#maintenanceCheckBtn", "#maintenanceProgress"], key: "maintenanceCheck" },
+    { targets: ["#maintenanceSections", "#maintenanceEmpty"], key: "maintenanceSections" },
+  ],
   relax: [
     { targets: [".relax-controls", "#relaxStage", "#relaxIdle"], key: "shuffleControls" },
   ],
@@ -420,6 +432,7 @@ const PAGE_LABELS = {
   insights: "Insights", relax: "Shuffle", shared: "Shared projects", music: "Music albums",
   releases: "Release agenda", synced: "Synced", missing: "Missing samples",
   duplicates: "Duplicate files", cleanup: "Clean up", audio: "Audio by length", sounds: "Sound search",
+  maintenance: "Maintenance",
   render: "Render studio",
 };
 
@@ -439,6 +452,7 @@ const PAGE_INTROS = {
   "missing": "The list, filtered to projects whose samples DAWScanner cannot find, grouped by file name. The usual list buttons are here too — <b>Scan</b>, search, <b>Sort</b>, <b>Render…</b>, <b>Review this list</b>, <b>Columns</b> and the pager. For the samples themselves: <b>Fix samples…</b> opens the dialog, <b>Choose folder…</b> (or <b>Change folder…</b>) links one name, and <b>Link a library…</b> fixes every missing name in one folder at once.",
   "duplicates": "The same file in more than one place, grouped by content. Buttons: <b>← All projects</b>, <b>Move copies to trash</b> per group (with a manifest so you can put them back), and the pager to walk through the groups.",
   "cleanup": "Audio that sits in no timeline. Buttons: <b>Analyze</b> to read your <code>.flp</code> files, <b>← All projects</b>, the search field, <b>At least</b> (size), <b>Sort</b>, <b>Group per project</b>, <b>Select all shown</b> (or <b>Clear selection</b>) and <b>Move to trash</b>; in the trash <b>Empty the trash</b>, and per file <b>▶</b>, <b>Restore</b>, <b>Delete</b> or per batch <b>Restore all</b> / <b>Delete all</b>.",
+  "maintenance": "The index next to the disk. <b>Check again</b> compares project files, render links, resolved sample paths, the export folder and the trash. Each card lists what is wrong with a fix per row and a fix for the whole card: <b>Forget</b>, <b>Unlink</b>, <b>Mark missing</b>, <b>Remove from settings</b>, <b>Create folder</b> and <b>Clean up broken entries</b>. Repairs only change the index or the settings — never your files; an unreachable disk is listed separately and left alone. <b>← All projects</b> goes back.",
   "audio": "Every mp3 and wav, longest first. Buttons: <b>Scan audio</b> to read the lengths, <b>← All projects</b>, the <b>Minimum length</b> slider, <b>▶</b> on a row to play it, and the pager below the list.",
   "sounds": "Find sounds by name across your sample folders. Buttons: <b>Find new folders</b> to look for folders starting with <code>?</code>, <b>← All projects</b>, <b>▶</b> on a result to play it, and <b>Show all</b> under a name to see every match.",
   "render": "Everything that makes audio, on one page. Buttons: <b>← All projects</b>; under <b>1 · Choose projects</b> the search field, <b>Sort</b>, the filters <b>All</b>, <b>FL Studio</b>, <b>Logic</b>, <b>No audio yet</b> and <b>★ Favorites</b>, <b>Select all</b>, <b>Clear</b> and a tick per row (Shift for a range); under <b>2 · What do you want?</b> <b>Whole song · raw</b>, <b>Whole song · with effects</b>, <b>Logic · with plugins</b>, <b>Separate tracks · raw</b>, <b>Separate tracks · with effects</b> (with <b>Select all</b>, <b>Select none</b> and <b>Always leave out</b>) and <b>Stems for another DAW</b>; under <b>3 · Save to</b> <b>Choose a folder…</b>, <b>Open</b> and <b>✕</b>; then the big <b>Render</b> button; and under <b>Queue</b> <b>Show folder</b>, <b>Retry</b> and <b>Stop</b>."
@@ -452,7 +466,7 @@ for (const [view, text] of Object.entries(PAGE_INTROS)) {
   GUIDE[pageInfoKey(view)] = { title: PAGE_LABELS[view], text };
 }
 
-const SIDE_PAGES = { library: "all", render: "render", listen: "relax", shared: "shared", cleanup: "cleanup" };
+const SIDE_PAGES = { library: "all", render: "render", listen: "relax", shared: "shared", cleanup: "cleanup", maintenance: "maintenance" };
 
 const SHORTCUTS = [
   ["Everywhere", [["/", "Search"], ["j / k", "Move through the list"], ["Enter", "Open the selected row"], ["?", "Keyboard shortcuts"], ["Esc", "Close the panel or player"]]],
@@ -801,6 +815,7 @@ function endTour(remember) {
 const EMPTY_PAGE_VIEWS = {
   foldersPage: "folders", albumsPage: "albums", duplicatesPage: "duplicates",
   cleanupPage: "cleanup", audioPage: "audio", soundsPage: "sounds",
+  maintenancePage: "maintenance",
   releasesPage: "releases", syncedPage: "synced", musicPage: "music",
   sharedPage: "shared", relaxPage: "relax", insightsPage: "insights", renderPage: "render",
 };
@@ -1287,6 +1302,7 @@ function initGuide() {
   const pages = { foldersPage: ["library", "folders"], albumsPage: ["library", "albums"],
     relaxPage: ["listen", "relax"], duplicatesPage: ["cleanup", "duplicates"],
     cleanupPage: ["cleanup", "cleanup"], audioPage: ["cleanup", "audio"], soundsPage: ["cleanup", "sounds"],
+    maintenancePage: ["cleanup", "maintenance"],
     musicPage: ["music", "music"], releasesPage: ["releases", "releases"],
     insightsPage: ["insights", "insights"], sharedPage: ["shared", "shared"], syncedPage: ["shared", "synced"],
     renderPage: ["renderStudio", "render"] };

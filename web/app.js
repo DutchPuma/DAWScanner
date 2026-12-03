@@ -65,6 +65,7 @@ const state = {
   sampleRoots: [],
   mappings: [],
   indexSamples: true,
+  autoPreview: true,
   scanSpeed: 1,
   exportDir: "",
   shareName: "",
@@ -154,6 +155,8 @@ const state = {
   cleanupSort: "size",
   cleanupGroup: true,
   cleanupCollapsed: new Set(),
+  maintenance: null,
+  maintenanceTimer: null,
   sounds: null,
   soundFull: {},
   drawerProject: null,
@@ -419,6 +422,17 @@ const els = {
   cleanupStats: $("cleanupStats"),
   cleanupToolbar: $("cleanupToolbar"),
   cleanupQuery: $("cleanupQuery"),
+  maintenancePage: $("maintenancePage"),
+  maintenanceCheckBtn: $("maintenanceCheckBtn"),
+  maintenanceBack: $("maintenanceBack"),
+  maintenanceSummary: $("maintenanceSummary"),
+  maintenanceProgress: $("maintenanceProgress"),
+  maintenanceFill: $("maintenanceFill"),
+  maintenancePhase: $("maintenancePhase"),
+  maintenanceStats: $("maintenanceStats"),
+  maintenanceSections: $("maintenanceSections"),
+  maintenanceEmpty: $("maintenanceEmpty"),
+  countMaint: $("countMaint"),
   cleanupMinSize: $("cleanupMinSize"),
   cleanupSort: $("cleanupSort"),
   cleanupGroup: $("cleanupGroup"),
@@ -477,6 +491,7 @@ const els = {
   renderPath: $("renderPath"),
   renderPick: $("renderPick"),
   renderError: $("renderError"),
+  renderLinkError: $("renderLinkError"),
   renderSave: $("renderSave"),
   renderCancel: $("renderCancel"),
   renderUnlink: $("renderUnlink"),
@@ -529,6 +544,7 @@ const els = {
   shareNameInput: $("shareNameInput"),
   sendEmailInput: $("sendEmailInput"),
   languageInput: $("languageInput"),
+  effectsInput: $("effectsInput"),
   pluginsSummary: $("pluginsSummary"),
   pluginDirsInput: $("pluginDirsInput"),
   pluginsList: $("pluginsList"),
@@ -724,6 +740,7 @@ const els = {
   sampleRootsInput: $("sampleRootsInput"),
   mappingsInput: $("mappingsInput"),
   indexSamplesInput: $("indexSamplesInput"),
+  autoPreviewInput: $("autoPreviewInput"),
   settingsError: $("settingsError"),
   indexInfo: $("indexInfo"),
   browserDialog: $("browserDialog"),
@@ -999,6 +1016,10 @@ async function loadProjects() {
   if (state.view === "cleanup") {
     applyViewVisibility();
     return loadCleanup();
+  }
+  if (state.view === "maintenance") {
+    applyViewVisibility();
+    return loadMaintenance();
   }
   if (state.view === "relax") {
     applyViewVisibility();
@@ -1698,6 +1719,7 @@ function applyViewVisibility() {
   const showAudio = state.view === "audio";
   const showSounds = state.view === "sounds";
   const showCleanup = state.view === "cleanup";
+  const showMaintenance = state.view === "maintenance";
   const showRelax = state.view === "relax";
   const showShared = state.view === "shared";
   const showMusic = state.view === "music";
@@ -1706,7 +1728,7 @@ function applyViewVisibility() {
   const showReleases = state.view === "releases";
   const showRender = state.view === "render";
   const showPage = showDuplicates || showFolders || showAlbums || showAudio
-    || showSounds || showCleanup || showRelax || showShared || showMusic
+    || showSounds || showCleanup || showMaintenance || showRelax || showShared || showMusic
     || showInsights || showSynced || showReleases || showRender;
   els.insightsPage.hidden = !showInsights;
   const renderPage = document.getElementById("renderPage");
@@ -1723,6 +1745,7 @@ function applyViewVisibility() {
   els.audioPage.hidden = !showAudio;
   els.soundsPage.hidden = !showSounds;
   els.cleanupPage.hidden = !showCleanup;
+  els.maintenancePage.hidden = !showMaintenance;
   els.relaxPage.hidden = !showRelax;
   els.tableShell.hidden = showPage;
   els.mainPager.hidden = showPage;
@@ -1932,7 +1955,7 @@ async function loadAlbums() {
     state.albums = data.items;
     state.albumTotal = data.total;
     state.albumSummary = data.summary;
-    if (!state.albumSingles) els.countAlbums.textContent = data.summary ? data.summary.albums : "";
+    els.countAlbums.textContent = data.total ? String(data.total) : "";
     const pages = Math.max(1, Math.ceil(data.total / state.albumPageSize));
     if (state.albumPage >= pages) {
       state.albumPage = pages - 1;
@@ -2104,7 +2127,7 @@ function renderAudioMeta() {
   els.resultCount.textContent = `${state.audioTotal} file${state.audioTotal === 1 ? "" : "s"}`;
   els.filterSummary.textContent = `· ${audioMinText(state.audioMin)}`;
   els.audioSummary.textContent = summary && summary.total
-    ? `${summary.matching} visible · ${summary.known} with a length · ${summary.unknown} without a readable length${summary.scanned_at ? ` · gescand ${fmtDate(summary.scanned_at)}` : ""}`
+    ? `${summary.matching} visible · ${summary.known} with a length · ${summary.unknown} without a readable length${summary.scanned_at ? ` · ${tr("scanned")} ${fmtDate(summary.scanned_at)}` : ""}`
     : "";
   els.audioHint.hidden = Boolean(summary && summary.total);
   activeFilterChips();
@@ -2158,6 +2181,8 @@ async function startAudioScan() {
 
 /* -------------------------------------------------------------- sounds */
 
+const SOUND_PAGE_SIZE = 1000;
+
 const SOUNDS_HINT = "Make a folder in your library whose name starts with a ? — for example ?kick or ?808 bass. The text after the question mark is the search term; DAWScanner looks for it in every indexed mp3 and wav file. Then click Find new folders.";
 
 async function loadSounds() {
@@ -2205,8 +2230,13 @@ function renderSounds() {
     const rows = items.length
       ? items.map(soundRow).join("")
       : `<p class="muted small">No sound with “${esc(entry.term)}” in the name.</p>`;
-    const more = entry.total > items.length
-      ? `<button type="button" class="btn btn-ghost btn-mini" data-sound-more="${esc(entry.term)}">Show all ${entry.total}</button>`
+    const loaded = Boolean(state.soundFull[entry.term]);
+    const remaining = entry.total - items.length;
+    const label = loaded
+      ? `Show ${Math.min(SOUND_PAGE_SIZE, remaining)} more (${items.length} of ${entry.total})`
+      : `Show all ${entry.total}`;
+    const more = remaining > 0
+      ? `<button type="button" class="btn btn-ghost btn-mini" data-sound-more="${esc(entry.term)}">${esc(label)}</button>`
       : "";
     return `<article class="sound-card">
       <header class="sound-head">
@@ -2222,13 +2252,27 @@ function renderSounds() {
   }).join("");
 }
 
-async function loadAllSoundMatches(term) {
+async function loadSoundMatches(term, button = null) {
+  const loaded = state.soundFull[term] || [];
+  // De eerste klik vervangt de preview door de eerste duizend; elke volgende
+  // klik haalt de volgende duizend op. Zo is er geen plafond meer bij 200.
+  const page = Math.floor(loaded.length / SOUND_PAGE_SIZE);
+  const original = button ? button.textContent : "";
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Loading…";
+  }
   try {
-    const data = await api(`/api/sounds/matches?term=${encodeURIComponent(term)}&page_size=200`);
-    state.soundFull[term] = data.items;
+    const data = await api(`/api/sounds/matches?term=${encodeURIComponent(term)}`
+      + `&page=${page}&page_size=${SOUND_PAGE_SIZE}`);
+    state.soundFull[term] = loaded.concat(data.items || []);
     renderSounds();
   } catch (error) {
     toast(error.message, "error");
+    if (button) {
+      button.disabled = false;
+      button.textContent = original;
+    }
   }
 }
 
@@ -2522,6 +2566,338 @@ function renderTrash() {
         </article>`).join("")}</div>
     </div>`;
   }).join("");
+}
+
+/* --------------------------------------------------------- maintenance */
+
+function maintenanceAction(label, action, attrs = "") {
+  return `<button type="button" class="btn btn-ghost btn-mini" data-maint-action="${action}" ${attrs}>${esc(label)}</button>`;
+}
+
+function maintenanceRow(title, meta, path, action = "", staticTitle = false) {
+  return `<article class="maint-row">
+    <div class="maint-main">
+      <strong class="maint-name${staticTitle ? " maint-static" : ""}">${esc(title)}</strong>
+      <span class="muted small">${esc(meta)}</span>
+    </div>
+    <span class="maint-path" title="${esc(path)}">${esc(path)}</span>
+    <span class="maint-row-action">${action}</span>
+  </article>`;
+}
+
+const MAINTENANCE_ROW_LIMIT = 250;
+
+function maintenanceLimited(items) {
+  const shown = items.slice(0, MAINTENANCE_ROW_LIMIT);
+  const extra = items.length > shown.length
+    ? `<p class="muted small maint-more">Showing the first ${shown.length} of ${items.length}. The card's fix still handles all of them.</p>`
+    : "";
+  return { items: shown, extra };
+}
+
+function maintenanceSection(title, hint, rows, action = "", extra = "") {
+  if (!rows.length) return "";
+  return `<section class="maint-card">
+    <header class="maint-card-head">
+      <div><h2>${title}</h2><p class="muted small">${hint}</p></div>
+      ${action}
+    </header>
+    ${extra}
+    <div class="maint-list">${rows.join("")}</div>
+  </section>`;
+}
+
+function maintenanceInfoCard(title, body, action = "", tone = "") {
+  return `<section class="maint-card${tone ? ` ${tone}` : ""}">
+    <header class="maint-card-head"><div><h2>${title}</h2><p class="muted small">${body}</p></div>${action}</header>
+  </section>`;
+}
+
+function renderMaintenance() {
+  const data = state.maintenance;
+  const running = Boolean(data && data.running);
+  const report = (data && data.report) || null;
+  const counts = (report && report.counts) || null;
+  const total = counts ? counts.total : 0;
+  if (els.countMaint) els.countMaint.textContent = total ? String(total) : "";
+  els.maintenanceCheckBtn.disabled = running;
+  els.maintenanceCheckBtn.textContent = running ? "Checking…" : "Check again";
+  els.maintenanceProgress.hidden = !running;
+  if (running) {
+    const progress = data.progress || {};
+    const done = progress.done || 0;
+    const all = progress.total || 0;
+    els.maintenanceFill.style.width = all ? `${Math.max(3, Math.round((done / all) * 100))}%` : "3%";
+    els.maintenancePhase.textContent = all
+      ? `${done} / ${all} · ${progress.phase === "samples" ? "sample paths" : "projects"}`
+      : "Reading the index…";
+  }
+
+  if (data && data.error) {
+    els.maintenanceSummary.textContent = "The check could not finish.";
+    els.maintenanceStats.hidden = true;
+    els.maintenanceSections.innerHTML = "";
+    els.maintenanceEmpty.hidden = false;
+    els.maintenanceEmpty.innerHTML = `<strong>The index could not be checked</strong><p>${esc(data.error)}</p>`;
+    return;
+  }
+  if (running || !report) {
+    els.maintenanceSummary.textContent = running
+      ? "Comparing the index with the disk. Nothing is changed while the check runs."
+      : "The index checked against the disk: missing projects, broken renders, stale sample and plugin paths, the export folder and the trash.";
+    els.maintenanceStats.hidden = true;
+    els.maintenanceSections.innerHTML = "";
+    els.maintenanceEmpty.hidden = !running;
+    if (running) els.maintenanceEmpty.innerHTML = `<strong>Checking…</strong><p>Projects and sample paths are compared one by one.</p>`;
+    return;
+  }
+
+  const offlineCount = report.offline_roots.length;
+  if (total) {
+    els.maintenanceSummary.textContent = `${countLabel(total, "thing needs", "things need")} attention. Every fix below changes only the index or the settings.`;
+  } else if (offlineCount) {
+    els.maintenanceSummary.textContent = `${countLabel(offlineCount, "folder is", "folders are")} offline. Nothing there is changed; reconnect the disk and check again.`;
+  } else {
+    els.maintenanceSummary.textContent = "Everything in the index matches the disk.";
+  }
+  const stats = [];
+  if (counts.projects) stats.push(cleanupStatHtml(counts.projects === 1 ? "missing project" : "missing projects", counts.projects, "warn"));
+  if (counts.renders) stats.push(cleanupStatHtml(counts.renders === 1 ? "broken render" : "broken renders", counts.renders, "warn"));
+  if (counts.samples) stats.push(cleanupStatHtml(counts.samples === 1 ? "stale sample path" : "stale sample paths", counts.samples, "warn"));
+  if (counts.settings) stats.push(cleanupStatHtml(counts.settings === 1 ? "missing folder" : "missing folders", counts.settings, "warn"));
+  if (counts.export) stats.push(cleanupStatHtml("export folder", "1", "warn"));
+  if (counts.trash) stats.push(cleanupStatHtml("trash entries", counts.trash, "warn"));
+  if (offlineCount) {
+    stats.push(cleanupStatHtml(offlineCount === 1 ? "folder offline" : "folders offline", offlineCount));
+  }
+  stats.push(`<span class="cleanup-stat muted" title="${esc(exactDate(report.checked_at))}">Checked ${fmtDate(report.checked_at)} · ${report.duration}s</span>`);
+  els.maintenanceStats.innerHTML = stats.join("");
+  els.maintenanceStats.hidden = false;
+
+  const sections = [];
+  if (report.offline_roots.length) {
+    const rows = report.offline_roots.map((root) => maintenanceRow(
+      root.kind === "projects" ? "Project folder" : root.kind === "plugins" ? "Plugin folder" : root.kind === "renders" ? "Render folder" : "Sample folder",
+      root.kind === "projects"
+        ? `${countLabel(root.projects || 0, "project", "projects")} in the index · reconnect the disk and check again`
+        : "Reconnect the disk and check again",
+      root.path, "", true,
+    ));
+    sections.push(maintenanceSection(
+      "Unreachable folders",
+      "These folders are not on the disk right now. DAWScanner leaves everything that lives there alone; nothing is counted as missing and nothing can be forgotten.",
+      rows,
+    ));
+  }
+  if (report.projects.length) {
+    const view = maintenanceLimited(report.projects);
+    const rows = view.items.map((item) => maintenanceRow(
+      item.title,
+      `${String(item.kind || "flp").toUpperCase()} · still in the index, no longer on the disk`,
+      item.path,
+      maintenanceAction("Forget", "forget_projects", `data-maint-ids="${item.id}"`),
+    ));
+    const all = maintenanceAction(`Forget all ${report.projects.length}`, "forget_projects", 'data-maint-all="1"');
+    sections.push(maintenanceSection(
+      "Projects that are gone",
+      "The index still points at these files, but the disk does not have them. Forgetting removes only the index row and its samples; nothing on disk is touched.",
+      rows, all, view.extra,
+    ));
+  }
+  if (report.renders.length) {
+    const view = maintenanceLimited(report.renders);
+    const rows = view.items.map((item) => maintenanceRow(
+      item.title,
+      `${item.field === "linked_render" ? "Linked render" : "Project render"} · ${item.reason}`,
+      item.path,
+      maintenanceAction("Unlink", "unlink_renders", `data-maint-ids="${item.project_id}"`),
+    ));
+    const projectIds = [...new Set(report.renders.map((item) => item.project_id))];
+    const all = maintenanceAction(`Unlink all ${projectIds.length}`, "unlink_renders", 'data-maint-all="1"');
+    sections.push(maintenanceSection(
+      "Broken render links",
+      "The render this project points at is missing, empty or unreadable. Unlinking only clears that pointer; the project and any files stay where they are.",
+      rows, all, view.extra,
+    ));
+  }
+  if (report.sample_paths.length) {
+    const view = maintenanceLimited(report.sample_paths);
+    const rows = view.items.map((item) => maintenanceRow(
+      item.name || osBase(item.path),
+      `${countLabel(item.projects, "project still points", "projects still point")} here · the file is gone`,
+      item.path,
+      maintenanceAction("Mark missing", "mark_sample_paths_missing", `data-maint-path-id="${item.path_id}"`),
+    ));
+    const all = maintenanceAction(`Mark all ${report.sample_paths.length} missing`, "mark_sample_paths_missing", 'data-maint-all="1"');
+    sections.push(maintenanceSection(
+      "Sample paths that expired",
+      "These resolved sample files are gone. Marking them missing clears the broken path and lets \"Fix samples\" look for them again; the sample names stay in the index.",
+      rows, all, view.extra,
+    ));
+  }
+  for (const [key, title, hint] of [
+    ["sample_roots", "Missing sample folders", "These folders in Settings are gone. Removing them from the settings does not touch any file; reconnect the disk instead if it is only unplugged."],
+    ["plugin_dirs", "Missing plugin folders", "These plugin folders in Settings are gone. Removing them from the settings does not uninstall or delete any plugin."],
+  ]) {
+    const items = report.settings_paths.filter((item) => item.key === key);
+    if (!items.length) continue;
+    const view = maintenanceLimited(items);
+    const rows = view.items.map((item) => maintenanceRow(
+      item.label, "Configured in Settings · not on the disk", item.path,
+      maintenanceAction("Remove from settings", "remove_setting_paths",
+        `data-maint-key="${key}" data-maint-path="${esc(item.path)}"`), true,
+    ));
+    const all = maintenanceAction(`Remove all ${items.length}`, "remove_setting_paths",
+      `data-maint-key="${key}" data-maint-all="1"`);
+    sections.push(maintenanceSection(title, hint, rows, all, view.extra));
+  }
+  const exportState = report.export || {};
+  if (exportState.state !== "ok") {
+    let title = "Export folder";
+    let body = "";
+    let action = "";
+    if (exportState.state === "unset") {
+      body = "No export folder is chosen yet. Choose one in Settings to export renders and audio there.";
+      action = `<button type="button" class="btn btn-ghost btn-mini" data-maint-settings="1">Open settings</button>`;
+    } else if (exportState.state === "missing" && exportState.creatable) {
+      body = `The export folder is gone: ${esc(exportState.path)}. It can be created again; nothing else is created.`;
+      action = maintenanceAction("Create folder", "create_export_dir");
+    } else if (exportState.state === "missing") {
+      body = `The export folder is gone and the folder above it is not reachable or writable: ${esc(exportState.path)}. Reconnect the disk or choose another folder in Settings.`;
+      action = `<button type="button" class="btn btn-ghost btn-mini" data-maint-settings="1">Open settings</button>`;
+    } else if (exportState.state === "not_a_folder") {
+      body = `The export path is not a folder: ${esc(exportState.path)}. Choose another folder in Settings.`;
+      action = `<button type="button" class="btn btn-ghost btn-mini" data-maint-settings="1">Open settings</button>`;
+    } else if (exportState.state === "read_only") {
+      body = `The export folder cannot be written to: ${esc(exportState.path)}. Choose another folder in Settings or fix its permissions.`;
+      action = `<button type="button" class="btn btn-ghost btn-mini" data-maint-settings="1">Open settings</button>`;
+    }
+    if (body) sections.push(maintenanceInfoCard(title, body, action, "warn"));
+  }
+
+  const trash = report.trash || {};
+  const trashTotals = trash.totals || { files: 0, bytes: 0, batches: 0 };
+  const trashIssues = (trash.broken || []).length + (trash.skipped || []).length
+    + (trash.empty || []).length + (trash.orphans || []).length;
+  if (trashIssues || trashTotals.files) {
+    const details = [];
+    if ((trash.broken || []).length) details.push(`${countLabel(trash.broken.length, "trash file is", "trash files are")} gone from the trash`);
+    if ((trash.skipped || []).length) details.push(`${countLabel(trash.skipped.length, "file", "files")} no longer at the original path`);
+    if ((trash.empty || []).length) details.push(`${countLabel(trash.empty.length, "empty round", "empty rounds")}`);
+    if ((trash.orphans || []).length) details.push(`${countLabel(trash.orphans.length, "folder without a manifest", "folders without a manifest")} (left alone)`);
+    const info = details.length ? `${details.join(" · ")}.` : `${countLabel(trashTotals.files, "file", "files")} · ${fmtBytes(trashTotals.bytes)} in the trash.`;
+    const actions = [];
+    if ((trash.broken || []).length || (trash.skipped || []).length || (trash.empty || []).length) {
+      actions.push(maintenanceAction("Clean up broken entries", "clean_trash"));
+    }
+    actions.push(`<button type="button" class="btn btn-ghost btn-mini" data-maint-goto="cleanup">Open the trash</button>`);
+    sections.push(maintenanceInfoCard("Trash", info, `<span class="maint-actions">${actions.join("")}</span>`));
+  }
+
+  els.maintenanceSections.innerHTML = sections.join("");
+  const clean = !sections.length && !total && !offlineCount;
+  els.maintenanceEmpty.hidden = !clean;
+  if (clean) {
+    els.maintenanceEmpty.innerHTML = `<strong>Everything matches the disk</strong><p>No missing projects, broken renders or expired sample paths. The export folder is ready and the trash holds nothing.</p>`;
+  }
+}
+
+async function loadMaintenance() {
+  try {
+    const data = await api("/api/maintenance");
+    state.maintenance = data;
+    renderMaintenance();
+    clearTimeout(state.maintenanceTimer);
+    if (data.running) {
+      state.maintenanceTimer = setTimeout(() => {
+        if (state.view === "maintenance") loadMaintenance();
+      }, 500);
+      return;
+    }
+    const stale = !data.report || !data.checked_at
+      || (Date.now() / 1000 - data.checked_at > 300);
+    if (!data.error && stale) startMaintenance();
+  } catch (error) {
+    toast(error.message, "error");
+  }
+}
+
+async function startMaintenance() {
+  try {
+    await api("/api/maintenance/check", { method: "POST", body: {} });
+    loadMaintenance();
+  } catch (error) {
+    toast(error.message, "error");
+  }
+}
+
+function maintenanceResultMessage(result) {
+  if (result.action === "forget_projects") {
+    return `${countLabel(result.removed, "project", "projects")} forgotten${result.skipped ? ` · ${result.skipped} skipped` : ""} — checking again…`;
+  }
+  if (result.action === "unlink_renders") {
+    return `${countLabel(result.fields || result.unlinked, "render link", "render links")} unlinked — checking again…`;
+  }
+  if (result.action === "mark_sample_paths_missing") {
+    return `${countLabel(result.samples, "sample", "samples")} marked missing — checking again…`;
+  }
+  if (result.action === "remove_setting_paths") {
+    return `${countLabel(result.removed, "folder", "folders")} removed from the settings — checking again…`;
+  }
+  if (result.action === "create_export_dir") {
+    return result.created ? "Export folder created — checking again…" : "The export folder already exists.";
+  }
+  if (result.action === "clean_trash") {
+    const cleaned = (result.forgotten || 0) + (result.tidied || 0);
+    if (cleaned) {
+      return `${countLabel(cleaned, "trash entry", "trash entries")} cleaned up — checking again…`;
+    }
+    return `${countLabel(result.batches_removed || 0, "empty trash round", "empty trash rounds")} cleaned up — checking again…`;
+  }
+  return "Repair done — checking again…";
+}
+
+async function repairMaintenance(action, dataset) {
+  const report = (state.maintenance && state.maintenance.report) || null;
+  if (!report) return;
+  const body = { action };
+  let question = "";
+  if (action === "forget_projects") {
+    const ids = dataset.maintAll ? report.projects.map((item) => item.id) : [Number(dataset.maintIds)];
+    body.ids = ids;
+    question = `Forget ${countLabel(ids.length, "project", "projects")}? Only the index rows disappear; nothing on disk is moved or deleted.`;
+  } else if (action === "unlink_renders") {
+    const ids = dataset.maintAll
+      ? [...new Set(report.renders.map((item) => item.project_id))]
+      : [Number(dataset.maintIds)];
+    body.ids = ids;
+    question = `Unlink the broken render of ${countLabel(ids.length, "project", "projects")}? Only the pointer is cleared; files stay where they are.`;
+  } else if (action === "mark_sample_paths_missing") {
+    const ids = dataset.maintAll
+      ? report.sample_paths.map((item) => item.path_id)
+      : [Number(dataset.maintPathId)];
+    body.path_ids = ids;
+    question = `Mark ${countLabel(ids.length, "expired sample path", "expired sample paths")} missing? The sample names stay in the index; only the broken path is cleared.`;
+  } else if (action === "remove_setting_paths") {
+    const key = dataset.maintKey;
+    body.key = key;
+    body.paths = dataset.maintAll
+      ? report.settings_paths.filter((item) => item.key === key).map((item) => item.path)
+      : [dataset.maintPath];
+    question = `Remove ${countLabel(body.paths.length, "folder", "folders")} from the settings? No files or plugins are deleted.`;
+  } else if (action === "create_export_dir") {
+    question = `Create the export folder at ${report.export.path}?`;
+  } else if (action === "clean_trash") {
+    question = "Clean up the trash administration? Only manifests of files that are already gone and empty folders are removed; existing trash files stay.";
+  }
+  if (!question || !confirm(question)) return;
+  try {
+    const result = await api("/api/maintenance/repair", { method: "POST", body });
+    toast(maintenanceResultMessage(result));
+    startMaintenance();
+  } catch (error) {
+    toast(error.message, "error");
+  }
 }
 
 async function startCleanup() {
@@ -3340,6 +3716,7 @@ function applyState(data) {
   state.pluginDirs = data.plugin_dirs || [];
   state.mappings = data.mappings;
   state.indexSamples = data.index_samples;
+  state.autoPreview = data.auto_preview !== false;
   if (!scanSpeedSaving && !scanSpeedSaveTimer
       && !(document.activeElement && document.activeElement.matches?.("[data-scan-speed]"))) {
     state.scanSpeed = typeof data.scan_speed === "number"
@@ -3382,9 +3759,13 @@ function applyState(data) {
     } else if (data.scan.kind === "audio") {
       const count = data.audio ? data.audio.total : 0;
       toast(`Audio done — ${count} file${count === 1 ? "" : "s"} with a length`);
+      // De lijst op de pagina is nu oud: een scan die net klaar is hoort meteen
+      // zichtbaar te worden, ook als de schuif nog focus heeft.
+      if (state.view === "audio") loadAudio();
     } else if (data.scan.kind === "compact") {
       toast(compactMessage(data.scan));
       renderIndexInfo();
+      if (state.view === "folders") loadFolders();
     } else if (data.scan.kind === "queries") {
       const count = data.scan.projects_seen || 0;
       toast(`Search folders — ${count} found`);
@@ -3940,6 +4321,7 @@ function renderQueueRow(status, key) {
   const state = job.state === "running" ? `${job.progress || 0}% · ${job.message || "rendering"}`
     : job.state === "queued" ? "Waiting in the queue"
     : job.state === "done" ? `Done${job.seconds ? ` in ${Math.round(job.seconds)} s` : ""}${(job.checks || []).length ? ` · ⚠ ${job.checks[0]}` : ""}`
+    : job.state === "stopped" ? "Stopped"
     : `Failed: ${job.error || "unknown error"}`;
   return `<li class="renderqueue-row ${esc(job.state || "")}${(job.checks || []).length ? " checked-warn" : ""}" data-id="${esc(key)}">
     <span class="renderqueue-name" title="${esc(title)}">${esc(title)}</span>
@@ -3951,7 +4333,7 @@ function renderQueueRow(status, key) {
 
 function renderQueuePanel(status) {
   const jobs = (status && status.jobs) || {};
-  const rank = { running: 0, queued: 1, failed: 2, done: 3 };
+  const rank = { running: 0, queued: 1, failed: 2, stopped: 3, done: 4 };
   const keys = Object.keys(jobs).sort((a, b) => (
     (rank[jobs[a].state] ?? 9) - (rank[jobs[b].state] ?? 9) || Number(a) - Number(b)
   ));
@@ -4090,6 +4472,7 @@ function renderEngineStatus() {
   slot.textContent = job.state === "running" ? `${job.progress || 0}% · ${job.message || ""}`
     : job.state === "queued" ? "Waiting in the render queue…"
     : job.state === "done" ? `Rendered${job.seconds ? ` in ${Math.round(job.seconds)} s` : ""}`
+    : job.state === "stopped" ? "Stopped"
     : `Failed: ${job.error || "unknown error"}`;
 }
 
@@ -4500,7 +4883,7 @@ function projectRowHtml(item, columns) {
   if (item.error) sub.push('<span class="badge error">read error</span>');
   const cells = {
     name: `<td class="namecell">
-      <div class="pname"><span class="kind-tag${isLogic ? " logic" : ""}" aria-label="${isLogic ? "Logic project" : "FL Studio project"}">${isLogic ? "Logic" : "FL"}</span>${renderLabelDots(item)}<span class="title" title="${esc(title)}">${esc(title)}</span>${sameName(title, item.name) ? "" : `<span class="file">${esc(item.name)}</span>`}</div>
+      <div class="pname"><button type="button" class="kind-tag${isLogic ? " logic" : ""}" data-action="flp" aria-expanded="false" title="${esc(tr(`Play the project itself: its arrangement, track by track (${isLogic ? "Logic" : "FL Studio"} not needed)`))}" aria-label="${esc(tr("Play the project's timeline"))}">${isLogic ? "Logic" : "FL"}</button>${renderLabelDots(item)}<span class="title" title="${esc(title)}">${esc(title)}</span>${sameName(title, item.name) ? "" : `<span class="file">${esc(item.name)}</span>`}</div>
       <div class="row-sub">${sub.join("")}</div>
     </td>`,
     bpm: item.tempo || !item.audio_bpm
@@ -5204,6 +5587,9 @@ function onMiniPlayerKey(event) {
 
 function playSrc(url, title) {
   stopMusicPlayback();
+  // Nooit twee dingen tegelijk: de tijdlijnspeler zwijgt als de mini-speler
+  // begint, en andersom (togglePlayer pauzeert de mini-speler).
+  if (songPlayer.playing) pausePlayer();
   const audio = els.playerAudio;
   if (audio.src.endsWith(url) && !audio.paused) {
     audio.pause();
@@ -5369,11 +5755,13 @@ function fillSettingsForm() {
   els.pluginDirsInput.value = (state.pluginDirs || []).join("\n");
   els.mappingsInput.value = state.mappings.map((m) => `${m.from} = ${m.to}`).join("\n");
   els.indexSamplesInput.checked = Boolean(state.indexSamples);
+  els.autoPreviewInput.checked = Boolean(state.autoPreview);
   els.exportDirInput.value = state.exportDir || "";
   els.shareEditInput.value = state.shareAllowEdit ? "1" : "0";
   els.shareNameInput.value = state.shareName || "";
   els.sendEmailInput.value = state.sendEmail || "";
   els.languageInput.value = state.language || (window.dawscannerI18n ? window.dawscannerI18n.lang : "en");
+  els.effectsInput.value = window.DAWScannerThemes ? window.DAWScannerThemes.effects() : "full";
   loadInstalledPlugins(false);
   renderIndexInfo();
   els.settingsError.hidden = true;
@@ -6113,6 +6501,7 @@ async function saveSettings(event) {
         sample_roots: sampleRoots,
         mappings,
         index_samples: els.indexSamplesInput.checked,
+        auto_preview: els.autoPreviewInput.checked,
         scan_speed: state.scanSpeed,
         export_dir: lastPathValue(els.exportDirInput.value),
         share_name: els.shareNameInput.value.trim(),
@@ -6129,6 +6518,7 @@ async function saveSettings(event) {
     state.sampleRoots = saved.sample_roots;
     state.mappings = saved.mappings;
     state.indexSamples = saved.index_samples;
+    state.autoPreview = saved.auto_preview !== false;
     state.exportDir = saved.export_dir || "";
     state.onboarded = Boolean(saved.onboarded);
     setSetupMode(false);
@@ -7826,7 +8216,7 @@ function sharedGroupLabel(item, mode) {
   if (mode === "month") {
     const stamp = Number(item.mtime) || 0;
     if (!stamp) return "No date";
-    return new Date(stamp * 1000).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+    return new Date(stamp * 1000).toLocaleDateString(dateLocale(), { month: "long", year: "numeric" });
   }
   return "";
 }
@@ -8609,11 +8999,12 @@ async function loadSendDestinations() {
   // Elke keer opnieuw: een album dat je net maakte hoort meteen in de lijst.
   const dests = { albums: [], packs: [] };
   try {
-    dests.albums = ((await api("/api/albums")) || {}).items || [];
+    // Dezelfde bron als de muziekpagina: /api/albums levert projectmappen zonder
+    // id, en daarmee kon "Add to album" alleen op een 404 eindigen.
+    const music = (await api("/api/music")) || {};
+    dests.albums = music.albums || [];
+    dests.packs = music.packs || [];
   } catch { /* zonder albums blijft de rij weg */ }
-  try {
-    dests.packs = ((await api("/api/music")) || {}).packs || [];
-  } catch { /* zonder gedeelde albums idem */ }
   return dests;
 }
 
@@ -9141,8 +9532,8 @@ function renderShared(data) {
   if (received.length) {
     const newest = Math.max(...received.map(sharedStamp));
     try {
-      if (newest > (Number(window.localStorage.getItem("scanner.sharedSeen")) || 0)) {
-        window.localStorage.setItem("scanner.sharedSeen", String(newest));
+      if (newest > (Number(window.localStorage.getItem("dawscanner.sharedSeen")) || 0)) {
+        window.localStorage.setItem("dawscanner.sharedSeen", String(newest));
       }
     } catch { /* privé-modus */ }
   }
@@ -9200,15 +9591,15 @@ function sendZipWithWeTransfer(button) {
 
 function initShared() {
   try {
-    const remembered = window.localStorage.getItem("scanner.sharedGroup");
+    const remembered = window.localStorage.getItem("dawscanner.sharedGroup");
     if (["none", "sender", "month", "folder", "kind"].includes(remembered)) state.sharedGroup = remembered;
-    const view = window.localStorage.getItem("scanner.sharedView");
+    const view = window.localStorage.getItem("dawscanner.sharedView");
     if (["rows", "cards", "compact"].includes(view)) state.sharedView = view;
-    const sort = window.localStorage.getItem("scanner.sharedSort");
+    const sort = window.localStorage.getItem("dawscanner.sharedSort");
     if (["newest", "name", "sender"].includes(sort)) state.sharedSort = sort;
-    const size = window.localStorage.getItem("scanner.sharedCardSize");
+    const size = window.localStorage.getItem("dawscanner.sharedCardSize");
     if (["comfy", "dense"].includes(size)) state.sharedCardSize = size;
-    const seen = Number(window.localStorage.getItem("scanner.sharedSeen"));
+    const seen = Number(window.localStorage.getItem("dawscanner.sharedSeen"));
     if (Number.isFinite(seen) && seen > 0) shared.seenAt = seen;
   } catch { /* privé-modus: dan de standaard */ }
   els.sharedPage.addEventListener("click", async (event) => {
@@ -9228,7 +9619,7 @@ function initShared() {
     const viewBtn = event.target.closest("[data-shared-view]");
     if (viewBtn) {
       state.sharedView = viewBtn.dataset.sharedView;
-      try { window.localStorage.setItem("scanner.sharedView", state.sharedView); } catch { /* privé-modus */ }
+      try { window.localStorage.setItem("dawscanner.sharedView", state.sharedView); } catch { /* privé-modus */ }
       if (shared.data) renderShared(shared.data);
       return;
     }
@@ -9264,12 +9655,12 @@ function initShared() {
   });
   els.sharedGroup.addEventListener("change", () => {
     state.sharedGroup = els.sharedGroup.value;
-    try { window.localStorage.setItem("scanner.sharedGroup", state.sharedGroup); } catch { /* privé-modus */ }
+    try { window.localStorage.setItem("dawscanner.sharedGroup", state.sharedGroup); } catch { /* privé-modus */ }
     if (shared.data) renderShared(shared.data);
   });
   els.sharedSort.addEventListener("change", () => {
     state.sharedSort = els.sharedSort.value;
-    try { window.localStorage.setItem("scanner.sharedSort", state.sharedSort); } catch { /* privé-modus */ }
+    try { window.localStorage.setItem("dawscanner.sharedSort", state.sharedSort); } catch { /* privé-modus */ }
     if (shared.data) renderShared(shared.data);
   });
   els.sharedSenderClear.addEventListener("click", () => {
@@ -9278,7 +9669,7 @@ function initShared() {
   });
   els.sharedCardSize.addEventListener("click", () => {
     state.sharedCardSize = state.sharedCardSize === "dense" ? "comfy" : "dense";
-    try { window.localStorage.setItem("scanner.sharedCardSize", state.sharedCardSize); } catch { /* privé-modus */ }
+    try { window.localStorage.setItem("dawscanner.sharedCardSize", state.sharedCardSize); } catch { /* privé-modus */ }
     if (shared.data) renderShared(shared.data);
   });
   els.sharedBulkApply.addEventListener("click", () => {
@@ -9468,7 +9859,14 @@ async function openDrawer(id) {
     toast(error.message, "error");
     return;
   }
-  // Een klik in de lijst opent gewoon het project; beoordelen doe je in Beoordelen.
+  // De index vraagt om een oordeel bij een nieuw project, een project dat je
+  // vaak opent of een dat lang niet beoordeeld is. Die vraag hoort vóór het
+  // paneel; "Decide later" opent de details alsnog.
+  const wantsReview = project.prompt_reason === "opens" || project.prompt_reason === "stale";
+  if (wantsReview && state.labels.length) {
+    showTriage(project);
+    return;
+  }
   showProjectDrawer(project);
 }
 
@@ -9868,6 +10266,7 @@ function studioJobText(id) {
   if (job.state === "running") return { cls: "running", text: `${job.progress || 0}%` };
   if (job.state === "queued") return { cls: "queued", text: "waiting" };
   if (job.state === "done") return { cls: "done", text: "rendered" };
+  if (job.state === "stopped") return { cls: "stopped", text: "stopped" };
   return { cls: "failed", text: "failed" };
 }
 
@@ -9938,7 +10337,9 @@ function renderStudioSelectAll() {
 /* Alles wat bij de zoekopdracht en filter past, ook wat nog niet geladen is. */
 async function studioSelectAll(on) {
   if (!on) {
-    for (const item of studio.items) studioToggle(item.id, false);
+    // Ook wat"Select all" buiten de geladen pagina's aanvinkte moet weg; anders
+    // blijven er onzichtbare projecten geselecteerd en rendert de knop ze mee.
+    studio.selected.clear();
     studioSelectionChanged();
     return;
   }
@@ -10499,7 +10900,7 @@ function renderStudioQueue(status) {
   const list = studioEl("renderPageQueue");
   if (!list || studioEl("renderPage").hidden) return;
   const jobs = (status && status.jobs) || {};
-  const rank = { running: 0, queued: 1, failed: 2, done: 3 };
+  const rank = { running: 0, queued: 1, failed: 2, stopped: 3, done: 4 };
   const keys = Object.keys(jobs).sort((a, b) => (
     (rank[jobs[a].state] ?? 9) - (rank[jobs[b].state] ?? 9) || Number(b) - Number(a)
   ));
@@ -10762,7 +11163,7 @@ function openRenderDialog(project) {
   els.renderPath.value = project.linked_render || project.preview || "";
   els.renderSave.textContent = project.linked_render ? "Change" : "Link";
   els.renderUnlink.hidden = !project.linked_render;
-  els.renderError.hidden = true;
+  els.renderLinkError.hidden = true;
   els.renderPath.focus();
   if (!els.renderDialog.open) els.renderDialog.showModal();
 }
@@ -10800,8 +11201,8 @@ async function saveRenderLink(path) {
       ? "Render unlinked."
       : `Render linked${updated.render_name ? `: ${updated.render_name}` : "."}`);
   } catch (error) {
-    els.renderError.textContent = error.message;
-    els.renderError.hidden = false;
+    els.renderLinkError.textContent = error.message;
+    els.renderLinkError.hidden = false;
   } finally {
     els.renderSave.disabled = false;
   }
@@ -13531,6 +13932,8 @@ function togglePlayer() {
     }
     pausePlayer();
   } else {
+    // De mini-speler en de tijdlijn horen niet door elkaar te klinken.
+    if (!els.playerAudio.paused) els.playerAudio.pause();
     /* In de beoordelingsmodus worden samples pas bij de eerste ▶ geladen. */
     if (songPlayer.lazy) {
       songPlayer.lazy = false;
@@ -14221,7 +14624,8 @@ async function loadSynced() {
         <button type="button" class="btn btn-ghost btn-mini" data-peer-remove="${esc(item.fingerprint)}" title="Remove this project from the synced list">Remove</button>
       </div>
     </li>`).join("");
-    els.countSynced.textContent = items.length ? String(items.length) : "";
+    const syncedTotal = Number.isFinite(data.total) ? data.total : items.length;
+    els.countSynced.textContent = syncedTotal ? String(syncedTotal) : "";
   } catch (error) {
     els.syncedList.innerHTML = "";
     els.syncedEmpty.hidden = false;
@@ -14310,6 +14714,7 @@ els.syncedSearch.addEventListener("input", debounce(loadSynced, 200));
 els.syncedBack.addEventListener("click", () => goToView("all"));
 els.syncedBrowse.addEventListener("click", () => goToView("shared"));
 els.syncedRemoveAll.addEventListener("click", async () => {
+  if (!window.confirm("Remove every project from your synced list? Nothing on disk is touched.")) return;
   try {
     const data = await api("/api/peers/forget-projects", { method: "POST", body: { all: true } });
     toast(data.removed ? "The synced list is empty again." : "Nothing to remove.");
@@ -14913,7 +15318,7 @@ function releaseDeadlineDate() {
 }
 
 function releaseDateLabel(date) {
-  return date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+  return date.toLocaleDateString(dateLocale(), { year: "numeric", month: "short", day: "numeric" });
 }
 
 function renderReleaseRules() {
@@ -15036,7 +15441,7 @@ function releaseChipsHtml(events) {
 function renderReleaseCalendar() {
   if (!els.releaseCalendar) return;
   const month = releaseMonthStart();
-  els.releaseMonthLabel.textContent = month.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  els.releaseMonthLabel.textContent = month.toLocaleDateString(dateLocale(), { month: "long", year: "numeric" });
   const first = new Date(month.getFullYear(), month.getMonth(), 1);
   const offset = (first.getDay() + 6) % 7; // maandag eerst
   const gridStart = new Date(first);
@@ -15045,8 +15450,10 @@ function renderReleaseCalendar() {
   const cells = Math.ceil((offset + daysInMonth) / 7) * 7;
   const events = releaseDayEvents();
   const today = isoDay(new Date());
-  const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-    .map((name) => `<span class="release-dow" aria-hidden="true">${name}</span>`).join("");
+  // Maandag eerst, in de taal van de interface.
+  const weekdays = Array.from({ length: 7 }, (_, index) =>
+    `<span class="release-dow" aria-hidden="true">${esc(new Date(2024, 0, 1 + index)
+      .toLocaleDateString(dateLocale(), { weekday: "short" }))}</span>`).join("");
   const days = [];
   for (let index = 0; index < cells; index += 1) {
     const day = new Date(gridStart);
@@ -15128,26 +15535,26 @@ function releaseSplitRowHtml(split) {
   const role = source.role || "composer";
   const state = source.status || "pending";
   return `<li class="release-split">
-    <input class="release-split-name" data-split-name list="releaseContacts" maxlength="120" value="${esc(source.name || "")}" placeholder="Name" aria-label="Writer">
+    <input class="release-split-name" data-split-name list="releaseContacts" maxlength="120" value="${esc(source.name || "")}" placeholder="Name" aria-label="Credit">
     <select class="release-split-role" data-split-role aria-label="Role">${Object.entries(RELEASE_SPLIT_ROLES).map(([value, label]) =>
       `<option value="${value}"${value === role ? " selected" : ""}>${label}</option>`).join("")}</select>
     <input class="release-split-share" data-split-share type="number" min="0" max="100" step="0.5" value="${source.share ?? ""}" placeholder="%" aria-label="Share in percent">
     <select class="release-split-state" data-split-state aria-label="Status">${Object.entries(RELEASE_SPLIT_STATES).map(([value, label]) =>
       `<option value="${value}"${value === state ? " selected" : ""}>${label}</option>`).join("")}</select>
-    <button type="button" class="icon-btn" data-split-remove title="Remove this writer from the track" aria-label="Remove this writer">✕</button>
+    <button type="button" class="icon-btn" data-split-remove title="Remove this credit from the track" aria-label="Remove this credit">✕</button>
   </li>`;
 }
 
 function releaseSplitsHtml(item) {
   const splits = item.splits || [];
   const summary = splits.length
-    ? `${splits.length} ${splits.length === 1 ? "writer" : "writers"} · ${item.share_total}%${item.share_ok ? "" : " · not 100%"}`
+    ? `${splits.length} credit${splits.length === 1 ? "" : "s"} · ${item.share_total}%${item.share_ok ? "" : " · not 100%"}`
     : "Splits";
   return `<details class="release-splits">
     <summary>${esc(summary)}</summary>
     <ul class="release-split-list" data-split-list>${splits.map(releaseSplitRowHtml).join("")}</ul>
     <div class="release-split-actions">
-      <button type="button" class="btn btn-ghost btn-mini" data-split-add>+ Writer</button>
+      <button type="button" class="btn btn-ghost btn-mini" data-split-add>+ Credit</button>
       <button type="button" class="btn btn-primary btn-mini" data-split-save>Save splits</button>
       <span class="hint">Pick a name from your contacts to keep the card linked. The shares should add up to 100%.</span>
     </div>
@@ -15192,7 +15599,7 @@ function releaseCardHtml(plan) {
     : '<span class="release-cover release-cover-empty" aria-hidden="true">▷</span>';
   const ownCover = plan.cover && plan.cover.source === "release";
   const collaborators = plan.collaborators
-    ? `${plan.collaborators} writer${plan.collaborators === 1 ? "" : "s"}${plan.splits_pending
+    ? `${plan.collaborators} credit${plan.collaborators === 1 ? "" : "s"}${plan.splits_pending
       ? ` · ${plan.splits_pending} not approved yet` : " · all approved"}`
     : "No splits yet";
   const shareIssues = plan.share_issues
@@ -15251,7 +15658,47 @@ function replaceReleasePlan(plan) {
   if (!plan || !plan.id) return;
   const index = release.plans.findIndex((item) => Number(item.id) === Number(plan.id));
   if (index >= 0) release.plans[index] = plan;
+  // Een fase verzetten bouwt de kaarten opnieuw op. Zonder dit sloeg dat een
+  // opengeklapte splitsrij dicht en waren namen en percentages die je al typte
+  // weg. Onthoud wat open stond en zet het terug.
+  const kept = captureReleaseEditors();
   renderReleases(release.plans);
+  restoreReleaseEditors(kept);
+}
+
+function captureReleaseEditors() {
+  const kept = [];
+  els.releaseList.querySelectorAll("article[data-release]").forEach((card) => {
+    card.querySelectorAll("details.release-splits[open]").forEach((panel) => {
+      const item = panel.closest("li[data-item]");
+      kept.push({
+        release: card.dataset.release,
+        item: item ? item.dataset.item : "",
+        values: [...panel.querySelectorAll("input, select")].map((field) => field.value),
+      });
+    });
+  });
+  return kept;
+}
+
+function restoreReleaseEditors(kept) {
+  for (const entry of kept) {
+    const card = els.releaseList.querySelector(`article[data-release="${entry.release}"]`);
+    if (!card) continue;
+    const panel = entry.item
+      ? card.querySelector(`li[data-item="${entry.item}"] details.release-splits`)
+      : card.querySelector("details.release-splits");
+    if (!panel) continue;
+    panel.open = true;
+    const fields = () => [...panel.querySelectorAll("input, select")];
+    const add = panel.querySelector("[data-split-add]");
+    // Een rij die je net toevoegde maar nog niet opsloeg bestaat na het
+    // opnieuw tekenen niet meer; zet hem terug voordat de waarden erin gaan.
+    while (add && fields().length < entry.values.length) add.click();
+    fields().forEach((field, index) => {
+      if (index < entry.values.length) field.value = entry.values[index];
+    });
+  }
 }
 
 async function loadReleases() {
@@ -15398,6 +15845,7 @@ async function runReleaseTrackSearch(term) {
    heeft. Dezelfde route als "+ Track…" op de releasekaart, dus je kunt de fase
    daar later gewoon verzetten; het project zelf blijft waar het staat. */
 let projectReleaseTarget = null;
+let projectReleaseToken = 0;
 
 function projectReleasePlanOptions() {
   return (release.plans || []).map((plan) => {
@@ -15409,27 +15857,43 @@ function projectReleasePlanOptions() {
 
 async function openProjectReleaseDialog(item) {
   projectReleaseTarget = item;
+  const token = ++projectReleaseToken;
   els.projectReleaseTitle.textContent = `Send “${baseTitle(item)}” to the release agenda`;
   els.projectReleaseError.hidden = true;
   els.projectReleaseError.textContent = "";
   els.projectReleaseStatus.innerHTML = RELEASE_PHASES.map((phase) =>
     `<option value="${phase}"${phase === "progress" ? " selected" : ""}>${RELEASE_PHASE_LABELS[phase]}</option>`).join("");
+  els.projectReleasePlan.innerHTML = "";
+  els.projectReleasePlan.disabled = true;
+  els.projectReleaseSave.disabled = true;
+  els.projectReleaseSave.textContent = "Send to the agenda";
+  els.projectReleaseHint.textContent = "Checking the release agenda…";
+  // Meteen open, nog voor het ophalen: een trage index mag de klik niet stil
+  // laten verdwijnen.
+  if (!els.projectReleaseDialog.open) els.projectReleaseDialog.showModal();
+  els.projectReleasePlanNew.focus();
+  let data = null;
   // Altijd vers ophalen: zo weet de dialoog of dit project al op een release
   // staat, en dan hoort hij de fase bij te werken in plaats van een tweede
   // regel met hetzelfde nummer te maken.
   try {
-    const data = await api("/api/release/agenda");
-    release.plans = data.items || [];
+    data = await api("/api/release/agenda");
   } catch (error) {
-    toast(error.message, "error");
+    if (token !== projectReleaseToken) return;
+    els.projectReleaseHint.textContent = "";
+    els.projectReleaseError.textContent = error.message;
+    els.projectReleaseError.hidden = false;
+    return;
   }
+  if (token !== projectReleaseToken || !els.projectReleaseDialog.open) return;
+  release.plans = data.items || [];
   els.projectReleasePlan.innerHTML = projectReleasePlanOptions();
   const none = !release.plans.length;
   els.projectReleasePlan.disabled = none;
   els.projectReleaseSave.disabled = none;
+  els.projectReleaseHint.textContent = "";
   if (none) els.projectReleaseHint.textContent = "There is no release planned yet. Plan one and this project goes on it.";
   else syncProjectReleaseStatus();
-  if (!els.projectReleaseDialog.open) els.projectReleaseDialog.showModal();
   if (none) els.projectReleasePlanNew.focus();
   else els.projectReleaseStatus.focus();
 }
@@ -15461,21 +15925,16 @@ async function sendProjectToRelease() {
   const plan = projectReleasePlan();
   if (!item || !plan) return;
   const status = els.projectReleaseStatus.value;
-  const existing = projectReleaseOnPlan(plan);
   els.projectReleaseSave.disabled = true;
   try {
-    if (existing) {
-      await api(`/api/release/agenda/${plan.id}/items/${existing.id}`, {
-        method: "PATCH",
-        body: { status },
-      });
-    } else {
-      await api(`/api/release/agenda/${plan.id}/items`, {
-        method: "POST",
-        body: { kind: "project", project_id: item.id, status },
-      });
-    }
+    // Eén route: de server zet een project dat er al staat naar de nieuwe fase,
+    // dus opnieuw sturen is altijd een POST.
+    await api(`/api/release/agenda/${plan.id}/items`, {
+      method: "POST",
+      body: { kind: "project", project_id: item.id, status },
+    });
     els.projectReleaseDialog.close();
+    projectReleaseTarget = null;
     toast(`“${baseTitle(item)}” is on “${plan.name}” · ${RELEASE_PHASE_LABELS[status] || status}`);
     if (state.view === "releases") loadReleases();
   } catch (error) {
@@ -15567,9 +16026,11 @@ async function submitRelease(event) {
     const count = Number(data.count) || 0;
     const copied = Number(data.copied) || 0;
     const noRender = Number(data.without_render) || 0;
+    const removed = Number(data.removed_audio) || 0;
     const failed = (data.audio_errors || []).length;
     let message = `${count} project${count === 1 ? "" : "s"} written to ${data.folder}`;
     if (copied) message += ` · ${copied} track${copied === 1 ? "" : "s"} copied`;
+    if (removed) message += ` · ${removed} old cop${removed === 1 ? "y" : "ies"} removed`;
     if (noRender) message += ` · ${noRender} without a render`;
     toast(message, failed ? "error" : "");
     if (state.view === "releases") loadReleases();
@@ -15786,11 +16247,13 @@ els.releaseList.addEventListener("change", async (event) => {
 els.releaseTrackClose.addEventListener("click", () => els.releaseTrackDialog.close());
 els.projectReleaseClose.addEventListener("click", () => els.projectReleaseDialog.close());
 els.projectReleaseCancel.addEventListener("click", () => els.projectReleaseDialog.close());
+els.projectReleaseDialog.addEventListener("close", () => { projectReleaseTarget = null; });
 els.projectReleaseSave.addEventListener("click", sendProjectToRelease);
 els.projectReleasePlan.addEventListener("change", syncProjectReleaseStatus);
 /* Nog geen release? Dan gaat dezelfde FLP mee naar de gewone release-dialoog. */
 els.projectReleasePlanNew.addEventListener("click", () => {
   const item = projectReleaseTarget;
+  projectReleaseTarget = null;
   els.projectReleaseDialog.close();
   if (item) openReleaseDialog(null, { ids: [item.id] });
 });
@@ -16286,7 +16749,7 @@ els.soundsList.addEventListener("click", (event) => {
     return;
   }
   const more = event.target.closest("[data-sound-more]");
-  if (more) loadAllSoundMatches(more.dataset.soundMore);
+  if (more) loadSoundMatches(more.dataset.soundMore, more);
 });
 els.audioBack.addEventListener("click", () => {
   state.view = "all";
@@ -16316,6 +16779,28 @@ els.cleanupBack.addEventListener("click", () => {
   applyViewVisibility();
   updateCounts();
   loadProjects();
+});
+els.maintenanceCheckBtn.addEventListener("click", startMaintenance);
+els.maintenanceBack.addEventListener("click", () => {
+  state.view = "all";
+  state.page = 0;
+  clearTimeout(state.maintenanceTimer);
+  applyViewVisibility();
+  updateCounts();
+  loadProjects();
+});
+els.maintenancePage.addEventListener("click", (event) => {
+  if (event.target.closest("[data-maint-settings]")) {
+    els.settingsBtn.click();
+    return;
+  }
+  const goto = event.target.closest("[data-maint-goto]");
+  if (goto) {
+    goToView(goto.dataset.maintGoto);
+    return;
+  }
+  const button = event.target.closest("[data-maint-action]");
+  if (button) repairMaintenance(button.dataset.maintAction, button.dataset);
 });
 els.cleanupQuery.addEventListener("input", debounce(() => {
   state.cleanupQuery = els.cleanupQuery.value;
@@ -16443,8 +16928,8 @@ els.renderUnlink.addEventListener("click", () => saveRenderLink(null));
 els.renderSave.addEventListener("click", () => {
   const path = els.renderPath.value.trim();
   if (!path) {
-    els.renderError.textContent = "Enter a path or choose a file.";
-    els.renderError.hidden = false;
+    els.renderLinkError.textContent = "Enter a path or choose a file.";
+    els.renderLinkError.hidden = false;
     return;
   }
   saveRenderLink(path);
@@ -16456,13 +16941,13 @@ els.renderPath.addEventListener("keydown", (event) => {
 });
 els.renderPick.addEventListener("click", async () => {
   els.renderPick.disabled = true;
-  els.renderError.hidden = true;
+  els.renderLinkError.hidden = true;
   try {
     const data = await api("/api/pick-file", { method: "POST", body: {} });
     if (data.path) els.renderPath.value = data.path;
   } catch (error) {
-    els.renderError.textContent = error.message;
-    els.renderError.hidden = false;
+    els.renderLinkError.textContent = error.message;
+    els.renderLinkError.hidden = false;
   } finally {
     els.renderPick.disabled = false;
   }
@@ -16635,6 +17120,12 @@ els.languageInput.addEventListener("change", async () => {
   } catch (error) {
     toast(error.message, "error");
   }
+});
+
+// Effectniveau staat per browser, net als het thema: het is een visuele
+// voorkeur en hoeft niet naar de index of een andere machine.
+els.effectsInput.addEventListener("change", () => {
+  if (window.DAWScannerThemes) window.DAWScannerThemes.setEffects(els.effectsInput.value);
 });
 initShared();
 initMusic();
@@ -17243,8 +17734,14 @@ async function init() {
   renderAutosaveBtn();
   renderGroupButton();
   await loadState();
-  if (!state.onboarded) openSetup();
-  else if (!state.tourDone) setTimeout(() => window.scannerGuide.onboard(), 600);
+  const boot = window.dawscannerBoot;
+  if (!state.onboarded && boot && boot.shouldShow()) {
+    boot.show();
+  } else if (!state.onboarded) {
+    openSetup();
+  } else if (!state.tourDone) {
+    setTimeout(() => window.scannerGuide.onboard(), 600);
+  }
   await Promise.all([loadFacets(), loadLabels(), loadProjects(), loadContacts()]);
   if (state.scan && state.scan.running) {
     schedulePoll();

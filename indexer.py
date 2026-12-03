@@ -381,6 +381,17 @@ CREATE TABLE IF NOT EXISTS release_items (
     created_at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_release_items ON release_items(release_id, position);
+-- Eén project staat maar op één plek op een release. De knop op de startpagina,
+-- de kaart en de API gebruiken allemaal dezelfde regel; de index bewaakt hem ook
+-- als twee aanvragen elkaar kruisen.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_release_items_project
+    ON release_items(release_id, project_id)
+    WHERE kind = 'project' AND project_id IS NOT NULL;
+-- En dezelfde bounce staat er ook maar één keer op: twee keer "+ Track…" op
+-- hetzelfde nummer hoort niets toe te voegen.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_release_items_track
+    ON release_items(release_id, track_id)
+    WHERE kind = 'audio' AND track_id IS NOT NULL;
 
 -- Wie er meeschrijft aan een nummer en welk deel. De percentages mogen tijdelijk
 -- niet kloppen: de app waarschuwt, ze vult niet zelf aan. Een maker die ook in
@@ -562,6 +573,10 @@ DEFAULT_SETTINGS = {
     "plugin_dirs": [],
     "mappings": [],
     "index_samples": True,
+    # Een audio-bestand naast een project met dezelfde naam automatisch als
+    # preview gebruiken. Uit betekent: bestaande previews blijven, maar een
+    # scan koppelt geen nieuwe.
+    "auto_preview": True,
     "onboarded": False,
     "scan_speed": 1.0,
     # Eén vaste map waar de zip van een project terechtkomt, klaar om naar
@@ -949,6 +964,54 @@ def _migrate(conn: sqlite3.Connection) -> None:
         "CREATE INDEX IF NOT EXISTS idx_release_items "
         "ON release_items(release_id, position)"
     )
+    # Oudere indexen kunnen hetzelfde project twee keer op één release hebben.
+    # Houd de eerste rij, verplaats de splits als de bewaarde rij er nog geen
+    # heeft en ruim de rest op, zodat de unieke index hieronder past.
+    seen: dict[tuple[int, int], int] = {}
+    for row in conn.execute(
+            "SELECT id, release_id, project_id FROM release_items "
+            "WHERE kind = 'project' AND project_id IS NOT NULL "
+            "ORDER BY release_id, project_id, position, id").fetchall():
+        key = (row["release_id"], row["project_id"])
+        if key not in seen:
+            seen[key] = row["id"]
+            continue
+        keep = seen[key]
+        if not conn.execute("SELECT 1 FROM release_splits WHERE item_id = ? LIMIT 1",
+                            (keep,)).fetchone():
+            conn.execute("UPDATE release_splits SET item_id = ? WHERE item_id = ?",
+                         (keep, row["id"]))
+        conn.execute("DELETE FROM release_items WHERE id = ?", (row["id"],))
+    conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_release_items_project "
+        "ON release_items(release_id, project_id) "
+        "WHERE kind = 'project' AND project_id IS NOT NULL"
+    )
+    # Hetzelfde voor bounces: de oudste regel blijft, de rest gaat weg.
+    seen_tracks: set[tuple[int, int]] = set()
+    for row in conn.execute(
+            "SELECT id, release_id, track_id FROM release_items "
+            "WHERE kind = 'audio' AND track_id IS NOT NULL "
+            "ORDER BY release_id, track_id, position, id").fetchall():
+        key = (row["release_id"], row["track_id"])
+        if key not in seen_tracks:
+            seen_tracks.add(key)
+            continue
+        keep = conn.execute(
+            "SELECT id FROM release_items WHERE release_id = ? AND kind = 'audio'"
+            " AND track_id = ? ORDER BY position, id LIMIT 1",
+            (row["release_id"], row["track_id"]),
+        ).fetchone()["id"]
+        if not conn.execute("SELECT 1 FROM release_splits WHERE item_id = ? LIMIT 1",
+                            (keep,)).fetchone():
+            conn.execute("UPDATE release_splits SET item_id = ? WHERE item_id = ?",
+                         (keep, row["id"]))
+        conn.execute("DELETE FROM release_items WHERE id = ?", (row["id"],))
+    conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_release_items_track "
+        "ON release_items(release_id, track_id) "
+        "WHERE kind = 'audio' AND track_id IS NOT NULL"
+    )
     conn.execute(
         "CREATE TABLE IF NOT EXISTS release_splits ("
         "id INTEGER PRIMARY KEY, "
@@ -1109,6 +1172,7 @@ def get_settings(conn: sqlite3.Connection) -> dict:
             cleaned.append({"from": str(mapping["from"]), "to": clean_path(mapping["to"])})
     settings["mappings"] = cleaned
     settings["index_samples"] = bool(settings.get("index_samples", True))
+    settings["auto_preview"] = bool(settings.get("auto_preview", True))
     settings["scan_speed"] = normalize_scan_speed(settings.get("scan_speed", SCAN_SPEED_DEFAULT))
     # Leeg blijft leeg: ``clean_path("")`` zou de huidige map worden.
     export_dir = str(settings.get("export_dir") or "").strip()
@@ -1187,6 +1251,8 @@ def save_settings(conn: sqlite3.Connection, payload: dict) -> dict:
         current["mappings"] = mappings
     if "index_samples" in payload:
         current["index_samples"] = bool(payload["index_samples"])
+    if "auto_preview" in payload:
+        current["auto_preview"] = bool(payload["auto_preview"])
     if "scan_speed" in payload:
         current["scan_speed"] = normalize_scan_speed(payload["scan_speed"])
     if "export_dir" in payload:
@@ -2399,8 +2465,9 @@ def release_plan(conn: sqlite3.Connection, release_id: int) -> dict | None:
     release["progress"] = (round(release["done"] / release["track_count"] * 100)
                            if release["track_count"] else 0)
     release["share_issues"] = sum(1 for item in items if not item["share_ok"])
-    names = {split["name"].casefold() for item in items for split in item["splits"]}
-    release["collaborators"] = len(names)
+    # Eén creditregel is één persoon met één rol, net als een regel op de
+    # BumaStemra-sheet; zo tellen de kaart en de sheet hetzelfde.
+    release["collaborators"] = sum(len(item["splits"]) for item in items)
     release["splits_pending"] = sum(1 for item in items for split in item["splits"]
                                     if split["status"] != "approved")
     return release
@@ -2553,26 +2620,78 @@ def _renumber_release_items(conn: sqlite3.Connection, release_id: int) -> None:
         conn.execute("UPDATE release_items SET position = ? WHERE id = ?", (position, row["id"]))
 
 
+def _move_release_project(conn: sqlite3.Connection, release_id: int, item_id: int,
+                          entry: dict) -> None:
+    """Zet een project dat al op de release staat op de gekozen fase."""
+    with conn:
+        conn.execute("UPDATE release_items SET status = ?, title = ? WHERE id = ?",
+                     (entry["status"], entry.get("title"), item_id))
+        # Credits die het project later kreeg, horen alsnog bij dit nummer;
+        # bestaande splits blijven staan.
+        _copy_credits_to_item(conn, item_id, entry["project_id"])
+        conn.execute("UPDATE release_plans SET updated_at = ? WHERE id = ?",
+                     (time.time(), release_id))
+
+
 def add_release_item(conn: sqlite3.Connection, release_id: int, payload: dict) -> dict | None:
     """Zet één project of bounce op de release, achteraan."""
     if conn.execute("SELECT 1 FROM release_plans WHERE id = ?",
                     (release_id,)).fetchone() is None:
         return None
     entry = _release_item_entry(conn, payload or {})
-    with conn:
-        position = conn.execute(
-            "SELECT COALESCE(MAX(position), -1) + 1 FROM release_items WHERE release_id = ?",
-            (release_id,),
-        ).fetchone()[0]
-        cursor = conn.execute(
-            "INSERT INTO release_items(release_id, position, kind, project_id, track_id, "
-            "                          title, status, created_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?)",
-            (release_id, position, entry["kind"], entry.get("project_id"),
-             entry.get("track_id"), entry.get("title"), entry["status"], time.time()),
-        )
-        _copy_credits_to_item(conn, cursor.lastrowid, entry.get("project_id"))
-        conn.execute("UPDATE release_plans SET updated_at = ? WHERE id = ?",
-                     (time.time(), release_id))
+    # Eén project staat maar één keer op een release: nog eens sturen is de fase
+    # verzetten, niet een tweede regel met dezelfde titel erbij zetten.
+    existing = None
+    if entry["kind"] == "project" and entry.get("project_id") is not None:
+        existing = conn.execute(
+            "SELECT id FROM release_items WHERE release_id = ? AND kind = 'project'"
+            " AND project_id = ? ORDER BY position, id LIMIT 1",
+            (release_id, entry["project_id"]),
+        ).fetchone()
+    elif entry["kind"] == "audio" and entry.get("track_id") is not None:
+        # Dezelfde bounce nog eens toevoegen voegt niets toe: hij staat er al.
+        existing = conn.execute(
+            "SELECT id FROM release_items WHERE release_id = ? AND kind = 'audio'"
+            " AND track_id = ? ORDER BY position, id LIMIT 1",
+            (release_id, entry["track_id"]),
+        ).fetchone()
+    if existing is not None:
+        if entry["kind"] == "project":
+            _move_release_project(conn, release_id, existing["id"], entry)
+        return release_plan(conn, release_id)
+    try:
+        with conn:
+            position = conn.execute(
+                "SELECT COALESCE(MAX(position), -1) + 1 FROM release_items WHERE release_id = ?",
+                (release_id,),
+            ).fetchone()[0]
+            cursor = conn.execute(
+                "INSERT INTO release_items(release_id, position, kind, project_id, track_id, "
+                "                          title, status, created_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?)",
+                (release_id, position, entry["kind"], entry.get("project_id"),
+                 entry.get("track_id"), entry.get("title"), entry["status"], time.time()),
+            )
+            _copy_credits_to_item(conn, cursor.lastrowid, entry.get("project_id"))
+            conn.execute("UPDATE release_plans SET updated_at = ? WHERE id = ?",
+                         (time.time(), release_id))
+    except sqlite3.IntegrityError:
+        # Twee aanvragen tegelijk: de unieke index houdt de tweede insert tegen.
+        # Die zet dan de fase van de rij die de ander net maakte.
+        if entry["kind"] == "project":
+            winner = conn.execute(
+                "SELECT id FROM release_items WHERE release_id = ? AND kind = 'project'"
+                " AND project_id = ?", (release_id, entry.get("project_id")),
+            ).fetchone()
+            if winner is None:
+                raise
+            _move_release_project(conn, release_id, winner["id"], entry)
+        else:
+            winner = conn.execute(
+                "SELECT 1 FROM release_items WHERE release_id = ? AND kind = 'audio'"
+                " AND track_id = ?", (release_id, entry.get("track_id")),
+            ).fetchone()
+            if winner is None:
+                raise
     return release_plan(conn, release_id)
 
 
@@ -5481,6 +5600,7 @@ class DAWScanner:
             sample_roots = settings["sample_roots"]
             mappings = settings["mappings"]
             index_samples = settings["index_samples"]
+            auto_preview = settings.get("auto_preview", True)
             if self._fixed_speed is None:
                 self._pace = ScanPace(
                     settings["scan_speed"],
@@ -5497,7 +5617,8 @@ class DAWScanner:
             previous = {
                 row["path"]: row
                 for row in conn.execute(
-                    "SELECT id, path, kind, size, mtime, hash, favorite, scanned_at, extra FROM projects"
+                    "SELECT id, path, kind, size, mtime, hash, favorite, scanned_at, extra, "
+                    "preview, preview_mtime FROM projects"
                 )
             }
             new_count = 0
@@ -5578,14 +5699,26 @@ class DAWScanner:
                             continue  # stat mislukte hierboven al
                         path = os.path.join(dirpath, name)
                         stem = os.path.splitext(name)[0]
-                        preview = audio_by_stem.get(stem.casefold())
+                        preview = None
                         preview_mtime = None
-                        if preview:
-                            preview_info = file_stats.get(os.path.basename(preview))
-                            if preview_info is not None:
-                                preview_mtime = preview_info.st_mtime
-                            else:
+                        if auto_preview:
+                            preview = audio_by_stem.get(stem.casefold())
+                            if preview:
+                                preview_info = file_stats.get(os.path.basename(preview))
+                                if preview_info is not None:
+                                    preview_mtime = preview_info.st_mtime
+                                else:
+                                    preview = None
+                        else:
+                            # Automatisch koppelen staat uit: laat een bestaande
+                            # preview met rust in plaats van hem bij elke scan te
+                            # wissen. Een verdwenen bestand ruimt de check op.
+                            old = previous.get(path) or {}
+                            preview = old.get("preview")
+                            preview_mtime = old.get("preview_mtime")
+                            if preview and not os.path.isfile(preview):
                                 preview = None
+                                preview_mtime = None
                         candidates.append({
                             "path": path,
                             "root": root,
@@ -5604,14 +5737,23 @@ class DAWScanner:
                         info = _logic_bundle_stat(path)
                         if info is None:
                             continue  # bundel verdween tijdens de scan
-                        preview = audio_by_stem.get(os.path.splitext(name)[0].casefold())
+                        preview = None
                         preview_mtime = None
-                        if preview:
-                            preview_info = file_stats.get(os.path.basename(preview))
-                            if preview_info is not None:
-                                preview_mtime = preview_info.st_mtime
-                            else:
+                        if auto_preview:
+                            preview = audio_by_stem.get(os.path.splitext(name)[0].casefold())
+                            if preview:
+                                preview_info = file_stats.get(os.path.basename(preview))
+                                if preview_info is not None:
+                                    preview_mtime = preview_info.st_mtime
+                                else:
+                                    preview = None
+                        else:
+                            old = previous.get(path) or {}
+                            preview = old.get("preview")
+                            preview_mtime = old.get("preview_mtime")
+                            if preview and not os.path.isfile(preview):
                                 preview = None
+                                preview_mtime = None
                         candidates.append({
                             "path": path,
                             "root": root,
@@ -6074,7 +6216,8 @@ def query_sound_matches(conn: sqlite3.Connection, term: str,
         f"""
         SELECT a.id, a.path, a.root, a.dir, a.name, a.size, a.mtime, a.duration, a.format
         FROM audio_files a WHERE {where}
-        ORDER BY (LOWER(a.name) LIKE ?) DESC, LENGTH(a.name) ASC, a.name COLLATE NOCASE ASC
+        ORDER BY (LOWER(a.name) LIKE ?) DESC, LENGTH(a.name) ASC,
+                 a.name COLLATE NOCASE ASC, a.id ASC
         LIMIT ? OFFSET ?
         """,
         [*args, f"{term.strip().casefold()}%", page_size, page * page_size],

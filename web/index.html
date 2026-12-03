@@ -30,6 +30,82 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+<div id="bootScreen" class="boot-screen" hidden role="dialog" aria-modal="true" aria-labelledby="bootTitle">
+  <div class="boot-atmosphere" aria-hidden="true"><span></span><span></span><span></span></div>
+  <header class="boot-top">
+    <div class="boot-brand">
+      <span class="boot-brand-mark" aria-hidden="true">DS</span>
+      <span class="boot-brand-text"><b>DAWScanner</b><small>Studio index</small></span>
+    </div>
+    <span class="boot-chip">First start</span>
+  </header>
+  <main class="boot-main" tabindex="0">
+    <div class="boot-heading">
+      <p class="boot-kicker">Your whole studio, connected</p>
+      <h1 id="bootTitle">Every project. <em>One quiet place.</em></h1>
+      <p class="boot-lede">FL Studio and Logic files, samples, renders and releases — read from this computer, never uploaded.</p>
+    </div>
+    <div class="boot-stage">
+      <svg class="boot-wires" viewBox="0 0 1000 560" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <filter id="bootWireGlow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="3" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <path class="boot-wire w1" d="M500 280 C410 226 310 184 178 136"/>
+        <path class="boot-wire w2" d="M500 280 C602 218 706 168 828 122"/>
+        <path class="boot-wire w3" d="M500 280 C392 316 280 356 152 392"/>
+        <path class="boot-wire w4" d="M500 280 C610 314 722 350 850 374"/>
+        <path class="boot-wire w5" d="M500 280 C438 360 382 448 324 508"/>
+        <path class="boot-wire w6" d="M500 280 C562 362 620 448 678 508"/>
+        <circle class="boot-hub" cx="500" cy="280" r="4"/>
+      </svg>
+      <div class="boot-orbit orbit-a" aria-hidden="true"></div>
+      <div class="boot-orbit orbit-b" aria-hidden="true"></div>
+      <div class="boot-core">
+        <div class="boot-ring ring-a" aria-hidden="true"></div>
+        <div class="boot-ring ring-b" aria-hidden="true"></div>
+        <div class="boot-disc" aria-hidden="true">
+          <span class="boot-disc-mark">DS</span>
+          <span class="boot-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        </div>
+        <span class="boot-core-label">Local index</span>
+      </div>
+      <div class="boot-node n-projects">
+        <span class="boot-node-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9h17M9 4v16"/></svg></span>
+        <b>Projects</b><small>BPM, keys, plugins and versions</small>
+      </div>
+      <div class="boot-node n-samples">
+        <span class="boot-node-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg></span>
+        <b>Samples</b><small>Know what is missing before you open</small>
+      </div>
+      <div class="boot-node n-renders">
+        <span class="boot-node-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 18V9M9 18V5M14 18v-6M19 18V7"/><path d="M3 21h18"/></svg></span>
+        <b>Renders</b><small>Songs, tracks and stems in one queue</small>
+      </div>
+      <div class="boot-node n-releases">
+        <span class="boot-node-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>
+        <b>Releases</b><small>Beatpacks, credits and a release agenda</small>
+      </div>
+      <div class="boot-node n-maintenance">
+        <span class="boot-node-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4.2 4.2 0 0 0-5.6 5.6L4 17l3 3 5.1-5.1a4.2 4.2 0 0 0 5.6-5.6l-2.5 2.5-2.9-.7-.7-2.9 2.1-1.9z"/></svg></span>
+        <b>Maintenance</b><small>The index checked against the disk</small>
+      </div>
+      <div class="boot-node n-share">
+        <span class="boot-node-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h13M14 5l3 3-3 3M20 16H7M10 13l-3 3 3 3"/></svg></span>
+        <b>Share</b><small>Straight to another producer</small>
+      </div>
+    </div>
+  </main>
+  <footer class="boot-foot">
+    <p>Local-first <span aria-hidden="true">·</span> no account <span aria-hidden="true">·</span> no cloud</p>
+    <div class="boot-actions">
+      <button type="button" class="btn btn-ghost" id="bootSkip">Look around first</button>
+      <button type="button" class="btn btn-primary" id="bootStart">Set up my folders <span aria-hidden="true">→</span></button>
+    </div>
+  </footer>
+</div>
 <header class="topbar">
   <button type="button" class="brand" id="homeBtn" title="Back to all projects" aria-label="Back to all projects">
     <span class="brand-mark">FL</span>
@@ -57,8 +133,9 @@
       <option value="recent">Recently changed</option>
       <option value="name">File name</option>
       <option value="title">Title</option>
-      <option value="bpm">BPM</option>
-      <option value="category">Category</option>
+                <option value="bpm">BPM</option>
+          <option value="key">Key</option>
+          <option value="category">Category</option>
       <option value="plugins">Plugins</option>
       <option value="samples">Samples</option>
       <option value="size">Size</option>
@@ -216,6 +293,9 @@
         </button>
         <button class="side-item" data-view="sounds" title="Search your audio files by name with folders that start with ?">
           <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg></span><span>Sound search</span><span class="count" id="countSounds"></span>
+        </button>
+        <button class="side-item" data-view="maintenance" title="Check the index against the disk and repair what is safe">
+          <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4.2 4.2 0 0 0-5.6 5.6L4 17l3 3 5.1-5.1a4.2 4.2 0 0 0 5.6-5.6l-2.5 2.5-2.9-.7-.7-2.9 2.1-1.9z"/></svg></span><span>Maintenance</span><span class="count" id="countMaint"></span>
         </button>
       </div>
     </nav>
@@ -441,6 +521,28 @@
         <p class="muted small">Files wait here. Listen to them, put them back, or delete them only once you are sure you are not missing anything. The trash lives in a <code>trash</code> folder next to your index and keeps working after a restart.</p>
         <div id="trashList" class="cleanup-list"></div>
       </section>
+    </section>
+
+    <section id="maintenancePage" class="maintenance-page" hidden aria-label="Maintenance">
+      <div class="dup-hero">
+        <div>
+          <div class="eyebrow">Clean up</div>
+          <h1>Maintenance</h1>
+          <p class="muted" id="maintenanceSummary">The index checked against the disk: missing projects, broken renders, stale sample and plugin paths, the export folder and the trash.</p>
+        </div>
+        <div class="folder-actions">
+          <button type="button" class="btn btn-primary" id="maintenanceCheckBtn">Check again</button>
+          <button type="button" class="btn btn-ghost" id="maintenanceBack">← All projects</button>
+        </div>
+      </div>
+      <div class="cleanup-progress" id="maintenanceProgress" hidden>
+        <div class="scan-track"><i id="maintenanceFill"></i></div>
+        <span class="muted" id="maintenancePhase"></span>
+      </div>
+      <div class="cleanup-stats" id="maintenanceStats" hidden></div>
+      <div class="maintenance-sections" id="maintenanceSections"></div>
+      <div class="empty" id="maintenanceEmpty" hidden></div>
+      <p class="cleanup-note muted small">Repairs only change the index or DAWScanner's settings. Your project files, renders, samples and plugins are never moved or deleted; the only thing this page may create is the export folder you chose.</p>
     </section>
 
     <section id="relaxPage" class="relax-page" hidden aria-label="Shuffle">
@@ -1028,6 +1130,13 @@
           <span class="muted">Fast</span>
         </div>
       </div>
+      <label class="check setup-optional">
+        <input id="autoPreviewInput" type="checkbox" checked>
+        <span>Use a render next to a project as its preview
+          <small class="muted">(an audio file with the same name, such as Track.wav next to Track.flp)</small>
+        </span>
+      </label>
+      <p class="hint">Turn this off to keep the scanner from linking new previews. Previews you already have stay; a scan will not add new ones. Takes effect on the next scan.</p>
       </section>
       <section class="settings-pane" id="settingsPaneSharing" data-settings-pane="sharing" role="tabpanel" aria-labelledby="settingsTabSharing" hidden>
       <div class="field setup-optional">
@@ -1087,6 +1196,17 @@
       </div>
       <div class="field setup-optional">
         <div class="field-head">
+          <label for="effectsInput">Visual effects</label>
+        </div>
+        <select id="effectsInput">
+          <option value="full">Full</option>
+          <option value="reduced">Reduced</option>
+          <option value="off">Off</option>
+        </select>
+        <small>Full keeps the glass, glow and motion. Reduced drops blur and ambient motion. Off is flat and static for slower computers.</small>
+      </div>
+      <div class="field setup-optional">
+        <div class="field-head">
           <span>Interface</span>
         </div>
         <small>Scrolling lets the whole page move; Fixed keeps the top bar and the menu in place and scrolls only the list.</small>
@@ -1103,6 +1223,7 @@
           <button type="button" class="btn btn-ghost btn-mini" id="themesBtn" title="Choose or make a theme">◐ Themes…</button>
           <button type="button" class="btn btn-ghost btn-mini" id="manualOpenBtn" title="Every step of DAWScanner, clickable, with your favorites">📖 Manual</button>
           <button type="button" class="btn btn-ghost btn-mini" id="tourAgainBtn" title="The short tour of DAWScanner from the first start">Show the tour again</button>
+          <button type="button" class="btn btn-ghost btn-mini" id="welcomeReplayBtn" title="The welcome screen from the very first start">Welcome screen</button>
           <button type="button" class="btn btn-ghost btn-mini" id="shortcutsBtn" title="All keyboard shortcuts (?)">Keyboard shortcuts</button>
         </div>
       </div>
@@ -1284,7 +1405,7 @@
       </div>
       <input id="renderPath" type="text" spellcheck="false" autocomplete="off" placeholder="/mnt/share/Renders/my track.mp3">
     </div>
-    <p id="renderError" class="form-error" hidden></p>
+    <p id="renderLinkError" class="form-error" hidden></p>
   </div>
   <div class="dialog-foot">
     <button type="button" class="btn btn-ghost" id="renderUnlink" hidden>Unlink</button>
@@ -1728,7 +1849,7 @@
       <div id="releaseRules" class="release-rules"></div>
       <div class="release-buma">
         <h3>BumaStemra</h3>
-        <p id="releaseBumaText" class="hint">Register each work in MijnBumaStemra, with every writer and share. DAWScanner puts a ready-to-fill sheet in the release folder.</p>
+        <p id="releaseBumaText" class="hint">Register each work in MijnBumaStemra, with every writer and share. The sheet in the release folder lists the same credits, including producers (they register with SENA), so its percentages match the release card.</p>
         <a id="releaseBumaLink" href="https://bumastemra.nl/faq/hoe-meld-ik-mijn-werken-aan/" target="_blank" rel="noreferrer">Open MijnBumaStemra</a>
       </div>
       <p class="form-error" id="releaseError" hidden></p>
@@ -1769,7 +1890,7 @@
   </div>
 </dialog>
 
-<dialog id="projectReleaseDialog" class="settings release-track-dialog project-release-dialog" aria-label="Send a project to the release agenda">
+<dialog id="projectReleaseDialog" class="settings release-track-dialog" aria-label="Send a project to the release agenda">
   <header class="dialog-head">
     <h2 id="projectReleaseTitle">Send to the release agenda</h2>
     <button type="button" class="icon-btn" id="projectReleaseClose" aria-label="Close">✕</button>
@@ -1801,6 +1922,7 @@
 <script src="/nl.js"></script>
 <script src="/i18n.js"></script>
 <script src="/themes.js"></script>
+<script src="/boot.js"></script>
 <script src="/app.js"></script>
 <script src="/guide.js"></script>
 </body>

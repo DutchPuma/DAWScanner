@@ -25,6 +25,11 @@ draait op `127.0.0.1`.
   de audioscan, de mapgroottes en de zoekmappen, en een lopende scan neemt een
   nieuwe stand binnen enkele seconden over — handig als je tijdens het scannen
   wilt luisteren. De keuze staat in de index en geldt dus ook na een herstart.
+- **Automatische previews**: bij **Instellingen → Scannen** staat **Gebruik een
+  render naast een project als preview**. Staat dit aan, dan koppelt een scan
+  een audiobestand met dezelfde naam (zoals `Track.wav` naast `Track.flp`)
+  automatisch als preview. Zet je het uit, dan blijven bestaande previews
+  staan maar maakt een volgende scan geen nieuwe koppelingen.
 - **Scan afbreken**: in de scanbalk staat zolang er gescand wordt **Afbreken**.
   De scanner rondt het bestand of de map waar hij mee bezig is af en stopt
   daarna; alles wat hij al vond staat meteen in de lijst. Dit werkt voor de
@@ -255,8 +260,9 @@ draait op `127.0.0.1`.
   in het bestand opgeslagen, dan staat er geen keuzelijst — elk kanaal speelt
   dan al door zijn eigen insert. De effecten zelf draaien niet mee: FL's eigen
   plugins en VST's zitten niet in het bestand, alleen hun stand en hun preset.
-- **Thema's**: **◐ Thema's** in de bovenbalk opent de themawinkel. Zes thema's
-  zitten erin (Middernacht, Studio, Mint, Magenta, Papier, Daglicht), en je
+- **Thema's**: **◐ Thema's** in de bovenbalk opent de themawinkel. **Sound
+  Core** is de donkere, cyaan-paarse look van het eerste-startscherm; daarnaast
+  staan onder meer Middernacht, Studio, Mint, Magenta, Papier en Daglicht. Je
   maakt er zelf bij met de tintschuif en de keuze donker of licht. **Verras me**
   kiest een willekeurige tint, **Bewaren en gebruiken** zet je thema tussen de
   andere. Elk thema is een volledige set kleuren — achtergrond, panelen, randen,
@@ -264,18 +270,23 @@ draait op `127.0.0.1`.
   overal consistent. Je keuze staat in de browser (localStorage) en geldt alleen
   voor jou; de app en de index veranderen niet mee.
 - **Oppervlak**: onder de thema's kies je het materiaal, en dat geldt voor elk
-  thema. **Standaard** is de app zoals hij was. **Glas** maakt panelen
-  doorschijnend met een blur, zodat de kleurwolk achter de app erdoorheen
-  schemert: de lijst, de zijbalk (die dan een eigen glasplaat wordt), de drawer,
-  de dialogen, de speler en de relaxkaart. **Neon** legt een accentgloed langs
-  randen, knoppen en de actieve rij. **Mat** haalt alle schaduw en glans weg en
-  laat alleen randen over. Het oppervlak staat los van de tint: glas met Mint,
-  neon met Papier, alles kan. Ook deze keuze wordt per browser bewaard.
+  thema. **Core** is de nieuwe standaard: een diep raster, doorschijnende
+  panelen en een cyaan gloed, zoals het eerste-startscherm. **Standaard** is de
+  app zoals hij was. **Glas** maakt panelen doorschijnend met een blur, zodat de
+  kleurwolk achter de app erdoorheen schemert. **Neon** legt een accentgloed
+  langs randen, knoppen en de actieve rij. **Mat** haalt alle schaduw en glans
+  weg en laat alleen randen over. Het oppervlak staat los van de tint: glas met
+  Mint, neon met Papier, alles kan. Ook deze keuze wordt per browser bewaard.
+- **Effecten**: **Instellingen → Weergave → Visuele effecten** kiest **Volledig**,
+  **Beperkt** of **Uit**. Volledig houdt glas, gloed en beweging. Beperkt haalt
+  blur en sfeerbeweging weg. Uit maakt panelen vlak en statisch; handig op een
+  trage computer. De stand staat per browser en verandert de app of index niet.
 - **Highlighten**: ster per project; favorieten krijgen een accent in de lijst,
   een eigen filter en een teller.
 - **Audio-preview**: een render met dezelfde naam naast het project
   (`.wav`, `.mp3`, `.ogg`, `.flac`, `.aiff`, …) speelt direct in de UI, met
-  HTTP-range-support zodat je kunt spoelen.
+  HTTP-range-support zodat je kunt spoelen. Automatisch koppelen is uit te
+  zetten bij **Instellingen → Scannen**.
 - **Audio op lengte**: **Audio** in de zijbalk indexeert alle mp3- en
   wav-bestanden in je projectmappen en leest van elk bestand de speelduur —
   alleen de kop, niet het hele nummer. Met de schuif kies je een minimale
@@ -536,10 +547,13 @@ cp ~/.local/share/dawscanner/index.db ~/flp-index-backup.db
 
 ### Eerste keer
 
-De eerste keer opent DAWScanner zelf het welkomstvenster; dat kan niet worden
-weggeklikt voordat er een projectmap is gekozen. De verkenner opent daarbij
-meteen, zodat je in één keer toegang geeft tot de schijf of share. Die vraag
-komt daarna niet terug: DAWScanner bewaart dat de installatie is ingesteld.
+De allereerste start opent het welkomstscherm: een donker overzicht van wat
+DAWScanner doet, met **Mijn mappen instellen** en **Eerst rondkijken**. Het
+scherm komt daarna niet meer vanzelf; via **Instellingen → Weergave →
+Welkomstscherm** open je het opnieuw. Kies je **Mijn mappen instellen**, dan
+opent de setup en vraagt de verkenner meteen om toegang tot de schijf of share.
+Zonder projectmap blijft de bibliotheek leeg; de setup blijft dus nodig. Die
+vraag komt daarna niet terug: DAWScanner bewaart dat de installatie is ingesteld.
 
 1. Kies je projectmap met **Verkenner…**; je kunt het pad ook intypen,
    bijvoorbeeld `/mnt/laptop2/FL Projects`.

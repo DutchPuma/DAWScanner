@@ -44,6 +44,7 @@ import albums
 import releases
 import backup
 import cleanup
+import maintenance
 import daw_render
 import delivery
 import diagnostics
@@ -96,6 +97,48 @@ ALBUM_PICKER_TITLE = "Add music to your album"
 ALBUM_ZIP_PICKER_TITLE = "Open a shared music album (.zip)"
 COVER_PICKER_TITLE = "Choose an album cover"
 VIDEO_PICKER_TITLE = "Choose video footage for this album"
+
+
+RELEASE_AUDIO_SUFFIXES = set(MUSIC_PICKER_TYPES)
+
+
+def is_release_audio_copy(name: str) -> bool:
+    """Draagt dit bestand de naam die een release-export zelf maakt?"""
+    stem, dot, suffix = name.rpartition(".")
+    if not dot or suffix.casefold() not in RELEASE_AUDIO_SUFFIXES:
+        return False
+    number, dash, rest = stem.partition(" - ")
+    return bool(dash) and number.isdigit() and len(number) >= 2 and bool(rest.strip())
+
+
+def remove_stale_release_audio(folder: str, keep: set[str]) -> int:
+    """Ruim trackkopieën op die deze export niet meer schrijft.
+
+    Alleen bestanden met het patroon dat de export zelf gebruikt (``01 - Titel``);
+    iets anders in ``audio/`` blijft staan. Zo blijft er na het weghalen van een
+    nummer geen oude track in de uploadmap liggen die de distributeur nog ziet.
+    """
+    removed = 0
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return 0
+    # APFS is standaard hoofdletterongevoelig: na een titelwijziging die alleen
+    # de hoofdletters raakt, houdt copy2 de oude bestandsnaam en zou een exacte
+    # vergelijking net de zojuist geschreven kopie wissen.
+    keep_folded = {item.casefold() for item in keep}
+    for name in names:
+        if name.casefold() in keep_folded or not is_release_audio_copy(name):
+            continue
+        path = os.path.join(folder, name)
+        if not os.path.isfile(path):
+            continue
+        try:
+            os.remove(path)
+        except OSError:
+            continue
+        removed += 1
+    return removed
 
 
 class PickerError(Exception):
@@ -862,6 +905,7 @@ class App:
         self.renders.dest_dir = self._render_dest
         self._picker_lock = threading.Lock()
         self._cleanup_lock = threading.Lock()
+        self._cleanup_operation = threading.Lock()
         self._cleanup_state = {
             "running": False,
             "done": 0,
@@ -872,6 +916,17 @@ class App:
             "skipped": {"shared": 0, "outside": 0},
             "analyzed_at": None,
             "stale": False,
+        }
+        self._maintenance_lock = threading.Lock()
+        self._maintenance_operation = threading.Lock()
+        self._trash_lock = threading.Lock()
+        self._maintenance_state = {
+            "running": False,
+            "progress": {"done": 0, "total": 0, "phase": ""},
+            "checked_at": None,
+            "duration": None,
+            "error": None,
+            "report": None,
         }
         self.backup_job = backup.AutoBackup(db_path)
         self.peers = peers.PeerShare(
@@ -1111,6 +1166,11 @@ class App:
         if problem:
             raise ValueError(problem)
         options = {key: bool(payload[key]) for key in ("mixer", "plugins", "stems", "raw") if key in payload} or None
+        if options is None and payload.get("keep"):
+            # Opnieuw na een mislukte render: dezelfde keuzes als de vorige keer.
+            # Zonder dit werd een render met effecten of losse sporen bij een
+            # retry stilletjes een ruwe mix.
+            options = self.renders.last_options(project_id)
         self.renders.enqueue([project_id], force=bool(payload.get("force")), options=options)
         return self.render_status()
 
@@ -1358,6 +1418,7 @@ class App:
             "sample_roots": settings["sample_roots"],
             "mappings": settings["mappings"],
             "index_samples": settings["index_samples"],
+            "auto_preview": settings.get("auto_preview", True),
             "scan_speed": settings["scan_speed"],
             "export_dir": settings["export_dir"],
             "share_name": settings["share_name"],
@@ -1492,13 +1553,28 @@ class App:
         return {"tags": indexer.set_project_tags(self.db_path, project_id, payload.get("tags") or [])}
 
     def open_project(self, project_id: int) -> dict | None:
-        return indexer.increment_open(self.db_path, project_id)
+        opened = indexer.increment_open(self.db_path, project_id)
+        if opened is None:
+            return None
+        # De teller alleen is te mager: het detailpaneel tekent notities, tags,
+        # credits en momenten uit dit antwoord. Zonder die velden leek een
+        # opgeslagen notitie leeg en wist "Save note" hem bij de volgende klik.
+        project = self.project(project_id) or opened
+        for key in ("prompt_reason", "opens_since"):
+            if key in opened:
+                project[key] = opened[key]
+        return project
 
     def link_render(self, project_id: int, payload: dict) -> dict | None:
         path = payload.get("path")
         if path is not None:
             path = str(path).strip() or None
-        return indexer.set_render_link(self.db_path, project_id, path)
+        updated = indexer.set_render_link(self.db_path, project_id, path)
+        if updated is None:
+            return None
+        # Ook hier het volledige project: het paneel blijft open en hoort zijn
+        # notitie en credits te houden na het koppelen van een render.
+        return self.project(project_id) or updated
 
     def player_payload(self, project_id: int) -> dict | None:
         with self.session() as conn:
@@ -1765,16 +1841,20 @@ class App:
                     if item["kind"] == "project" and item.get("project_id"):
                         project = indexer.get_project(conn, int(item["project_id"]))
                         if project is not None:
-                            # Splits van de release, anders de credits van het project.
-                            project["credits"] = item.get("splits") or \
-                                indexer.project_credits(conn, project["id"])["credits"]
+                            # Precies de splits die de releasekaart telt; de
+                            # kaart toont geen projectcredits als een item die
+                            # nog niet heeft, dus de sheet ook niet.
+                            project["credits"] = item.get("splits") or []
                             entries.append({"project": project, "track": None,
                                             "title": item["title"]})
                     elif item["kind"] == "audio":
                         entries.append({"project": None,
                                         "track": {"title": item["title"],
                                                   "path": item["path"], "mtime": None},
-                                        "title": item["title"]})
+                                        "title": item["title"],
+                                        # Ook een bounce heeft splits op de kaart;
+                                        # de sheet moet dezelfde regels tellen.
+                                        "credits": item.get("splits") or []})
             elif payload.get("album_id"):
                 try:
                     album = indexer.music_album(conn, int(payload["album_id"]))
@@ -1864,9 +1944,21 @@ class App:
                     filename = f"{stem} ({suffix}){extension}"
                     suffix += 1
                 used_audio_names.add(filename)
+                temp = os.path.join(audio_dir, f".{os.getpid()}-{filename}.part")
                 try:
                     os.makedirs(audio_dir, exist_ok=True)
-                    shutil.copy2(render, os.path.join(audio_dir, filename))
+                    # APFS is hoofdletterongevoelig: schrijf eerst naar een
+                    # tijdelijke naam en ruim de oude spelling op, zodat een
+                    # titelwijziging die alleen de hoofdletters raakt de nieuwe
+                    # naam in audio/ zet en niet de oude laat staan.
+                    shutil.copy2(render, temp)
+                    for other in os.listdir(audio_dir):
+                        if other != filename and other.casefold() == filename.casefold():
+                            try:
+                                os.remove(os.path.join(audio_dir, other))
+                            except OSError:
+                                pass
+                    os.replace(temp, os.path.join(audio_dir, filename))
                     audio = f"audio/{filename}"
                     copied += 1
                     try:
@@ -1875,9 +1967,18 @@ class App:
                         pass
                 except OSError as exc:
                     audio_errors.append({"path": render, "reason": str(exc)})
+                    try:
+                        os.remove(temp)
+                    except OSError:
+                        pass
             row["audio"] = audio
             row["render"] = render
             rows.append(row)
+        # Een her-export mag geen oude trackkopieën laten staan; alleen wat deze
+        # ronde geschreven is (of door de gebruiker zelf in audio/ is gezet) blijft.
+        # Ook een catalogus-export zonder kopieën laat geen oude tracks staan:
+        # wat niet in deze export zit, is van een vorige ronde.
+        removed_audio = remove_stale_release_audio(audio_dir, used_audio_names)
         columns = ("title", "bpm", "kind", "category", "genre", "label",
                    "samples", "missing", "modified", "audio", "render", "path")
         csv_path = os.path.join(folder, "catalog.csv")
@@ -1927,7 +2028,8 @@ class App:
                 "point at the renders on this computer. Your originals were not moved.</small></p>"
             )
         sheet_projects = [entry["project"] if entry.get("project")
-                          else {"title": entry.get("title") or "", "kind": "audio"}
+                          else {"title": entry.get("title") or "", "kind": "audio",
+                                "credits": entry.get("credits") or []}
                           for entry in entries]
         sheet_path = releases.write_sheet(folder, name, plan, sheet_projects)
         files = [csv_path, json_path, page, sheet_path]
@@ -1939,8 +2041,9 @@ class App:
                           handle, ensure_ascii=False, indent=2)
             files.append(release_path)
         return {"ok": True, "folder": folder, "count": len(rows), "files": files,
-                "distributor": plan, "copied": copied, "audio_bytes": audio_bytes,
-                "without_render": without_render, "audio_errors": audio_errors}
+                "distributor": plan, "copied": copied, "removed_audio": removed_audio,
+                "audio_bytes": audio_bytes, "without_render": without_render,
+                "audio_errors": audio_errors}
 
     def _release_item(self, item: dict) -> dict:
         """Voeg de deadline en trackstatus toe zonder de planning zelf te wijzigen."""
@@ -3141,6 +3244,100 @@ class App:
         }
         return state
 
+    # -- maintenance: the index next to the disk ----------------------------
+    def maintenance_page(self) -> dict:
+        with self._maintenance_lock:
+            return dict(self._maintenance_state)
+
+    def start_maintenance(self) -> bool:
+        if not self._maintenance_operation.acquire(blocking=False):
+            return False
+        with self._maintenance_lock:
+            if self._maintenance_state["running"]:
+                self._maintenance_operation.release()
+                return False
+            self._maintenance_state.update({
+                "running": True,
+                "error": None,
+                "progress": {"done": 0, "total": 0, "phase": "projects"},
+            })
+        try:
+            threading.Thread(target=self._run_maintenance, daemon=True).start()
+        except RuntimeError as exc:
+            self._maintenance_operation.release()
+            with self._maintenance_lock:
+                self._maintenance_state.update({"running": False, "error": str(exc)})
+            return False
+        return True
+
+    def _maintenance_progress(self, done: int, total: int, phase: str) -> None:
+        with self._maintenance_lock:
+            self._maintenance_state["progress"] = {
+                "done": done, "total": total, "phase": phase,
+            }
+
+    def _run_maintenance(self) -> None:
+        try:
+            try:
+                with self.session() as conn:
+                    report = maintenance.check(conn, self.db_path, self._maintenance_progress)
+            except Exception as exc:  # noqa: BLE001 - de pagina toont de fout
+                with self._maintenance_lock:
+                    self._maintenance_state.update({
+                        "running": False, "error": str(exc) or "the check failed",
+                    })
+                return
+            with self._maintenance_lock:
+                self._maintenance_state.update({
+                    "running": False,
+                    "error": None,
+                    "report": report,
+                    "checked_at": report["checked_at"],
+                    "duration": report["duration"],
+                    "progress": {"done": 0, "total": 0, "phase": "done"},
+                })
+        finally:
+            self._maintenance_operation.release()
+
+    def repair_maintenance(self, payload: dict) -> dict:
+        # Een controle en een reparatie mogen elkaar nooit kruisen: de check
+        # leest de schijf en de index, de reparatie schrijft ze.
+        if not self._maintenance_operation.acquire(blocking=False):
+            raise ValueError("another maintenance action is running")
+        try:
+            with self._maintenance_lock:
+                if self._maintenance_state["running"]:
+                    raise ValueError("the maintenance check is still running")
+            action = str(payload.get("action") or "")
+            # Een lopende opruimanalyse schrijft straks alle cleanup_items
+            # opnieuw; een project vergeten tijdens die analyse zou dus weer
+            # terugkomen. Daarom delen ze één operationele grens.
+            cleanup_guard = action == "forget_projects"
+            if cleanup_guard and not self._cleanup_operation.acquire(blocking=False):
+                raise ValueError("the cleanup analysis is still running")
+            try:
+                if action == "clean_trash":
+                    with self._trash_lock:
+                        with self.session() as conn:
+                            result = maintenance.repair(conn, self.db_path, action, payload)
+                else:
+                    with self.session() as conn:
+                        result = maintenance.repair(conn, self.db_path, action, payload)
+            finally:
+                if cleanup_guard:
+                    self._cleanup_operation.release()
+            if action == "forget_projects" and result.get("project_ids"):
+                gone = set(result["project_ids"])
+                with self._cleanup_lock:
+                    self._cleanup_state["items"] = [
+                        item for item in self._cleanup_state["items"]
+                        if item.get("project_id") not in gone
+                    ]
+            self.invalidate_stats()
+            return result
+        finally:
+            self._maintenance_operation.release()
+
     def load_cleanup(self) -> None:
         """Bring the stored analysis back after a restart.
 
@@ -3164,14 +3361,23 @@ class App:
             })
 
     def start_cleanup(self) -> bool:
+        if not self._cleanup_operation.acquire(blocking=False):
+            return False
         with self._cleanup_lock:
             if self._cleanup_state["running"]:
+                self._cleanup_operation.release()
                 return False
             self._cleanup_state.update({
                 "running": True, "done": 0, "total": 0, "current": "",
                 "stale": False,
             })
-        threading.Thread(target=self._run_cleanup, daemon=True).start()
+        try:
+            threading.Thread(target=self._run_cleanup, daemon=True).start()
+        except RuntimeError:
+            self._cleanup_operation.release()
+            with self._cleanup_lock:
+                self._cleanup_state["running"] = False
+            return False
         return True
 
     def _run_cleanup(self) -> None:
@@ -3187,23 +3393,26 @@ class App:
         error = None
         result = None
         try:
-            with self.session() as conn:
-                result = cleanup.find_unused(conn, progress=progress)
-                cleanup.save_analysis(conn, result)
-        except (sqlite3.Error, OSError) as exc:
-            error = str(exc)
-        with self._cleanup_lock:
-            if result is not None:
-                self._cleanup_state["items"] = result["items"]
-                self._cleanup_state["errors"] = result["errors"]
-                self._cleanup_state["skipped"] = result["skipped"]
-                self._cleanup_state["analyzed_at"] = result["analyzed_at"]
-                self._cleanup_state["done"] = result["projects"]
-                self._cleanup_state["total"] = result["projects"]
-            if error:
-                self._cleanup_state["errors"] = [{"name": "", "error": error}]
-            self._cleanup_state["running"] = False
-            self._cleanup_state["current"] = ""
+            try:
+                with self.session() as conn:
+                    result = cleanup.find_unused(conn, progress=progress)
+                    cleanup.save_analysis(conn, result)
+            except (sqlite3.Error, OSError) as exc:
+                error = str(exc)
+            with self._cleanup_lock:
+                if result is not None:
+                    self._cleanup_state["items"] = result["items"]
+                    self._cleanup_state["errors"] = result["errors"]
+                    self._cleanup_state["skipped"] = result["skipped"]
+                    self._cleanup_state["analyzed_at"] = result["analyzed_at"]
+                    self._cleanup_state["done"] = result["projects"]
+                    self._cleanup_state["total"] = result["projects"]
+                if error:
+                    self._cleanup_state["errors"] = [{"name": "", "error": error}]
+                self._cleanup_state["running"] = False
+                self._cleanup_state["current"] = ""
+        finally:
+            self._cleanup_operation.release()
 
     def trash_audio(self, payload: dict) -> dict:
         """Move the selection, but only what is unused right now.
@@ -3239,7 +3448,8 @@ class App:
             raise ValueError(
                 "these files are used or moved in the meantime; run the analysis again"
             )
-        manifest = cleanup.move_to_trash(self.db_path, chosen)
+        with self._trash_lock:
+            manifest = cleanup.move_to_trash(self.db_path, chosen)
         failed = [entry for entry in manifest["items"] if entry.get("error")]
         moved_paths = {
             entry["original"] for entry in manifest["items"] if not entry.get("error")
@@ -3289,8 +3499,9 @@ class App:
                             roots.append(str(row["dir"]))
         except (sqlite3.Error, ValueError):
             pass
-        result = cleanup.restore(self.db_path, batch, payload.get("items"),
-                                 allowed_roots=roots)
+        with self._trash_lock:
+            result = cleanup.restore(self.db_path, batch, payload.get("items"),
+                                     allowed_roots=roots)
         # Restored files belong in the analysis again, so the stored result is
         # no longer to be trusted until the next round.
         if result["restored"]:
@@ -3306,13 +3517,15 @@ class App:
 
     def purge_trash(self, payload: dict) -> dict:
         batch = str(payload.get("batch") or "")
-        result = cleanup.purge(self.db_path, batch, payload.get("items"))
+        with self._trash_lock:
+            result = cleanup.purge(self.db_path, batch, payload.get("items"))
         trash = cleanup.list_trash(self.db_path)
         return {**result, "trash": trash, "trash_totals": cleanup.trash_totals(trash)}
 
     def empty_trash(self) -> dict:
         """Delete everything that is waiting in the trash."""
-        result = cleanup.purge_all(self.db_path)
+        with self._trash_lock:
+            result = cleanup.purge_all(self.db_path)
         trash = cleanup.list_trash(self.db_path)
         return {**result, "trash": trash, "trash_totals": cleanup.trash_totals(trash)}
 
@@ -3352,8 +3565,16 @@ class App:
             page = max(0, int((params or {}).get("page") or 0))
         except (TypeError, ValueError):
             page = 0
+        try:
+            page_size = int((params or {}).get("page_size") or indexer.PAGE_SIZE)
+        except (TypeError, ValueError):
+            page_size = indexer.PAGE_SIZE
+        # "Show all" haalt de lijst in brokken op; één brok is nooit groter dan
+        # duizend, zodat een term die duizenden samples raakt de pagina niet laat
+        # hangen en de teller klopt.
+        page_size = max(1, min(page_size, 1000))
         with self.session() as conn:
-            data = indexer.query_sound_matches(conn, term, page)
+            data = indexer.query_sound_matches(conn, term, page, page_size)
         for item in data["items"]:
             item["url"] = f"/api/audio-files/{item['id']}"
         return data
@@ -3962,6 +4183,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send_json(self.app.backups())
                 if parts == ["api", "cleanup"]:
                     return self._send_json(self.app.cleanup_page())
+                if parts == ["api", "maintenance"]:
+                    return self._send_json(self.app.maintenance_page())
                 if len(parts) == 4 and parts[1] == "trash" and parts[3].isdigit():
                     path = self.app.trash_audio_path(parts[2], int(parts[3]))
                     if not path:
@@ -4034,6 +4257,17 @@ class Handler(BaseHTTPRequestHandler):
                 if not self.app.start_cleanup():
                     return self._error(409, "the analysis is already running")
                 return self._send_json({"started": True}, 202)
+            if parts == ["api", "maintenance", "check"]:
+                if not self.app.start_maintenance():
+                    return self._error(409, "the maintenance check is already running")
+                return self._send_json({"started": True}, 202)
+            if parts == ["api", "maintenance", "repair"]:
+                try:
+                    return self._send_json(self.app.repair_maintenance(payload))
+                except ValueError as exc:
+                    return self._error(400, str(exc))
+                except OSError as exc:
+                    return self._error(500, str(exc))
             if parts == ["api", "release", "agenda"]:
                 if not is_loopback(self.client_address[0]):
                     return self._error(403, "planning only works on this machine")

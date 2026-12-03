@@ -8,7 +8,7 @@
 # haalt (zo blijven er op de host geen root-bestanden achter).
 set -eu
 
-VERSION=${1:-1.4.0}
+VERSION=${1:-1.4.3}
 SRC=${SRC:-/src}
 OUT=${OUT:-/out}
 NAME=dawscanner

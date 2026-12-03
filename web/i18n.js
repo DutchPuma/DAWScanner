@@ -22,6 +22,7 @@
     "#relaxTitle", "#playerTitle", "#musicNow", ".music-album-name", ".music-track-name",
     ".music-library-name", ".music-album-note", ".review-title", ".review-file", ".studio-peer-open",
     ".search-suggest", ".pp-name", ".path", ".row-menu-label", ".palette-project",
+    ".maint-name:not(.maint-static)", ".maint-path",
   ].join(",");
   const ATTRS = ["title", "placeholder", "aria-label"];
 
