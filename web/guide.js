@@ -12,21 +12,13 @@ const GUIDE = {
     title: "The ⓘ buttons",
     text: "Next to <b>Library</b>, <b>Listen &amp; judge</b>, <b>Share &amp; receive</b> and <b>Clean up</b>, and in the title of every page, sits a small <b>ⓘ</b>. Click it whenever you wonder what something is for: you get a short explanation, and on most pages a <b>Walk through this page</b> button that shows just that page step by step.",
   },
-  contactBook: {
-    title: "Contact book",
-    text: "<b>Contacts</b> in the top bar opens your contact book straight away: the producers whose Tailscale code you saved. One click on a name connects you, so sending a project or sharing live needs no copying and pasting.",
-  },
   library: {
     title: "Library",
     text: "Everything DAWScanner found in your project folders. <b>All projects</b> is the full list, <b>Favorites</b> the ones you starred, <b>Folders</b> shows which folders take the most space, and <b>Albums</b> lets you listen to a folder track by track. <b>Lists &amp; filters</b> folds open collections, your own lists, categories, plugins and BPM.",
   },
   list: {
     title: "Your projects",
-    text: "One row is one project. Click a row to open its details; double-click opens it in FL Studio or Logic. <b>▶</b> plays the render, or — without a render — the project itself, its arrangement track by track. <b>↗</b> opens the project in FL Studio or Logic, <b>✈</b> sends it to a contact over Tailscale, and a right-click shows every action. Keys work on the selected row: <b>Space</b> plays, <b>1–9</b> gives a label, <b>F</b> favorite, <b>O</b> opens, <b>R</b> shows it in Finder.",
-  },
-  search: {
-    title: "Search",
-    text: "Type a name, or filter with words like <code>bpm:&gt;120</code>, <code>cat:Techno</code>, <code>plugin:Serum</code>, <code>label:Good</code> or <code>missing:yes</code>. Press <b>/</b> to jump here from anywhere.",
+    text: "One row is one project. Click a row to open its details; double-click opens it in FL Studio or Logic. <b>▶</b> plays the render, or — without a render — the project itself, its arrangement track by track. <b>↗</b> opens the project in FL Studio or Logic, and a right-click shows every action. Keys work on the selected row: <b>Space</b> plays, <b>1–9</b> gives a label, <b>F</b> favorite, <b>O</b> opens, <b>R</b> shows it in Finder.",
   },
   labels: {
     title: "Labels",
@@ -38,7 +30,7 @@ const GUIDE = {
   },
   local: {
     title: "Your files stay yours",
-    text: "DAWScanner only <b>reads</b> your projects and audio, and keeps what it learns in one index file on this computer. No account, no cloud, no telemetry: nothing is uploaded. Sharing happens only when you say so — a zip you hand over yourself, or a line straight to the other DAWScanner over Tailscale. Nothing is moved or copied unless you ask for it.",
+    text: "DAWScanner only <b>reads</b> your projects and audio, and keeps what it learns in one index file on this computer. No account, no cloud, no telemetry: nothing is uploaded. Sharing happens only when you say so — a zip you hand over yourself. Nothing is moved or copied unless you ask for it.",
   },
   scan: {
     title: "Scan",
@@ -47,10 +39,6 @@ const GUIDE = {
   shared: {
     title: "Shared projects",
     text: "Two directions in one place. <b>Received</b>: projects other producers sent you as a DAWScanner zip — unpacked into your inbox folder, with who sent it and their note. <b>Sent</b>: the zips you made in your export folder, ready to drag into WeTransfer. Open a zip you got with <b>⇣ Open a received zip…</b>: it is unpacked, indexed, and its samples are linked. A project from another computer points at folders you do not have, so add one line per difference under Settings → <b>Folders</b> — something like <code>D:\Samples = /mnt/laptop2/Samples</code>. Whatever is still missing turns up under <b>Missing samples</b>, where you can point at the folder that does have it.",
-  },
-  together: {
-    title: "Sharing without a cloud",
-    text: "This box is <b>Direct via Tailscale</b>: your own computer is the server. Your code is <code>address:port:key</code>; send it through a message you already have, and whoever has it can send you a project. Paste someone else's code here once and click <b>Save contact</b> — from then on they sit in your contact book and the <b>✈</b> on a row sends to them in one click. <b>Share live</b> in a project lets them listen while you are both open. Both computers need Tailscale on; nothing passes through anyone's server.",
   },
   favorites: {
     title: "Favorites",
@@ -71,10 +59,6 @@ const GUIDE = {
   relaxPage: {
     title: "Shuffle",
     text: "Shuffle plays one random project at a time — only the ones with sound, so FLPs with samples or projects with a render. <b>Space</b> plays, <b>→</b> skips, <b>F</b> stars, <b>Esc</b> stops. The equalizer is saved per project.",
-  },
-  synced: {
-    title: "Synced",
-    text: "The projects you picked from another DAWScanner's library. Nothing is copied: only the details came over, and they stay in this separate list until you remove them.",
   },
   missing: {
     title: "Missing samples",
@@ -150,14 +134,10 @@ const GUIDE = {
   },
   artists: {
     title: "Artist profiles",
-    text: "After an artist's picks come in, their profile opens: what they got, what they wanted, and their taste — tempo, minor or major, keys, categories. <b>Fits, not sent yet</b> lists beats they never had that match; <b>Beatpack for…</b> sends the best ones in one go. Find it later under Contacts → <b>Artists' picks…</b> or with ⌘K.",
-  },
-  send: {
-    title: "Sending a project",
-    text: "The <b>✈</b> on every row — lit up here — sends that project straight to a contact's DAWScanner over Tailscale: pick the contact, tick what goes along (the project file, the render, the samples) and it is on its way, no browser in between. For WeTransfer you go through the project itself; the next card shows where.",
+    text: "After an artist's picks come in, their profile opens: what they got, what they wanted, and their taste — tempo, minor or major, keys, categories. <b>Fits, not sent yet</b> lists beats they never had that match; <b>Beatpack for…</b> sends the best ones in one go. Find it later with ⌘K → <b>Artist profiles</b>.",
   },
   music: {
-    title: "Music albums",
+    title: "Music",
     text: "An album is your own tracklist, not a folder. Add bounces and demos with <b>+ Add music…</b>, put them in order, and play them with the bar under the page. <b>Make zip</b> puts one zip in your export folder. Music another producer sends you lands under <b>Shared with you</b>: listen there, then add one song or the whole pack to an album — that is how a collab EP comes together.",
   },
   cleanup: {
@@ -182,7 +162,7 @@ const GUIDE = {
   },
   details: {
     title: "Project details",
-    text: "<b>Overview</b>: label, facts and where the file is. <b>Play</b>: the timeline, the render and <b>Render audio</b>. <b>Samples</b>: what the project uses and what is missing. <b>Send &amp; share</b>: a zip for WeTransfer, or <b>Share live</b> so the other producer can listen without one — a render is optional, without one the samples go over the line.",
+    text: "<b>Overview</b>: label, facts and where the file is. <b>Play</b>: the timeline, the render and <b>Render audio</b>. <b>Samples</b>: what the project uses and what is missing. <b>Send &amp; share</b>: a zip for WeTransfer.",
   },
   shuffleIdle: {
     title: "Nothing playing yet",
@@ -190,15 +170,11 @@ const GUIDE = {
   },
   shuffleControls: {
     title: "While it plays",
-    text: "Everything for the track you hear: <b>Next →</b>, <b>Stop</b>, <b>Open in FL Studio</b>, <b>Tailscale share</b>, <b>★ Favorite</b> and <b>List</b>. The equalizer under it has <b>Bands</b>, <b>Bass boost</b>, <b>Flat</b> and <b>Gain</b>, and keeps its stand per project.",
+    text: "Everything for the track you hear: <b>Next →</b>, <b>Stop</b>, <b>Open in FL Studio</b>, <b>★ Favorite</b> and <b>List</b>. The equalizer under it has <b>Bands</b>, <b>Bass boost</b>, <b>Flat</b> and <b>Gain</b>, and keeps its stand per project.",
   },
   sharedExport: {
     title: "Out and in",
     text: "The zips you make stay in one folder: <b>Export folder</b> opens it. <b>⇣ Open a received zip…</b> unpacks what someone sent you into your inbox, puts it in the index and links the samples — nothing is overwritten.",
-  },
-  sharedPeer: {
-    title: "Their library",
-    text: "<b>Browse their library</b> asks the connected DAWScanner for its project list; tick what you want and use <b>Add selected</b> or <b>Add all</b>. Only details come over — no files and no paths — and the field above it filters their list.",
   },
   sharedViews: {
     title: "Rows, cards or compact",
@@ -210,7 +186,7 @@ const GUIDE = {
   },
   sharedSent: {
     title: "What you sent",
-    text: "Every zip you handed over, with <b>Tailscale</b> to send it straight to the other DAWScanner instead of through WeTransfer.",
+    text: "Every zip you handed over, with the date and how big it was.",
   },
   musicHeader: {
     title: "Three ways in",
@@ -230,7 +206,7 @@ const GUIDE = {
   },
   shortcuts: {
     title: "Keys and the command palette",
-    text: "Press <b>?</b> anywhere for every keyboard shortcut. <b>Ctrl K</b> (on a Mac <b>⌘ K</b>) opens the command palette: type a few letters of a project and press <b>Enter</b> to open it in FL Studio or Logic (<b>⇧ Enter</b> shows its details), or type a page or an action — scan, shuffle, render. <b>/</b> jumps to search, <b>j</b> and <b>k</b> move through the list, <b>Space</b> plays, <b>1–9</b> labels, <b>F</b> favorites, <b>O</b> opens in FL and <b>R</b> shows the project in Finder.",
+    text: "Press <b>?</b> anywhere for every keyboard shortcut. <b>Ctrl K</b> (on a Mac <b>⌘ K</b>) opens the command palette: type a few letters of a project and press <b>Enter</b> to open it in FL Studio or Logic (<b>⇧ Enter</b> shows its details), or type a page or an action — scan, shuffle, render. <b>/</b> opens the palette too, <b>j</b> and <b>k</b> move through the list, <b>Space</b> plays, <b>1–9</b> labels, <b>F</b> favorites, <b>O</b> opens in FL and <b>R</b> shows the project in Finder.",
   },
   listTools: {
     title: "List tools",
@@ -274,7 +250,7 @@ const GUIDE = {
   },
   projectShare: {
     title: "Send & share",
-    text: "Choose what goes along — the project file, the render, the samples — and how it leaves: <b>Make ZIP</b> into your export folder, <b>Send with WeTransfer</b>, straight to a contact over Tailscale, or <b>Share live</b> so they can listen while you are both online. The Share &amp; receive chapter tells more.",
+    text: "Choose what goes along — the project file, the render, the samples — and how it leaves: <b>Make ZIP</b> into your export folder, or <b>Send with WeTransfer</b>. The Share &amp; receive chapter tells more.",
   },
   renderMenu: {
     title: "Render many at once",
@@ -306,7 +282,7 @@ const GUIDE = {
   },
   setSharing: {
     title: "Sharing",
-    text: "<b>Export folder</b> is where zips land. <b>Your name</b> goes into every zip, so the other DAWScanner shows who sent it. <b>Email to</b> is the address your zips usually go to — the WeTransfer window gets it filled in. <b>Music you share</b> decides whether others may change the tracklist of an album you send, and <b>Contact cards…</b> keeps the people you send to.",
+    text: "<b>Export folder</b> is where zips land. <b>Your name</b> goes into every zip, so the other DAWScanner shows who sent it. <b>Email to</b> is the address your zips usually go to — the WeTransfer window gets it filled in. <b>Music you share</b> decides whether others may change the tracklist of an album you send.",
   },
   setPlugins: {
     title: "Plugins",
@@ -330,7 +306,7 @@ const GUIDE = {
   },
   sendWeTransfer: {
     title: "WeTransfer",
-    text: "In a project, the tab <b>Send &amp; share</b> holds <b>Send with WeTransfer</b> — lit up here. DAWScanner makes the zip, opens WeTransfer in your browser, fills in the address under <b>Email to</b> and selects the zip in the Finder, so you only drag it onto the page. <b>Make ZIP</b> only makes the zip, and <b>Share live</b> lets the other producer listen while you are both online.",
+    text: "In a project, the tab <b>Send &amp; share</b> holds <b>Send with WeTransfer</b> — lit up here. DAWScanner makes the zip, opens WeTransfer in your browser, fills in the address under <b>Email to</b> and selects the zip in the Finder, so you only drag it onto the page. <b>Make ZIP</b> only makes the zip.",
   },
   renderStudio: {
     title: "Render studio",
@@ -367,8 +343,6 @@ const TOUR = [
   { target: "#renderWhatCard", key: "renderOptions", view: "render", render: true },
   { targets: ["#renderTracksBox", '[data-render-option="tracks"]'], key: "renderTracksPage", view: "render", render: "tracks" },
   { target: "#renderDestBox", key: "renderDest", view: "render" },
-  { target: ".search-wrap", key: "search" },
-  { target: "#contactBookBtn", key: "contactBook", optional: true },
   { target: "#labelbar", key: "labels", optional: true },
   { target: "#resultCount", key: "favorites", view: "favorites" },
   { target: "#folderSizesBtn", key: "folders", view: "folders" },
@@ -376,19 +350,13 @@ const TOUR = [
   { target: "#insightsBody", key: "insights", view: "insights" },
   { target: '[data-help="listen"]', key: "listen" },
   { targets: ["#relaxIdle", "#relaxStage"], key: "shuffleIdle", view: "relax" },
-  { target: "#receiveBtn", key: "shared", view: "shared" },
-  { targets: ['#rows [data-action="share"]', "#sharedSent"], key: "send", page: "shared", view: "all" },
   { targets: ['#drawerBody [data-action="wetransfer"]', '#drawerBody [data-drawer-pane="share"]'], key: "sendWeTransfer", drawer: "share", view: "all" },
-  { target: "#sharedPeer", key: "together", page: "shared", view: "shared" },
   { target: "#musicNewBtn", key: "music", view: "music" },
   { target: "#releaseCalendar", key: "releases", view: "releases" },
   { target: "#releaseNew", key: "distribution", view: "releases" },
-  { target: "#syncedSearch", key: "synced", view: "synced" },
   { target: "#tableShell", key: "missing", view: "missing" },
-  { target: "#duplicatesPage .dup-hero", key: "duplicates", view: "duplicates" },
   { target: "#cleanupScanBtn", key: "unused", view: "cleanup" },
   { target: "#audioScanBtn", key: "audio", view: "audio" },
-  { target: "#soundsScanBtn", key: "sounds", view: "sounds" },
   { target: "#scanBtn", key: "scan" },
   { target: "#settingsBtn", key: "settings" },
   { target: "#settingsBtn", key: "email", actions: [
@@ -403,19 +371,8 @@ const TOUR = [
 /* Extra stappen per pagina. Ze horen niet bij de grote tour (die houdt zijn
    nummering), maar wel bij de rondleiding die de ⓘ van die pagina start. */
 const PAGE_STEPS = {
-  maintenance: [
-    { targets: ["#maintenanceCheckBtn", "#maintenanceProgress"], key: "maintenanceCheck" },
-    { targets: ["#maintenanceSections", "#maintenanceEmpty"], key: "maintenanceSections" },
-  ],
   relax: [
     { targets: [".relax-controls", "#relaxStage", "#relaxIdle"], key: "shuffleControls" },
-  ],
-  shared: [
-    { targets: ["#sharedExportFolder"], key: "sharedExport" },
-    { targets: ["#peerLibrary", "#sharedPeer"], key: "sharedPeer" },
-    { targets: [".shared-tools"], key: "sharedViews" },
-    { targets: ["#sharedFilters", ".shared-tools"], key: "sharedFilters" },
-    { targets: ["#sharedSent"], key: "sharedSent" },
   ],
   music: [
     { targets: ["#musicShareBtn"], key: "musicHeader" },
@@ -429,26 +386,24 @@ const PAGE_STEPS = {
    eigen korte rondleiding vanaf de ⓘ, en de kaart laat zien waar je staat. */
 const PAGE_LABELS = {
   all: "All projects", favorites: "Favorites", folders: "Folders", albums: "Albums",
-  insights: "Insights", relax: "Shuffle", shared: "Shared projects", music: "Music albums",
-  releases: "Release agenda", synced: "Synced", missing: "Missing samples",
-  duplicates: "Duplicate files", cleanup: "Clean up", audio: "Audio by length", sounds: "Sound search",
-  maintenance: "Maintenance",
+  insights: "Insights", relax: "Shuffle", music: "Music",
+  releases: "Release agenda", missing: "Missing samples",
+  cleanup: "Clean up", audio: "Audio by length",
   render: "Render studio",
 };
 
 /* Per pagina één uitgebreide intro: die staat in de ⓘ van de pagina en opent
    de paginarondleiding van die pagina. */
 const PAGE_INTROS = {
-  "all": "Everything DAWScanner found, one row per project with name, BPM, plugins, label, samples, size and date. In the top bar: <b>Scan</b>, <b>Settings</b>, the search field with <b>✕</b> to clear it, and <b>Sort</b>. Above the list: <b>Fix samples…</b> when samples are missing, <b>Render…</b> (opens the render studio with your selection, or with the projects without audio), <b>Review this list</b>, <b>Hide autosaves</b>, <b>Group by category</b>, <b>Collapse all</b> and <b>Columns</b>. Each row has a checkbox, a star, <b>▶</b> to play (the render, or the project itself) and <b>↗</b> to open it; double-click opens it too and a right-click shows every action. Tick rows and a bar appears with <b>★ Favorite</b>, <b>Render</b>, <b>Release…</b> and <b>✕</b>; the pager below the list moves between pages, and Review has its own card with <b>List</b> and <b>✕</b>.",
-  "favorites": "Only the projects you starred, in the same table — so the same buttons: <b>Scan</b>, <b>Settings</b>, the search field with <b>✕</b>, <b>Sort</b>, <b>Fix samples…</b> when something is missing, <b>Render…</b>, <b>Review this list</b>, <b>Hide autosaves</b>, <b>Group by category</b>, <b>Collapse all</b>, <b>Columns</b>, the star and play buttons on each row, the selection bar with <b>★ Favorite</b>, <b>Render</b>, <b>Release…</b> and <b>✕</b>, and the pager. <b>Review</b> and <b>Shuffle</b> in the sidebar start from this list too.",
+  "all": "Everything DAWScanner found, one row per project with name, BPM, plugins, label, samples, size and date. In the top bar: <b>Scan</b>, <b>Settings</b>, <b>Sort</b>. Above the list: <b>Fix samples…</b> when samples are missing, <b>Render…</b> (opens the render studio with your selection, or with the projects without audio), <b>Review this list</b>, <b>Hide autosaves</b>, <b>Group by category</b>, <b>Collapse all</b> and <b>Columns</b>. Each row has a checkbox, a star, <b>▶</b> to play (the render, or the project itself) and <b>↗</b> to open it; double-click opens it too and a right-click shows every action. Tick rows and a bar appears with <b>★ Favorite</b>, <b>Render</b>, <b>Release…</b> and <b>✕</b>; the pager below the list moves between pages, and Review has its own card with <b>List</b> and <b>✕</b>.",
+  "favorites": "Only the projects you starred, in the same table — so the same buttons: <b>Scan</b>, <b>Settings</b>, <b>Sort</b>, <b>Fix samples…</b> when something is missing, <b>Render…</b>, <b>Review this list</b>, <b>Hide autosaves</b>, <b>Group by category</b>, <b>Collapse all</b>, <b>Columns</b>, the star and play buttons on each row, the selection bar with <b>★ Favorite</b>, <b>Render</b>, <b>Release…</b> and <b>✕</b>, and the pager. <b>Review</b> and <b>Shuffle</b> in the sidebar start from this list too.",
   "folders": "Every project folder as a card, biggest first, with the number of projects and how much audio it holds. Buttons: <b>Sort</b> (size, audio size, projects, recent, name), <b>Measure sizes</b> to read every file again, <b>← All projects</b> to go back, and the pager to move through the folders. Click a card to see only that folder's projects.",
   "albums": "Every project folder as an album, with how many tracks it has and how many are still unjudged. Buttons: <b>Sort</b> (recent, name, tracks, unjudged), <b>Search album…</b>, <b>← All projects</b>, <b>Review</b> on a card to judge its tracks in name order, and the pager below the list.",
   "insights": "The numbers behind the library: totals, how much has a render, how projects spread over BPM and months, which labels and tags you use and which samples are missing. Two buttons: <b>Refresh</b> to recalculate after a scan, and <b>← All projects</b> to go back.",
-  "relax": "Shuffle plays one random project at a time — only ones with sound. Buttons: <b>Start shuffle</b> and <b>Next automatically</b> before it starts; while it plays <b>Next →</b>, <b>Stop</b>, <b>Open in FL Studio</b>, <b>Tailscale share</b>, <b>★ Favorite</b>, the <b>List</b> menu and <b>Continue automatically</b>; the equalizer has <b>Bands</b>, <b>Bass boost</b>, <b>Flat</b> and <b>Gain</b>; <b>← All projects</b> goes back. <b>Space</b> plays, <b>→</b> skips, <b>F</b> stars and <b>Esc</b> stops.",
+  "relax": "Shuffle plays one random project at a time — only ones with sound. Buttons: <b>Start shuffle</b> and <b>Next automatically</b> before it starts; while it plays <b>Next →</b>, <b>Stop</b>, <b>Open in FL Studio</b>, <b>★ Favorite</b>, the <b>List</b> menu and <b>Continue automatically</b>; the equalizer has <b>Bands</b>, <b>Bass boost</b>, <b>Flat</b> and <b>Gain</b>; <b>← All projects</b> goes back. <b>Space</b> plays, <b>→</b> skips, <b>F</b> stars and <b>Esc</b> stops.",
   "shared": "Two directions. Buttons: <b>Export folder</b> and <b>⇣ Open a received zip…</b> at the top; <b>Browse their library</b>, <b>Add selected</b> and <b>Add all</b> for the other DAWScanner's projects; <b>Rows</b>, <b>Cards</b>, <b>Compact</b>, <b>Smaller cards</b> and <b>Collapse groups</b> to change the view; the filter chips <b>All</b>, <b>Only FL</b>, <b>Only Logic</b>, <b>New</b>, <b>With a note</b> and <b>Unopened</b>; and with a selection the bar with <b>Label</b>, <b>Apply</b>, <b>Reveal</b> and <b>Clear</b>. Received and Sent each list their own items.",
   "music": "An album is your own tracklist. Buttons: <b>⇧ Share a selection…</b>, <b>⇣ Open received…</b> and <b>+ New album</b>; the tabs <b>Your albums</b> and <b>Shared with you</b>; inside an album <b>▶ Play</b>, <b>Let them edit</b>, <b>Make zip</b>, <b>Edit</b>, <b>Delete</b>, <b>+ Add music…</b>, <b>From library</b>, <b>+ Cover…</b>, <b>Add note</b>, <b>+ Video…</b>, <b>Open whiteboard</b> and per track <b>↑</b>, <b>↓</b> and <b>✕</b>; the player bar has <b>⏮</b>, <b>▶</b>, <b>⏭</b>, the seek bar and <b>✕</b>.",
   "releases": "Everything you plan to put out. Buttons: <b>+ Plan a release</b> (it needs a selection from the list), <b>← All projects</b>, <b>‹</b> and <b>›</b> for the month, <b>Today</b>, the chips on the calendar, and on every release card the status menu (<b>Planned</b>, <b>Uploaded</b>, <b>Released</b>) and <b>Export</b>. In the dialog: <b>Export and continue</b> writes the release folder and opens the distributor's upload page, <b>Save</b> keeps the plan and <b>Cancel</b> closes it.",
-  "synced": "Projects you picked from another DAWScanner's library. Buttons: <b>Search synced projects…</b>, <b>Browse their library…</b> to add more, <b>Remove all</b> to clear the list, and <b>← All projects</b>. Nothing on the other computer changes.",
   "missing": "The list, filtered to projects whose samples DAWScanner cannot find, grouped by file name. The usual list buttons are here too — <b>Scan</b>, search, <b>Sort</b>, <b>Render…</b>, <b>Review this list</b>, <b>Columns</b> and the pager. For the samples themselves: <b>Fix samples…</b> opens the dialog, <b>Choose folder…</b> (or <b>Change folder…</b>) links one name, and <b>Link a library…</b> fixes every missing name in one folder at once.",
   "duplicates": "The same file in more than one place, grouped by content. Buttons: <b>← All projects</b>, <b>Move copies to trash</b> per group (with a manifest so you can put them back), and the pager to walk through the groups.",
   "cleanup": "Audio that sits in no timeline. Buttons: <b>Analyze</b> to read your <code>.flp</code> files, <b>← All projects</b>, the search field, <b>At least</b> (size), <b>Sort</b>, <b>Group per project</b>, <b>Select all shown</b> (or <b>Clear selection</b>) and <b>Move to trash</b>; in the trash <b>Empty the trash</b>, and per file <b>▶</b>, <b>Restore</b>, <b>Delete</b> or per batch <b>Restore all</b> / <b>Delete all</b>.",
@@ -747,14 +702,8 @@ function startTour() {
   guide.step = 0;
   layer.hidden = false;
   document.body.classList.add("tour-open");
-  // In een smal venster staat het menu ingeklapt; de rondleiding wijst er
-  // naar, dus klap het open zolang de rondleiding loopt.
+  // De navigatie staat altijd onderin; er hoeft geen menu open voor de tour.
   guide.openedMenu = false;
-  const menuBtn = document.getElementById("menuBtn");
-  if (menuBtn && menuBtn.offsetParent && !document.body.classList.contains("menu-open")) {
-    document.body.classList.add("menu-open");
-    guide.openedMenu = true;
-  }
   setTimeout(() => showTourStep(0), 150);
 }
 
@@ -813,10 +762,9 @@ function endTour(remember) {
 /* Elke lege pagina legt zichzelf uit: dezelfde knop als bij de release-agenda,
    in het lege blok zelf, met de rondleiding van die pagina. */
 const EMPTY_PAGE_VIEWS = {
-  foldersPage: "folders", albumsPage: "albums", duplicatesPage: "duplicates",
-  cleanupPage: "cleanup", audioPage: "audio", soundsPage: "sounds",
-  maintenancePage: "maintenance",
-  releasesPage: "releases", syncedPage: "synced", musicPage: "music",
+  foldersPage: "folders", albumsPage: "albums",
+  cleanupPage: "cleanup", audioPage: "audio",
+  releasesPage: "releases", musicPage: "music",
   sharedPage: "shared", relaxPage: "relax", insightsPage: "insights", renderPage: "render",
 };
 
@@ -891,8 +839,7 @@ const MANUAL = [
     { targets: ["#tableShell tbody tr", "#tableShell"], key: "quick" },
     { target: "#versionsBtn", key: "versions" },
     { targets: ["#tableShell th.col-key", "#tableShell"], key: "keys" },
-    { target: ".search-wrap", key: "search" },
-    { target: ".result-tools", key: "listTools" },
+      { target: ".result-tools", key: "listTools" },
     { target: "#labelbar", key: "labels" },
     { target: "#filtersToggle", key: "filters" },
     { target: "#tableShell [data-select-all]", key: "selectionManual" },
@@ -934,20 +881,13 @@ const MANUAL = [
     { targets: [".relax-controls", "#relaxStage", "#relaxIdle"], key: "shuffleControls", view: "relax" },
   ] },
   { id: "share", title: "Share & receive", steps: [
-    { target: "#contactBookBtn", key: "contactBook" },
-    { target: "#receiveBtn", key: "shared", view: "shared" },
-    { target: "#sharedExportFolder", key: "sharedExport", view: "shared" },
-    { targets: ["#peerLibrary", "#sharedPeer"], key: "sharedPeer", view: "shared" },
+      { target: "#sharedExportFolder", key: "sharedExport", view: "shared" },
     { target: ".shared-tools", key: "sharedViews", view: "shared" },
     { targets: ["#sharedFilters", ".shared-tools"], key: "sharedFilters", view: "shared" },
     { target: "#sharedSent", key: "sharedSent", view: "shared" },
-    { targets: ['#rows [data-action="share"]', "#tableShell"], key: "send" },
     { targets: ['#drawerBody [data-action="wetransfer"]', '#drawerBody [data-drawer-pane="share"]'], key: "sendWeTransfer", drawer: "share" },
     { targets: ["#bulkBeatpack", "#tableShell"], key: "beatpack" },
     { center: true, key: "feedbackImport" },
-    { target: "#contactBookBtn", key: "artists" },
-    { target: "#sharedPeer", key: "together", view: "shared" },
-    { target: "#syncedSearch", key: "synced", view: "synced" },
   ] },
   { id: "music", title: "Music & releases", steps: [
     { target: "#musicNewBtn", key: "music", view: "music" },
@@ -962,11 +902,9 @@ const MANUAL = [
     { target: '[data-help="cleanup"]', key: "cleanup" },
     { target: "#tableShell", key: "missing", view: "missing" },
     { targets: ["#samplesBtn", "#tableShell"], key: "samplesAuto", view: "missing" },
-    { target: "#duplicatesPage .dup-hero", key: "duplicates", view: "duplicates" },
-    { target: "#cleanupScanBtn", key: "unused", view: "cleanup" },
+      { target: "#cleanupScanBtn", key: "unused", view: "cleanup" },
     { target: "#audioScanBtn", key: "audio", view: "audio" },
-    { target: "#soundsScanBtn", key: "sounds", view: "sounds" },
-  ] },
+    ] },
   { id: "settings", title: "Settings", steps: [
     { target: "#settingsBtn", key: "settings" },
     { target: "#settingsTabFolders", key: "setFolders", settings: "folders" },
@@ -1300,11 +1238,10 @@ function initGuide() {
   }
   // En een ⓘ in de kop van elke pagina, met de uitleg van de groep waar hij bij hoort.
   const pages = { foldersPage: ["library", "folders"], albumsPage: ["library", "albums"],
-    relaxPage: ["listen", "relax"], duplicatesPage: ["cleanup", "duplicates"],
-    cleanupPage: ["cleanup", "cleanup"], audioPage: ["cleanup", "audio"], soundsPage: ["cleanup", "sounds"],
-    maintenancePage: ["cleanup", "maintenance"],
+    relaxPage: ["listen", "relax"],
+    cleanupPage: ["cleanup", "cleanup"], audioPage: ["cleanup", "audio"],
     musicPage: ["music", "music"], releasesPage: ["releases", "releases"],
-    insightsPage: ["insights", "insights"], sharedPage: ["shared", "shared"], syncedPage: ["shared", "synced"],
+    insightsPage: ["insights", "insights"],
     renderPage: ["renderStudio", "render"] };
   for (const [id, [key, view]] of Object.entries(pages)) {
     const heading = document.querySelector(`#${id} h1`);

@@ -20,7 +20,7 @@
     ".facet-btn span:first-child", ".label-chip", ".label-name", ".label-pill", "[data-set-label]",
     ".dup-name", ".folder-name", ".pp-insert-name", ".pp-fx", ".ses-clip-name", ".ses-name",
     "#relaxTitle", "#playerTitle", "#musicNow", ".music-album-name", ".music-track-name",
-    ".music-library-name", ".music-album-note", ".review-title", ".review-file", ".studio-peer-open",
+    ".music-library-name", ".music-album-note", ".review-title", ".review-file",
     ".search-suggest", ".pp-name", ".path", ".row-menu-label", ".palette-project",
     ".maint-name:not(.maint-static)", ".maint-path",
   ].join(",");

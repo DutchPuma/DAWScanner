@@ -258,27 +258,6 @@ CREATE TABLE IF NOT EXISTS list_items (
 );
 CREATE INDEX IF NOT EXISTS idx_list_items_project ON list_items(project_id);
 
--- Contactkaarten: de mensen aan wie je een project stuurt. Ze staan in de
--- index en niet in een browser, zodat ze met een back-up meegaan en op elke
--- machine die dezelfde index opent hetzelfde zijn. De .vcf-export maakt er
--- een kaart van die je telefoon in zijn adresboek zet.
-CREATE TABLE IF NOT EXISTS contacts (
-    id INTEGER PRIMARY KEY,
-    name TEXT NOT NULL,
-    role TEXT,
-    email TEXT,
-    phone TEXT,
-    org TEXT,
-    note TEXT,
-    -- De code waarmee je deze persoon over Tailscale bereikt
-    -- (adres:poort:sleutel). Eén adresboek: dezelfde kaart die je voor
-    -- leveringen gebruikt, wijst ook de weg naar de andere DAWScanner. De sleutel
-    -- is een geheim en gaat nooit naar de pagina; die blijft in de index.
-    tailscale TEXT,
-    created_at REAL,
-    updated_at REAL
-);
-
 -- Muziekselecties: losse bounces en demo's (mp3, wav, ...) die je in een
 -- album zet en als één zip deelt. Een bestand blijft staan waar het staat;
 -- een album is een lijst tracks met een volgorde. Dezelfde track kan in
@@ -294,6 +273,8 @@ CREATE TABLE IF NOT EXISTS music_tracks (
     size INTEGER NOT NULL DEFAULT 0,
     mtime REAL,
     added_at REAL NOT NULL,
+    -- De hoes van dit nummer: alleen het pad, het bestand blijft waar het staat.
+    cover_path TEXT,
     bpm REAL,
     musical_key TEXT,
     key_checked REAL
@@ -394,13 +375,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_release_items_track
     WHERE kind = 'audio' AND track_id IS NOT NULL;
 
 -- Wie er meeschrijft aan een nummer en welk deel. De percentages mogen tijdelijk
--- niet kloppen: de app waarschuwt, ze vult niet zelf aan. Een maker die ook in
--- je adresboek staat houdt zijn contactkaart, zodat dezelfde persoon overal
--- dezelfde naam en gegevens heeft.
+-- niet kloppen: de app waarschuwt, ze vult niet zelf aan.
 CREATE TABLE IF NOT EXISTS release_splits (
     id INTEGER PRIMARY KEY,
     item_id INTEGER NOT NULL REFERENCES release_items(id) ON DELETE CASCADE,
-    contact_id INTEGER REFERENCES contacts(id) ON DELETE SET NULL,
     name TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'composer',
     share REAL NOT NULL DEFAULT 0,
@@ -440,7 +418,6 @@ CREATE TABLE IF NOT EXISTS artist_picks (
 CREATE TABLE IF NOT EXISTS project_credits (
     id INTEGER PRIMARY KEY,
     project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-    contact_id INTEGER REFERENCES contacts(id) ON DELETE SET NULL,
     name TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'composer',
     share REAL NOT NULL DEFAULT 0,
@@ -529,27 +506,6 @@ CREATE TABLE IF NOT EXISTS render_peaks (
     updated_at REAL NOT NULL
 );
 
--- Wat de andere DAWScanner in zijn bibliotheek heeft. Alleen gegevens: geen
--- bestanden en geen paden, zodat je elkaars werk ziet zonder iets te kopiëren.
-CREATE TABLE IF NOT EXISTS peer_projects (
-    fingerprint TEXT PRIMARY KEY,
-    peer TEXT NOT NULL,
-    name TEXT,
-    title TEXT,
-    kind TEXT,
-    tempo REAL,
-    category TEXT,
-    size INTEGER,
-    mtime REAL,
-    samples_total INTEGER,
-    samples_missing INTEGER,
-    plugins TEXT,
-    favorite INTEGER,
-    has_render INTEGER,
-    plays INTEGER,
-    seen_at REAL NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_peer_projects_peer ON peer_projects(peer);
 """
 
 # Een handmatig gekoppelde render gaat vóór de render die de scan naast het
@@ -943,6 +899,11 @@ def _migrate(conn: sqlite3.Connection) -> None:
     release_columns = {row["name"] for row in conn.execute("PRAGMA table_info(release_plans)")}
     if "cover_path" not in release_columns:
         conn.execute("ALTER TABLE release_plans ADD COLUMN cover_path TEXT")
+    # Een los nummer kan ook zijn eigen hoes hebben; een bestaande index krijgt
+    # de kolom er alsnog bij.
+    track_columns = {row["name"] for row in conn.execute("PRAGMA table_info(music_tracks)")}
+    if "cover_path" not in track_columns:
+        conn.execute("ALTER TABLE music_tracks ADD COLUMN cover_path TEXT")
     # Een release is later een single, EP of album geworden en kreeg een artiest,
     # een notitie en een band met het muziekalbum waar hij uit kwam.
     for name, ddl in (("kind", "TEXT NOT NULL DEFAULT 'album'"),
@@ -1016,7 +977,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
         "CREATE TABLE IF NOT EXISTS release_splits ("
         "id INTEGER PRIMARY KEY, "
         "item_id INTEGER NOT NULL REFERENCES release_items(id) ON DELETE CASCADE, "
-        "contact_id INTEGER REFERENCES contacts(id) ON DELETE SET NULL, "
+
         "name TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'composer', "
         "share REAL NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending', "
         "created_at REAL NOT NULL)"
@@ -1072,7 +1033,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
         "CREATE TABLE IF NOT EXISTS project_credits ("
         "id INTEGER PRIMARY KEY, "
         "project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, "
-        "contact_id INTEGER REFERENCES contacts(id) ON DELETE SET NULL, "
+
         "name TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'composer', "
         "share REAL NOT NULL DEFAULT 0, created_at REAL NOT NULL)"
     )
@@ -1090,19 +1051,6 @@ def _migrate(conn: sqlite3.Connection) -> None:
         "CREATE TABLE IF NOT EXISTS render_peaks ("
         "path TEXT PRIMARY KEY, peaks TEXT NOT NULL, duration REAL, updated_at REAL NOT NULL)"
     )
-    conn.execute(
-        "CREATE TABLE IF NOT EXISTS peer_projects ("
-        "fingerprint TEXT PRIMARY KEY, peer TEXT NOT NULL, name TEXT, title TEXT, "
-        "kind TEXT, tempo REAL, category TEXT, size INTEGER, mtime REAL, "
-        "samples_total INTEGER, samples_missing INTEGER, plugins TEXT, "
-        "favorite INTEGER, has_render INTEGER, plays INTEGER, seen_at REAL NOT NULL)"
-    )
-    conn.execute("CREATE INDEX IF NOT EXISTS idx_peer_projects_peer ON peer_projects(peer)")
-    # Een adresboek van vóór de Tailscale-kolom: de kaarten blijven staan en
-    # krijgen er een lege code bij.
-    contact_columns = {row["name"] for row in conn.execute("PRAGMA table_info(contacts)")}
-    if contact_columns and "tailscale" not in contact_columns:
-        conn.execute("ALTER TABLE contacts ADD COLUMN tailscale TEXT")
     _ensure_dedupe_key(conn)
     _migrate_samples(conn)
     # Zonder deze index kost “welke projecten missen dit bestand” een volledige
@@ -1861,150 +1809,34 @@ CONTACT_MAX = {"name": 80, "role": 60, "email": 120, "phone": 40, "org": 80, "no
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
-def _clean_contact_field(key: str, value) -> str:
-    text = " ".join(str(value if value is not None else "").split())
-    if len(text) > CONTACT_MAX[key]:
-        raise ValueError(f"{key} can be {CONTACT_MAX[key]} characters at most")
-    return text
 
 
-def _clean_contact(payload: dict, current: dict | None = None) -> dict:
-    """Vul een kaart aan; een veld dat niet meekomt blijft zoals het was."""
-    base = current or {}
-    fields = {}
-    for key in CONTACT_FIELDS:
-        if key in payload:
-            fields[key] = _clean_contact_field(key, payload[key])
-        else:
-            fields[key] = str(base.get(key) or "").strip()
-    if not fields["name"]:
-        raise ValueError("a name is required")
-    if fields["email"] and not EMAIL_PATTERN.match(fields["email"]):
-        raise ValueError("that does not look like an email address")
-    # De Tailscale-code is geen zichtbaar veld: die komt apart binnen (de server
-    # controleert hem met peers.parse_code) en gaat er nooit meer uit.
-    if "tailscale" in payload:
-        fields["tailscale"] = str(payload.get("tailscale") or "").strip()[:200]
-    else:
-        fields["tailscale"] = str(base.get("tailscale") or "").strip()
-    return fields
 
 
-def _peer_address(code) -> str:
-    """Alleen adres en poort uit een bewaarde code; de sleutel blijft binnen."""
-    parts = str(code or "").strip().rsplit(":", 2)
-    if len(parts) != 3 or not parts[0] or not parts[1].isdigit():
-        return ""
-    return f"{parts[0]}:{parts[1]}"
 
 
-def _contact_dict(row: sqlite3.Row) -> dict:
-    data = {key: row[key] or "" for key in CONTACT_FIELDS}
-    data["id"] = row["id"]
-    data["updated_at"] = row["updated_at"]
-    data["peer"] = _peer_address(row["tailscale"] if "tailscale" in row.keys() else "")
-    return data
 
 
-def _contact_result(fields: dict, contact_id: int, now: float) -> dict:
-    """Het antwoord op een schrijfactie, in dezelfde vorm als _contact_dict."""
-    data = {key: fields.get(key, "") for key in CONTACT_FIELDS}
-    data["id"] = contact_id
-    data["updated_at"] = now
-    data["peer"] = _peer_address(fields.get("tailscale"))
-    return data
 
 
-def list_contacts(conn: sqlite3.Connection) -> dict:
-    rows = conn.execute("SELECT * FROM contacts ORDER BY name COLLATE NOCASE, id").fetchall()
-    return {"contacts": [_contact_dict(row) for row in rows]}
 
 
-def get_contact(conn: sqlite3.Connection, contact_id: int) -> dict | None:
-    row = conn.execute("SELECT * FROM contacts WHERE id = ?", (contact_id,)).fetchone()
-    return _contact_dict(row) if row is not None else None
 
 
-def create_contact(conn: sqlite3.Connection, payload: dict) -> dict:
-    fields = _clean_contact(payload)
-    now = time.time()
-    cursor = conn.execute(
-        "INSERT INTO contacts(name, role, email, phone, org, note, tailscale, "
-        "created_at, updated_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (fields["name"], fields["role"], fields["email"], fields["phone"],
-         fields["org"], fields["note"], fields["tailscale"], now, now),
-    )
-    conn.commit()
-    return _contact_result(fields, cursor.lastrowid, now)
 
 
-def update_contact(conn: sqlite3.Connection, contact_id: int, payload: dict) -> dict | None:
-    row = conn.execute("SELECT * FROM contacts WHERE id = ?", (contact_id,)).fetchone()
-    if row is None:
-        return None
-    fields = _clean_contact(payload, dict(row))
-    now = time.time()
-    conn.execute(
-        "UPDATE contacts SET name = ?, role = ?, email = ?, phone = ?, org = ?, note = ?, "
-        "tailscale = ?, updated_at = ? WHERE id = ?",
-        (fields["name"], fields["role"], fields["email"], fields["phone"],
-         fields["org"], fields["note"], fields["tailscale"], now, contact_id),
-    )
-    conn.commit()
-    return _contact_result(fields, contact_id, now)
 
 
-def delete_contact(conn: sqlite3.Connection, contact_id: int) -> bool:
-    with conn:
-        cursor = conn.execute("DELETE FROM contacts WHERE id = ?", (contact_id,))
-    return cursor.rowcount > 0
 
 
-# -- de Tailscale-code per kaart -------------------------------------------
-
-def contacts_with_peer(conn: sqlite3.Connection) -> list[dict]:
-    """De kaarten waar een Tailscale-code bij staat, voor Direct via Tailscale."""
-    rows = conn.execute(
-        "SELECT * FROM contacts WHERE COALESCE(tailscale, '') <> '' "
-        "ORDER BY name COLLATE NOCASE, id"
-    ).fetchall()
-    return [_contact_dict(row) for row in rows]
 
 
-def contact_peer_code(conn: sqlite3.Connection, contact_id: int) -> str | None:
-    row = conn.execute("SELECT tailscale FROM contacts WHERE id = ?",
-                       (int(contact_id),)).fetchone()
-    code = str((row["tailscale"] if row is not None else "") or "").strip()
-    return code or None
 
 
-def set_contact_peer(conn: sqlite3.Connection, contact_id: int, code) -> bool:
-    """Zet of wis de code op een kaart; de kaart zelf blijft staan."""
-    cursor = conn.execute(
-        "UPDATE contacts SET tailscale = ?, updated_at = ? WHERE id = ?",
-        (str(code or "").strip(), time.time(), int(contact_id)),
-    )
-    conn.commit()
-    return cursor.rowcount > 0
 
 
-def contact_for_peer(conn: sqlite3.Connection, code: str) -> dict | None:
-    """De kaart die al bij deze code hoort, of None."""
-    row = conn.execute("SELECT * FROM contacts WHERE tailscale = ?",
-                       (str(code or "").strip(),)).fetchone()
-    return _contact_dict(row) if row is not None else None
 
 
-def contact_by_name(conn: sqlite3.Connection, name: str) -> dict | None:
-    """De eerste kaart met deze naam (zonder op hoofdletters te letten)."""
-    clean = str(name or "").strip()
-    if not clean:
-        return None
-    row = conn.execute(
-        "SELECT * FROM contacts WHERE name = ? COLLATE NOCASE ORDER BY id LIMIT 1",
-        (clean,),
-    ).fetchone()
-    return _contact_dict(row) if row is not None else None
 
 
 def _vcard_escape(value: str) -> str:
@@ -2025,35 +1857,8 @@ def _vcard_names(name: str) -> tuple[str, str]:
     return " ".join(parts[1:]), parts[0]
 
 
-def contact_vcard(contact: dict) -> str:
-    """Eén kaart als vCard 3.0, het formaat dat iOS, Android en macOS lezen."""
-    last, first = _vcard_names(contact.get("name", ""))
-    lines = [
-        "BEGIN:VCARD",
-        "VERSION:3.0",
-        f"N:{_vcard_escape(last)};{_vcard_escape(first)};;;",
-        f"FN:{_vcard_escape(contact.get('name', ''))}",
-    ]
-    if contact.get("org"):
-        lines.append(f"ORG:{_vcard_escape(contact['org'])}")
-    if contact.get("role"):
-        lines.append(f"TITLE:{_vcard_escape(contact['role'])}")
-    if contact.get("phone"):
-        lines.append(f"TEL;TYPE=CELL:{_vcard_escape(contact['phone'])}")
-    if contact.get("email"):
-        lines.append(f"EMAIL;TYPE=INTERNET:{_vcard_escape(contact['email'])}")
-    if contact.get("note"):
-        lines.append(f"NOTE:{_vcard_escape(contact['note'])}")
-    lines.append("END:VCARD")
-    return "\r\n".join(lines)
 
 
-def vcards_text(contacts: list[dict]) -> str:
-    """Alle kaarten in één bestand, zodat één import je hele adresboek vult.
-
-    iOS en Android accepteren meerdere kaarten achter elkaar in één .vcf.
-    """
-    return "".join(contact_vcard(contact) + "\r\n" for contact in contacts)
 
 
 # -- muziekselecties en albums ---------------------------------------------
@@ -2128,13 +1933,47 @@ def music_track(conn: sqlite3.Connection, track_id: int) -> dict | None:
     return dict(row) if row is not None else None
 
 
+def _album_covers(conn: sqlite3.Connection) -> dict[int, dict]:
+    """De eerste albumhoes per nummer, in één query voor de hele bibliotheek."""
+    covers: dict[int, dict] = {}
+    for row in conn.execute(
+        "SELECT at.track_id, a.id AS asset_id, a.name AS asset_name "
+        "FROM music_album_tracks at "
+        "JOIN music_album_assets a ON a.album_id = at.album_id AND a.kind = 'cover' "
+        "ORDER BY a.id"
+    ):
+        covers.setdefault(row["track_id"], {
+            "url": f"/api/music/assets/{row['asset_id']}/file",
+            "name": row["asset_name"], "source": "album", "exists": True,
+        })
+    return covers
+
+
+def track_cover(conn: sqlite3.Connection, track: dict,
+                album_covers: dict[int, dict] | None = None) -> dict | None:
+    """De hoes bij een nummer.
+
+    Een hoes die je bij het nummer zelf koos gaat voor. Anders leent het nummer
+    de hoes van het album waar het in zit, zodat je hem maar op één plek hoeft te
+    koppelen.
+    """
+    path = track.get("cover_path") or ""
+    if path and os.path.isfile(path):
+        return {"url": f"/api/music/tracks/{track['id']}/cover",
+                "name": os.path.basename(path), "source": "track", "exists": True}
+    covers = album_covers if album_covers is not None else _album_covers(conn)
+    return covers.get(track.get("id"))
+
+
 def music_library(conn: sqlite3.Connection) -> list[dict]:
     """Alles wat je ooit aan een album toevoegde, nieuwste eerst.
 
     ``shared`` en ``shared_from`` vertellen of een track uit een ontvangen
     pakket komt, zodat je in een album meteen ziet wat van jou is en wat een
-    andere producer stuurde.
+    andere producer stuurde. ``cover`` is de hoes van het nummer zelf of van het
+    album waar het in zit.
     """
+    album_covers = _album_covers(conn)
     rows = conn.execute(
         "SELECT m.*, "
         "  EXISTS(SELECT 1 FROM music_pack_tracks t WHERE t.track_id = m.id) AS shared, "
@@ -2149,7 +1988,9 @@ def music_library(conn: sqlite3.Connection) -> list[dict]:
         item["exists"] = os.path.isfile(item["path"])
         item["shared"] = bool(item.get("shared"))
         item["shared_from"] = item.get("shared_from") or ""
+        item["cover"] = track_cover(conn, item, album_covers)
         item.pop("path", None)
+        item.pop("cover_path", None)
         library.append(item)
     return library
 
@@ -2353,7 +2194,7 @@ def _write_release_items(conn: sqlite3.Connection, release_id: int,
 def _release_splits(conn: sqlite3.Connection, release_id: int) -> dict[int, list[dict]]:
     by_item: dict[int, list[dict]] = {}
     for row in conn.execute(
-        "SELECT s.id, s.item_id, s.contact_id, s.name, s.role, s.share, s.status "
+        "SELECT s.id, s.item_id, s.name, s.role, s.share, s.status "
         "FROM release_splits s JOIN release_items i ON i.id = s.item_id "
         "WHERE i.release_id = ? ORDER BY s.id",
         (release_id,),
@@ -2528,6 +2369,30 @@ def set_release_cover(conn: sqlite3.Connection, release_id: int,
         conn.execute("UPDATE release_plans SET cover_path = ?, updated_at = ? WHERE id = ?",
                      (real, time.time(), release_id))
     return release_plan(conn, release_id)
+
+
+def track_cover_path(conn: sqlite3.Connection, track_id: int) -> str | None:
+    """Het pad van de hoes die bij dit nummer zelf gekozen is (als hij er nog is)."""
+    row = conn.execute("SELECT cover_path FROM music_tracks WHERE id = ?",
+                       (track_id,)).fetchone()
+    if row is None or not row["cover_path"] or not os.path.isfile(row["cover_path"]):
+        return None
+    return row["cover_path"]
+
+
+def set_track_cover(conn: sqlite3.Connection, track_id: int,
+                    path: str | None) -> dict | None:
+    """Kies (of wis, met ``None``) de hoes van één nummer. Het bestand blijft staan."""
+    if conn.execute("SELECT 1 FROM music_tracks WHERE id = ?", (track_id,)).fetchone() is None:
+        return None
+    real = None
+    if path:
+        _kind, real, _info = _music_asset_input("cover", path)
+    with conn:
+        conn.execute("UPDATE music_tracks SET cover_path = ? WHERE id = ?",
+                     (real, track_id))
+    row = conn.execute("SELECT * FROM music_tracks WHERE id = ?", (track_id,)).fetchone()
+    return dict(row) if row is not None else None
 
 
 def release_plans(conn: sqlite3.Connection) -> list[dict]:
@@ -2782,9 +2647,9 @@ def replace_release_splits(conn: sqlite3.Connection, release_id: int, item_id: i
         conn.execute("DELETE FROM release_splits WHERE item_id = ?", (item_id,))
         now = time.time()
         conn.executemany(
-            "INSERT INTO release_splits(item_id, contact_id, name, role, share, status, "
-            "                           created_at) VALUES(?, ?, ?, ?, ?, ?, ?)",
-            [(item_id, split["contact_id"], split["name"], split["role"],
+            "INSERT INTO release_splits(item_id, name, role, share, status, "
+            "                           created_at) VALUES(?, ?, ?, ?, ?, ?)",
+            [(item_id, split["name"], split["role"],
               split["share"], split["state"], now) for split in splits],
         )
         conn.execute("UPDATE release_plans SET updated_at = ? WHERE id = ?",
@@ -2798,7 +2663,7 @@ def replace_release_splits(conn: sqlite3.Connection, release_id: int, item_id: i
 
 
 def _parse_splits(conn: sqlite3.Connection, raw_splits) -> list[dict]:
-    """Makers uit een verzoek: naam (of contactkaart), rol en aandeel, nagekeken."""
+    """Makers uit een verzoek: naam, rol en aandeel, nagekeken."""
     if raw_splits is None:
         raw_splits = []
     if not isinstance(raw_splits, (list, tuple)):
@@ -2810,24 +2675,9 @@ def _parse_splits(conn: sqlite3.Connection, raw_splits) -> list[dict]:
         if not isinstance(raw, dict):
             continue
         name = _music_text(raw.get("name"), MUSIC_NAME_MAX)
-        contact_id = None
-        if raw.get("contact_id") not in (None, ""):
-            try:
-                contact_id = int(raw.get("contact_id"))
-            except (TypeError, ValueError):
-                raise ValueError("that contact is not in your address book") from None
-            found = conn.execute("SELECT id, name FROM contacts WHERE id = ?",
-                                 (contact_id,)).fetchone()
-            if found is None:
-                raise ValueError("that contact is not in your address book (any more)")
-            name = name or " ".join(str(found["name"]).split())
         if not name:
             raise ValueError("give every writer a name")
-        if contact_id is None:
-            # Dezelfde naam als een contactkaart? Dan blijft die kaart gekoppeld.
-            match = contact_by_name(conn, name)
-            contact_id = match["id"] if match else None
-        splits.append({"contact_id": contact_id, "name": name,
+        splits.append({"name": name,
                        "role": _split_role(raw.get("role")),
                        "share": _share_number(raw.get("share", 0)),
                        "state": _split_state(raw.get("status") or raw.get("state"))})
@@ -2838,9 +2688,9 @@ def _write_project_credits(conn: sqlite3.Connection, project_id: int, splits: li
     conn.execute("DELETE FROM project_credits WHERE project_id = ?", (project_id,))
     now = time.time()
     conn.executemany(
-        "INSERT INTO project_credits(project_id, contact_id, name, role, share, created_at) "
-        "VALUES(?, ?, ?, ?, ?, ?)",
-        [(project_id, split["contact_id"], split["name"], split["role"], split["share"], now)
+        "INSERT INTO project_credits(project_id, name, role, share, created_at) "
+        "VALUES(?, ?, ?, ?, ?)",
+        [(project_id, split["name"], split["role"], split["share"], now)
          for split in splits],
     )
 
@@ -2848,7 +2698,7 @@ def _write_project_credits(conn: sqlite3.Connection, project_id: int, splits: li
 def project_credits(conn: sqlite3.Connection, project_id: int) -> dict:
     """De makers van een project, met het totaal en of dat 100% is."""
     credits = [dict(row) for row in conn.execute(
-        "SELECT id, contact_id, name, role, share FROM project_credits WHERE project_id = ? ORDER BY id",
+        "SELECT id, name, role, share FROM project_credits WHERE project_id = ? ORDER BY id",
         (project_id,))]
     total = round(sum(item["share"] for item in credits), 2)
     return {"credits": credits, "total": total, "complete": abs(total - 100) < 0.01 if credits else False}
@@ -2869,15 +2719,15 @@ def _copy_credits_to_item(conn: sqlite3.Connection, item_id: int, project_id: in
     """Een project op een release: zijn credits worden de splits van dat nummer."""
     if not project_id:
         return
-    rows = conn.execute("SELECT contact_id, name, role, share FROM project_credits WHERE project_id = ? ORDER BY id",
+    rows = conn.execute("SELECT name, role, share FROM project_credits WHERE project_id = ? ORDER BY id",
                         (project_id,)).fetchall()
     if not rows or conn.execute("SELECT 1 FROM release_splits WHERE item_id = ?", (item_id,)).fetchone():
         return
     now = time.time()
     conn.executemany(
-        "INSERT INTO release_splits(item_id, contact_id, name, role, share, status, created_at) "
-        "VALUES(?, ?, ?, ?, ?, 'pending', ?)",
-        [(item_id, row["contact_id"], row["name"], row["role"], row["share"], now) for row in rows],
+        "INSERT INTO release_splits(item_id, name, role, share, status, created_at) "
+        "VALUES(?, ?, ?, ?, 'pending', ?)",
+        [(item_id, row["name"], row["role"], row["share"], now) for row in rows],
     )
 
 
@@ -3670,6 +3520,9 @@ def query_projects(conn: sqlite3.Connection, params: dict) -> dict:
     label_filter = str(params.get("label") or "").strip()
     if label_filter == "none":
         where.append("p.label_id IS NULL")
+    elif label_filter == "any":
+        # "Scanned" in de inbox: het project heeft al een oordeel.
+        where.append("p.label_id IS NOT NULL")
     elif label_filter:
         try:
             label_value = int(label_filter)
@@ -6492,155 +6345,18 @@ PEER_FIELDS = ("name", "title", "kind", "tempo", "category", "size", "mtime",
                "has_render", "plays")
 
 
-def peer_index_rows(conn: sqlite3.Connection, limit: int = 4000) -> list[dict]:
-    """De catalogus die deze DAWScanner aan de andere kant laat zien.
-
-    Geen paden en geen bestanden, alleen wat de lijst nodig heeft. De
-    vingerafdruk is hetzelfde SHA-256 als waarmee de lijst dubbelen herkent,
-    zodat dezelfde track aan beide kanten één regel blijft.
-    """
-    rows = conn.execute(
-        f"SELECT p.id AS project_id, COALESCE(p.hash, '') AS hash, p.path AS path, "
-        f"p.name, p.title, p.kind, p.tempo, p.category, p.size, p.mtime, "
-        f"p.samples_total, p.samples_missing, p.favorite, "
-        f"({PREVIEW_SQL} IS NOT NULL) AS has_render, p.plays "
-        "FROM projects p ORDER BY p.mtime DESC LIMIT ?",
-        (max(1, min(20000, int(limit))),),
-    ).fetchall()
-    plugins: dict[int, list[str]] = {}
-    ids = [row["project_id"] for row in rows]
-    if ids:
-        marks = ",".join("?" for _ in ids)
-        for row in conn.execute(
-            f"SELECT project_id, name FROM plugins WHERE project_id IN ({marks}) "
-            "ORDER BY name COLLATE NOCASE", ids
-        ):
-            plugins.setdefault(row["project_id"], []).append(row["name"])
-    items = []
-    for row in rows:
-        data = dict(row)
-        path = str(data.pop("path") or "")
-        digest = str(data.pop("hash") or "")
-        project_id = data.pop("project_id")
-        if not digest:
-            digest = "path:" + hashlib.sha1(path.encode("utf-8", "surrogatepass")).hexdigest()
-        data["has_render"] = int(bool(data.get("has_render")))
-        data["plugins"] = plugins.get(project_id, [])
-        # Twee projecten met dezelfde bytes zijn één bestand, ook aan de andere kant.
-        if any(item["fingerprint"] == digest for item in items):
-            continue
-        items.append({"fingerprint": digest, **data})
-    return items
 
 
-def _peer_record(item: dict) -> tuple[str, list] | None:
-    fingerprint = str(item.get("fingerprint") or "").strip()
-    if not fingerprint:
-        return None
-    values = []
-    for field in PEER_FIELDS:
-        value = item.get(field)
-        if field == "plugins" and value is not None and not isinstance(value, str):
-            value = json.dumps(value)
-        values.append(value)
-    return fingerprint, values
 
 
-def save_peer_projects(db_path: str, peer: str, rows, fingerprints=None) -> dict:
-    """Bewaar alleen de projecten die je uit de catalogus koos.
-
-    ``fingerprints=None`` bewaart alles uit ``rows``; een lijst bewaart alleen
-    die vingerafdrukken. Wat al in de lijst stond blijft staan, zodat je later
-    nog een keer kunt bijvullen.
-    """
-    name = " ".join(str(peer or "").split())[:80] or "the other DAWScanner"
-    allowed = None if fingerprints is None else {str(value) for value in fingerprints}
-    marks = ",".join("?" for _ in PEER_FIELDS)
-    kept = 0
-    with session(db_path) as conn, conn:
-        for item in rows if isinstance(rows, list) else []:
-            if not isinstance(item, dict):
-                continue
-            record = _peer_record(item)
-            if record is None:
-                continue
-            fingerprint, values = record
-            if allowed is not None and fingerprint not in allowed:
-                continue
-            conn.execute(
-                f"INSERT OR REPLACE INTO peer_projects "
-                f"(fingerprint, peer, {', '.join(PEER_FIELDS)}, seen_at) "
-                f"VALUES (?, ?, {marks}, ?)",
-                (fingerprint, name, *values, time.time()),
-            )
-            kept += 1
-    return {"peer": name, "projects": kept, "at": int(time.time())}
 
 
-def replace_peer_projects(db_path: str, peer: str, rows) -> dict:
-    """Vervang de catalogus van één DAWScanner in plaats van hem aan te vullen.
-
-    Alleen deze bewaarde lijst wordt vervangen. Aan de projecten op deze
-    computer verandert niets.
-    """
-    name = " ".join(str(peer or "").split())[:80] or "the other DAWScanner"
-    with session(db_path) as conn, conn:
-        conn.execute("DELETE FROM peer_projects WHERE peer = ?", (name,))
-    return save_peer_projects(db_path, name, rows)
 
 
-def peer_synced_fingerprints(conn: sqlite3.Connection, peer: str = "") -> list[str]:
-    sql = "SELECT fingerprint FROM peer_projects"
-    args: list[str] = []
-    if peer:
-        sql += " WHERE peer = ?"
-        args.append(peer)
-    return [row[0] for row in conn.execute(sql, args)]
 
 
-def remove_peer_projects(db_path: str, fingerprints=None) -> int:
-    """Haal projecten uit de bewaarde lijst; ``None`` haalt alles weg."""
-    with session(db_path) as conn, conn:
-        if fingerprints is None:
-            cursor = conn.execute("DELETE FROM peer_projects")
-        else:
-            chosen = [str(value) for value in fingerprints if str(value)]
-            if not chosen:
-                return 0
-            marks = ",".join("?" for _ in chosen)
-            cursor = conn.execute(
-                f"DELETE FROM peer_projects WHERE fingerprint IN ({marks})", chosen
-            )
-        return cursor.rowcount or 0
 
 
-def peer_projects(conn: sqlite3.Connection, query: str = "", limit: int = 300) -> list[dict]:
-    """De bewaarde catalogus, nieuwste eerst, met een zoekveld erop."""
-    where, args = [], []
-    text = str(query or "").strip()
-    if text:
-        like = f"%{text}%"
-        where.append("(name LIKE ? OR title LIKE ? OR category LIKE ?)")
-        args.extend([like, like, like])
-    sql = ("SELECT fingerprint, peer, name, title, kind, tempo, category, size, mtime, "
-           "samples_total, samples_missing, plugins, favorite, has_render, plays, seen_at "
-           "FROM peer_projects")
-    if where:
-        sql += " WHERE " + " AND ".join(where)
-    sql += " ORDER BY mtime DESC LIMIT ?"
-    args.append(max(1, min(1000, int(limit or 300))))
-    items = []
-    for row in conn.execute(sql, args):
-        data = dict(row)
-        try:
-            plugins = json.loads(data.get("plugins") or "[]")
-        except ValueError:
-            plugins = []
-        data["plugins"] = plugins if isinstance(plugins, list) else []
-        data["has_render"] = bool(data.get("has_render"))
-        data["remote"] = True
-        items.append(data)
-    return items
 
 
 def insights(conn: sqlite3.Connection) -> dict:

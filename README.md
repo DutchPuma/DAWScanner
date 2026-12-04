@@ -38,8 +38,8 @@ DAWScanner parses the project files directly, builds a SQLite index, and serves 
 | **Audition** | Play the render sitting next to a project, or the project's own timeline. Review and shuffle modes turn judging a backlog of old beats into something you actually do. |
 | **Render studio** | Batch render whole songs, single tracks, or stems — raw or through the project's effects — for another DAW, driven through FL Studio. Your project files are never modified. |
 | **Clean up** | Missing samples with relinking, duplicate `.flp` files, unused audio, and audio-by-length for finding the one-shots you never named. |
-| **Release** | A release agenda, beatpacks with a feedback link you can send to artists, and a contact list. |
-| **Sharing** | Send a project and its render to another machine running DAWScanner, without uploading anything to a service. |
+| **Release** | A release agenda, beatpacks with a feedback link you can send to artists, and splitting sheets. |
+| **Sharing** | Zip a project with its render and samples for WeTransfer, or open an album another producer sent you. Nothing goes through a service of ours. |
 
 ### Screenshots
 
@@ -120,7 +120,7 @@ Logic Pro: title, artist and genre from the bundle's project information, the te
 
 ## Status
 
-Version 1.4.3. Built and used daily on a Mac with a library of ~16,000 `.flp` files, so the macOS path is the well-trodden one.
+Version 1.6.1. Built and used daily on a Mac with a library of ~16,000 `.flp` files, so the macOS path is the well-trodden one.
 
 Known limits, stated honestly:
 
@@ -130,7 +130,7 @@ Known limits, stated honestly:
 
 ## Privacy
 
-Everything happens on your machine. The server binds to `127.0.0.1` and has no telemetry. There is no account, no sync service and no upload path — including when sharing between two machines, which connects directly.
+Everything happens on your machine. The server binds to `127.0.0.1` and has no telemetry. There is no account, no sync service and no upload path: a zip leaves your machine only when you send it yourself.
 
 ## License
 

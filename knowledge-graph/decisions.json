@@ -303,26 +303,6 @@
       ]
     },
     {
-      "id": "D17",
-      "title": "Verzenden over Tailscale loopt als achtergrondtaak met voortgang en stopknop",
-      "status": "actief",
-      "rationale": "Een zip van een paar GB over Tailscale duurt lang. Zolang het verzoek bleef hangen, wist de gebruiker niet of er iets gebeurde en kon hij niet stoppen; ook de kaart zei 'connected' zolang er een code bewaard was, ook als de andere computer dicht was. Daarom start POST /api/peers/send met async=1 een taak in een thread, houdt App.peer_jobs de stand bij (sent/total, state) en levert GET /api/peers/send/<id> die stand op. Stoppen gaat met POST /api/peers/send/<id>/cancel: peers.send krijgt een threading.Event en controleert die tussen twee blokken van 1 MiB. GET /api/peers/reachable pingt de andere DAWScanner kort (2,5 s) en onthoudt het antwoord tien seconden, zodat pollen niet steeds een time-out afwacht.",
-      "invariants": [
-        "Het gewone POST /api/peers/send zonder async blijft synchroon werken en houdt zijn antwoord.",
-        "Er loopt hoogstens één verzending tegelijk; een tweede krijgt een 400 met uitleg.",
-        "Een geannuleerde verzending eindigt als state 'cancelled', nooit als 'done'.",
-        "peers.send controleert de stopvlag vóór elk blok, zodat er niets half wordt doorgestuurd zonder dat de andere kant het merkt."
-      ],
-      "modules": [
-        "server.py",
-        "peers.py",
-        "web/app.js"
-      ],
-      "sources": [
-        "tests/test_peers.py"
-      ]
-    },
-    {
       "id": "D18",
       "title": "De zelfuitpakkende installer werkt ook zonder GNU-realpath en sha256sum",
       "status": "actief",
@@ -337,23 +317,6 @@
       ],
       "sources": [
         "tests/test_mkbundle.py"
-      ]
-    },
-    {
-      "id": "D19",
-      "title": "Tailscale-detectie hangt niet aan de CLI en een hik stopt de ontvanger niet",
-      "status": "actief",
-      "rationale": "In het gebouwde .app-pakket zei de kaart 'Tailscale is not running on this computer' terwijl Tailscale liep: de Mac-CLI antwoordt daar met 'The Tailscale GUI failed to start' omdat hij via XPC met de GUI praat en vanuit een PyInstaller-bundel een andere omgeving krijgt. detect() valt nu terug op de route: een UDP-socket naar 100.100.100.100 verzendt niets maar laat de kernel het bronadres kiezen, en dat is het 100.x-adres. Daarnaast stopte de ontvanger bij één mislukte meting, waardoor de kaart knipperde tussen aan en uit en een verzending halverwege wegviel; nu pas na drie mislukte metingen achter elkaar.",
-      "invariants": [
-        "Alleen een adres binnen 100.64.0.0/10 geldt als Tailscale; een wifi-adres wordt geweigerd.",
-        "De ontvanger stopt pas na MISSES_BEFORE_STOP mislukte metingen achter elkaar.",
-        "available in /api/peers volgt de luisteraar, niet de laatste meting."
-      ],
-      "modules": [
-        "peers.py"
-      ],
-      "sources": [
-        "tests/test_peers.py"
       ]
     },
     {
@@ -485,7 +448,7 @@
       "id": "D26",
       "title": "Renderstudio: een eigen pagina en menukop voor alles wat audio maakt",
       "status": "actief",
-      "rationale": "Renderen zat verstopt in het projectpaneel en het menu Render… boven de lijst. De gebruiker wil er een eigen gedeelte voor: een kop Render in het menu met Renderstudio, en een pagina met 1 · project kiezen, 2 · wat (hele nummer rauw, met effecten via FL, losse sporen solo rauw of met effecten, stems), veel projecten tegelijk en de wachtrij met resultaten. Daarnaast wijzen tips die over een knop of vak praten dat nu ook echt aan: ✈ op een rij voor Tailscale, Versturen met WeTransfer in het projectpaneel, het vak Direct via Tailscale; stappen zonder zichtbaar doel vallen terug op een vak dat er wel is. Daarna helemaal op tijdwinst gebouwd: links je hele bibliotheek (laadt verder bij scrollen, zoeken, filters FL/Logic/Nog geen audio/Favorieten, Shift voor een reeks, Alles selecteren tot 2000), rechts één keuze die voor alle aangevinkte projecten geldt, een map naar keuze voor de renders, de grote renderknop en de wachtrij. Renderen… in de selectiebalk van de lijst opent de studio met die projecten aangevinkt.",
+      "rationale": "Renderen zat verstopt in het projectpaneel en het menu Render… boven de lijst. De gebruiker wil er een eigen gedeelte voor: een kop Render in het menu met Renderstudio, en een pagina met 1 · project kiezen, 2 · wat (hele nummer rauw, met effecten via FL, losse sporen solo rauw of met effecten, stems), veel projecten tegelijk en de wachtrij met resultaten. Daarnaast wijzen tips die over een knop of vak praten dat nu ook echt aan: Versturen met WeTransfer in het projectpaneel; stappen zonder zichtbaar doel vallen terug op een vak dat er wel is. Daarna helemaal op tijdwinst gebouwd: links je hele bibliotheek (laadt verder bij scrollen, zoeken, filters FL/Logic/Nog geen audio/Favorieten, Shift voor een reeks, Alles selecteren tot 2000), rechts één keuze die voor alle aangevinkte projecten geldt, een map naar keuze voor de renders, de grote renderknop en de wachtrij. Renderen… in de selectiebalk van de lijst opent de studio met die projecten aangevinkt.",
       "invariants": [
         "De studio gebruikt dezelfde opdrachten als het projectpaneel (render-audio met raw/daw/tracks/effects, stems, renders/batch); er is geen tweede renderweg.",
         "Een project kiezen in de studio telt niet als openen (GET /api/projects/<id>).",
@@ -672,7 +635,7 @@
       "id": "D35",
       "title": "Luisterpagina in het beatpack met feedback terug",
       "status": "actief",
-      "rationale": "Artiesten hebben geen DAWScanner of Tailscale. Een beatpack krijgt 'Listen & pick.html' mee: los te openen op elke telefoon of computer, per beat wil ik / misschien / pas, een notitie en momenten op tijd. 'Send my picks' deelt een code (DAWSCANNER-FEEDBACK:…, base64-JSON). Plakken waar dan ook in DAWScanner leest hem in: oordeel als tag 'Artiest: want', notities als momenten met de naam van de artiest. Geen server, geen account.",
+      "rationale": "Artiesten hebben geen DAWScanner. Een beatpack krijgt 'Listen & pick.html' mee: los te openen op elke telefoon of computer, per beat wil ik / misschien / pas, een notitie en momenten op tijd. 'Send my picks' deelt een code (DAWSCANNER-FEEDBACK:…, base64-JSON). Plakken waar dan ook in DAWScanner leest hem in: oordeel als tag 'Artiest: want', notities als momenten met de naam van de artiest. Geen server, geen account.",
       "invariants": [
         "Alleen feedback met een token uit de tabel beatpacks wordt ingelezen, en alleen voor de projecten in dat pack",
         "Opnieuw inlezen vervangt wat die artiest eerder zei, verdubbelt niet",

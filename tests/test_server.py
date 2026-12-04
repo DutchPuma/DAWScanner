@@ -2020,59 +2020,11 @@ class DeliveryApiTests(unittest.TestCase):
         return json.loads(body)
 
     # -- contactkaarten ----------------------------------------------------
-    def test_a_card_goes_in_changes_and_out_again(self):
-        card = self.add_card()
-        self.assertEqual([item["name"] for item in self.get_json("/api/contacts")["contacts"]],
-                         ["Jan de Vries"])
-        status, _, body = self.request("PATCH", f"/api/contacts/{card['id']}",
-                                       {"phone": "+31 6 9999"})
-        self.assertEqual(status, 200, body)
-        self.assertEqual(json.loads(body)["phone"], "+31 6 9999")
-        self.assertEqual(json.loads(body)["email"], "jan@studio.nl")
-        status, _, body = self.request("DELETE", f"/api/contacts/{card['id']}")
-        self.assertEqual(status, 200, body)
-        self.assertEqual(self.get_json("/api/contacts")["contacts"], [])
 
-    def test_a_card_without_a_name_or_with_a_wrong_email_is_a_400(self):
-        status, _, body = self.request("POST", "/api/contacts", {"role": "Mixer"})
-        self.assertEqual(status, 400, body)
-        status, _, body = self.request("POST", "/api/contacts",
-                                       {"name": "Puma", "email": "geen-apenstaart"})
-        self.assertEqual(status, 400, body)
-        self.assertIn("email", json.loads(body)["error"])
 
-    def test_a_card_that_is_not_there_is_a_404(self):
-        for method, path in (("PATCH", "/api/contacts/999"), ("DELETE", "/api/contacts/999"),
-                             ("GET", "/api/contacts/999/vcf")):
-            status, _, body = self.request(method, path, {} if method != "GET" else None)
-            self.assertEqual(status, 404, body)
 
-    def test_one_card_downloads_as_a_vcf_for_the_phone(self):
-        card = self.add_card()
-        status, headers, body = self.request("GET", f"/api/contacts/{card['id']}/vcf")
-        text = body.decode("utf-8")
 
-        self.assertEqual(status, 200, body)
-        self.assertTrue(headers["Content-Type"].startswith("text/vcard"))
-        self.assertIn("attachment", headers["Content-Disposition"])
-        self.assertIn("Jan de Vries.vcf", headers["Content-Disposition"])
-        self.assertIn("BEGIN:VCARD", text)
-        self.assertIn("FN:Jan de Vries", text)
-        self.assertIn("TEL;TYPE=CELL:+31 6 1234", text)
 
-    def test_all_the_cards_come_as_one_file(self):
-        self.add_card()
-        self.add_card(name="Puma", email="puma@example.com")
-        status, headers, body = self.request("GET", "/api/contacts/vcf")
-
-        self.assertEqual(status, 200, body)
-        self.assertIn("dawscanner-contacts.vcf", headers["Content-Disposition"])
-        self.assertEqual(body.decode("utf-8").count("BEGIN:VCARD"), 2)
-
-    def test_an_empty_card_list_still_downloads_a_file(self):
-        status, _, body = self.request("GET", "/api/contacts/vcf")
-        self.assertEqual(status, 200, body)
-        self.assertEqual(body, b"")
 
     # -- zip van een project -----------------------------------------------
     def test_the_export_folder_shows_up_in_the_state(self):
@@ -2397,6 +2349,7 @@ class CrossSiteTests(unittest.TestCase):
             status, _ = self.raw("POST", path, headers={"Origin": "https://evil.example"})
             self.assertEqual(status, 403, path)
 
+
     def test_every_mutating_route_refuses_a_foreign_origin(self):
         evil = {"Origin": "https://evil.example"}
         paths = (
@@ -2409,13 +2362,11 @@ class CrossSiteTests(unittest.TestCase):
             "/api/scan/stop", "/api/projects/label", "/api/projects/favorite",
             "/api/wetransfer", "/api/export/reveal", "/api/renders/folder",
             "/api/export/folder", "/api/music/albums", "/api/music/import",
-            "/api/music/share", "/api/share/receive", "/api/peers/sync",
-            "/api/peers/forget-projects", "/api/peers/connect", "/api/peers/forget",
-            "/api/peers/send", "/api/labels", "/api/contacts", "/api/folders/label",
-            "/api/folders/sizes", "/api/audio/scan", "/api/sounds/scan",
-            "/api/index/compact", "/api/backup", "/api/access", "/api/reconnect",
-            "/api/access/report", "/api/access/ask-macos", "/api/access/open-settings",
-            "/api/pick-folder", "/api/pick-file",
+            "/api/music/share", "/api/share/receive", "/api/labels",
+            "/api/folders/label", "/api/folders/sizes", "/api/audio/scan",
+            "/api/sounds/scan", "/api/index/compact", "/api/backup", "/api/access",
+            "/api/reconnect", "/api/access/report", "/api/access/ask-macos",
+            "/api/access/open-settings", "/api/pick-folder", "/api/pick-file",
         )
         for path in paths:
             status, _ = self.raw("POST", path, headers=evil)

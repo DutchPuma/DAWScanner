@@ -638,7 +638,7 @@ def _walk_block(stmts, states, verb, source_lines, found, depth=0, prefix=None):
 
     Een poort (``if not (...): return 404``) geldt voor de rest van het blok;
     een gewone tak erft alleen binnen zijn eigen body. Zo blijven de takken in
-    ``do_DELETE`` (sessies, dan labels/lists/contacts) los van elkaar.
+    ``do_DELETE`` (sessies, dan labels/lists) los van elkaar.
     """
     if depth > 8:
         return states

@@ -22,7 +22,7 @@ class BrowserUiTests(unittest.TestCase):
     """De echte eerste start en de visuele laag, op een echte viewport.
 
     De markup-test controleert alleen of ids bestaan. Deze test opent de app in
-    Chromium en controleert wat daaruit niet volgt: de eerste start, de footer
+    Chromium en controleert wat daaruit niet volgt: de eerste start, de orbit
     op een lage viewport, focus na replay en de theme/effect-instellingen.
     """
 
@@ -89,13 +89,19 @@ class BrowserUiTests(unittest.TestCase):
         )
         background = self.driver.execute_script(
             """
+            // Het paginamenu hoort bij het startscherm: het ligt erboven en
+            // blijft bruikbaar, ook al staat de rest van de app stil.
             return [...document.body.children]
-              .filter((element) => element.id !== 'bootScreen' && element.tagName !== 'SCRIPT')
+              .filter((element) => element.id !== 'bootScreen' && element.id !== 'navMenu'
+                && element.tagName !== 'SCRIPT')
               .map((element) => ({ tag: element.tagName, id: element.id, inert: element.inert }));
             """
         )
         self.assertTrue(background)
         self.assertTrue(all(element["inert"] for element in background), background)
+        self.assertFalse(
+            self.driver.execute_script("return document.getElementById('navMenu').inert")
+        )
         extra_inert = self.driver.execute_script(
             """
             const extra = document.createElement('button');
@@ -162,48 +168,186 @@ class BrowserUiTests(unittest.TestCase):
         self.assertTrue(active["visible"], active)
         self.assertFalse(active["disabled"], active)
 
-    def test_800x600_footer_does_not_cover_the_last_card(self):
+    def test_800x600_panels_and_actions_fit_the_stage(self):
         state = self.driver.execute_script(
             """
+            const rect = (selector) => {
+              const box = document.querySelector(selector).getBoundingClientRect();
+              return { left: box.left, right: box.right, top: box.top, bottom: box.bottom, width: box.width };
+            };
             const screen = document.getElementById('bootScreen');
             const main = document.querySelector('.boot-main');
-            const foot = document.querySelector('.boot-foot');
-            const last = document.querySelector('.n-share');
-            main.scrollTop = main.scrollHeight;
-            const mainRect = main.getBoundingClientRect();
-            const footRect = foot.getBoundingClientRect();
-            const lastRect = last.getBoundingClientRect();
+            const stage = document.querySelector('.boot-stage');
             return {
               viewport: [innerWidth, innerHeight],
               screenOverflow: getComputedStyle(screen).overflow,
               mainOverflow: getComputedStyle(main).overflowY,
-              footPosition: getComputedStyle(foot).position,
-              mainScroll: main.scrollHeight,
-              mainClient: main.clientHeight,
-              mainBottom: mainRect.bottom,
-              footTop: footRect.top,
-              lastBottom: lastRect.bottom,
+              stageDisplay: getComputedStyle(stage).display,
+              stage: rect('.boot-stage'),
+              core: rect('.boot-core'),
+              panels: [...document.querySelectorAll('.boot-panel')].map((panel) => {
+                const box = panel.getBoundingClientRect();
+                return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+              }),
+              skip: rect('#bootSkip'),
+              start: rect('#bootStart'),
+              scrollWidth: main.scrollWidth,
+              clientWidth: main.clientWidth,
             };
             """
         )
         self.assertEqual(state["viewport"], [800, 600])
         self.assertEqual(state["screenOverflow"], "hidden")
+        # Op 800 px breed stapelen de panelen; daar blijft de main scrollen.
         self.assertEqual(state["mainOverflow"], "auto")
-        self.assertEqual(state["footPosition"], "static")
-        self.assertGreater(state["mainScroll"], state["mainClient"])
-        self.assertLessEqual(state["lastBottom"], state["footTop"] + 1)
-        self.assertLessEqual(state["lastBottom"], state["mainBottom"] + 1)
+        self.assertEqual(state["stageDisplay"], "grid")
+        self.assertEqual(len(state["panels"]), 4)
+        self.assertLessEqual(state["scrollWidth"], state["clientWidth"] + 1)
 
-    def test_keyboard_can_scroll_the_details(self):
+        stage = state["stage"]
+        for panel in state["panels"]:
+            self.assertGreaterEqual(panel["left"], stage["left"] - 1, panel)
+            self.assertLessEqual(panel["right"], stage["right"] + 1, panel)
+            self.assertGreaterEqual(panel["top"], stage["top"] - 1, panel)
+            self.assertLessEqual(panel["bottom"], stage["bottom"] + 1, panel)
+        self.assertGreater(state["core"]["width"], 120)
+        self.assertTrue(stage["top"] <= state["core"]["top"], state)
+        # De acties staan onder de stage.
+        lowest = max(panel["bottom"] for panel in state["panels"])
+        self.assertGreaterEqual(state["skip"]["top"], lowest - 1, state["skip"])
+        self.assertGreaterEqual(state["skip"]["top"], stage["bottom"] - 1, state["skip"])
+        self.assertGreaterEqual(state["start"]["left"], stage["left"] - 1, state["start"])
+        self.assertLessEqual(state["start"]["right"], stage["right"] + 1, state["start"])
+
+    def test_the_clock_counts_seconds(self):
+        first = self.driver.find_element(By.ID, "bootTime").text
+        self.assertRegex(first, r"^\d{2}:\d{2}:\d{2}$")
+        self.assertTrue(self.driver.find_element(By.ID, "bootDate").text.strip())
+        WebDriverWait(self.driver, 4).until(
+            lambda driver: driver.find_element(By.ID, "bootTime").text != first
+        )
+
+    def test_keyboard_tab_enters_the_panels(self):
         main = self.driver.find_element(By.CSS_SELECTOR, ".boot-main")
         self.driver.execute_script("arguments[0].focus()", main)
-        before = self.driver.execute_script("return arguments[0].scrollTop", main)
-        main.send_keys(Keys.PAGE_DOWN)
-        WebDriverWait(self.driver, 3).until(
-            lambda driver: driver.execute_script("return arguments[0].scrollTop", main) > before
-        )
         main.send_keys(Keys.TAB)
+        # De main staat zelf in de tabvolgorde, dus de eerste Tab gaat naar het
+        # eerste paneel en niet naar de drie streepjes daarvoor.
+        WebDriverWait(self.driver, 3).until(
+            lambda driver: driver.execute_script(
+                "return document.activeElement.dataset.bootTarget"
+            ) == "all"
+        )
+        self.driver.switch_to.active_element.send_keys(Keys.TAB)
+        WebDriverWait(self.driver, 3).until(
+            lambda driver: driver.execute_script(
+                "return document.activeElement.dataset.bootTarget"
+            ) == "releases"
+        )
+
+    def test_the_hud_panels_call_their_target(self):
+        targets = ["all", "releases", "review"]
+        self.driver.execute_script(
+            "window.__bootTargets = [];"
+            "window.dawscannerNavigate = (target) => window.__bootTargets.push(target);"
+        )
+        for target in targets:
+            self.driver.execute_script(
+                "window.dawscannerBoot.show(document.getElementById('homeBtn'));"
+            )
+            WebDriverWait(self.driver, 3).until(
+                EC.visibility_of_element_located((By.ID, "bootScreen"))
+            )
+            self.driver.find_element(
+                By.CSS_SELECTOR, f'[data-boot-target="{target}"]'
+            ).click()
+            WebDriverWait(self.driver, 3).until(
+                EC.invisibility_of_element_located((By.ID, "bootScreen"))
+            )
+            WebDriverWait(self.driver, 3).until(
+                lambda driver, wanted=target: wanted in driver.execute_script(
+                    "return window.__bootTargets;"
+                )
+            )
+        self.assertEqual(
+            self.driver.execute_script("return window.__bootTargets;"), targets
+        )
+
+    def test_the_album_panel_opens_the_albums(self):
+        self.driver.find_element(
+            By.CSS_SELECTOR, '[data-boot-target="albums"]'
+        ).click()
+        WebDriverWait(self.driver, 3).until(
+            EC.invisibility_of_element_located((By.ID, "bootScreen"))
+        )
+        WebDriverWait(self.driver, 3).until(
+            lambda driver: driver.execute_script(
+                "return document.querySelector('.side-item.active')?.dataset.view;"
+            ) == "albums"
+        )
+
+    def test_home_logo_reopens_the_welcome_screen(self):
+        self.driver.find_element(By.ID, "bootSkip").click()
+        WebDriverWait(self.driver, 3).until(
+            EC.invisibility_of_element_located((By.ID, "bootScreen"))
+        )
+        self.driver.find_element(By.ID, "homeBtn").click()
+        WebDriverWait(self.driver, 3).until(
+            EC.visibility_of_element_located((By.ID, "bootScreen"))
+        )
         self.wait_for_focus("bootStart")
+
+    def test_welcome_targets_reach_their_views(self):
+        self.driver.find_element(By.ID, "bootSkip").click()
+        WebDriverWait(self.driver, 3).until(
+            EC.invisibility_of_element_located((By.ID, "bootScreen"))
+        )
+        for target in ("all", "albums", "relax", "releases"):
+            self.driver.execute_script("window.dawscannerNavigate(arguments[0]);", target)
+            WebDriverWait(self.driver, 3).until(
+                lambda driver, wanted=target: driver.execute_script(
+                    "return document.querySelector('.side-item.active')?.dataset.view === arguments[0];",
+                    wanted,
+                )
+            )
+        self.driver.execute_script("window.dawscannerNavigate('review');")
+        WebDriverWait(self.driver, 3).until(
+            EC.visibility_of_element_located((By.ID, "reviewMode"))
+        )
+        self.driver.find_element(By.ID, "reviewClose").click()
+
+    def test_a_boot_card_click_reaches_its_view(self):
+        self.driver.find_element(By.ID, "bootSkip").click()
+        WebDriverWait(self.driver, 3).until(
+            EC.invisibility_of_element_located((By.ID, "bootScreen"))
+        )
+        self.driver.execute_script(
+            "window.dawscannerBoot.show(document.getElementById('homeBtn'));"
+        )
+        self.driver.find_element(
+            By.CSS_SELECTOR, '.boot-panel[data-boot-target="releases"]'
+        ).click()
+        WebDriverWait(self.driver, 3).until(
+            EC.invisibility_of_element_located((By.ID, "bootScreen"))
+        )
+        WebDriverWait(self.driver, 3).until(
+            lambda driver: driver.execute_script(
+                "return document.querySelector('.side-item.active')?.dataset.view;"
+            ) == "releases"
+        )
+
+    def test_welcome_navigation_closes_the_mobile_menu(self):
+        self.driver.find_element(By.ID, "bootSkip").click()
+        WebDriverWait(self.driver, 3).until(
+            EC.invisibility_of_element_located((By.ID, "bootScreen"))
+        )
+        self.driver.execute_script("document.body.classList.add('menu-open');")
+        self.driver.execute_script("window.dawscannerNavigate('all');")
+        WebDriverWait(self.driver, 3).until(
+            lambda driver: not driver.execute_script(
+                "return document.body.classList.contains('menu-open');"
+            )
+        )
 
     def test_escape_returns_focus_to_settings(self):
         self.driver.find_element(By.ID, "bootStart").send_keys(Keys.ESCAPE)

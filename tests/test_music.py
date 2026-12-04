@@ -609,6 +609,31 @@ class MusicApiTests(unittest.TestCase):
         self.assertTrue(os.path.isfile(self.one))
 
 
+    def test_stored_peaks_are_resampled_to_what_the_wall_asks(self):
+        with indexer.session(self.db) as conn:
+            track = indexer.music_add_track(conn, self.one)
+        indexer.save_peaks(self.db, track["path"], [index / 100 for index in range(100)], duration=5.0)
+        status, body = self.call("GET", f"/api/music/tracks/{track['id']}/peaks?points=20")
+        self.assertEqual(status, 200, body)
+        self.assertEqual(len(body["peaks"]), 20)
+        self.assertEqual(body["source"], "stored")
+        self.assertAlmostEqual(body["duration"], 5.0, places=2)
+
+    def test_peaks_of_a_silent_file_are_empty_but_not_an_error(self):
+        with indexer.session(self.db) as conn:
+            track = indexer.music_add_track(conn, self.two)
+        status, body = self.call("GET", f"/api/music/tracks/{track['id']}/peaks?points=32")
+        self.assertEqual(status, 200, body)
+        self.assertEqual(body["id"], track["id"])
+        self.assertIsInstance(body["peaks"], list)
+        self.assertIn(body["source"], {"measured", "none"})
+        self.assertLessEqual(len(body["peaks"]), 32)
+
+    def test_peaks_of_an_unknown_track_is_a_404(self):
+        status, body = self.call("GET", "/api/music/tracks/999999/peaks")
+        self.assertEqual(status, 404, body)
+
+
 class MusicPickerTests(unittest.TestCase):
     """De native meerbestandskiezer zonder een echte dialoog te openen."""
 

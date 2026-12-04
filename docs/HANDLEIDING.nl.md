@@ -388,21 +388,14 @@ draait op `127.0.0.1`.
   zip gezet (sneller) en de rest wordt ingepakt. De zip wordt eerst als
   `.part` geschreven en pas daarna op zijn plek gezet, zodat er nooit een half
   bestand klaarstaat dat je per ongeluk verstuurt.
-- **Mail met één klik**: **Mail…** in hetzelfde blok opent een scherm met de
-  gekozen contactkaart, een onderwerp en een mail die al is ingevuld met de
-  titel, het tempo, het aantal samples en de zip van dit project. **Mail
-  kopiëren** zet de mail (met de `Aan:`-regel erboven) op je klembord;
+- **Mail met één klik**: **Mail…** in hetzelfde blok opent een scherm met een
+  onderwerp en een mail die al is ingevuld met de titel, het tempo, het aantal
+  samples en de zip van dit project.
+  **Mail kopiëren** zet de mail (met de `Aan:`-regel erboven) op je klembord;
   **Kopiëren en WeTransfer openen** doet dat en opent wetransfer.com in een
   nieuw tabblad, waar je de zip uit je exportmap naartoe sleept. WeTransfer
   heeft geen openbare API, dus dit is precies die ene stap: de app zet de mail
   en het bestand klaar, jij sleept en plakt.
-- **Contactkaarten**: **Contactkaarten…** in de instellingen houdt bij wie je
-  projecten stuurt — naam, rol, e-mail, telefoon, studio en een notitie per
-  kaart. De kaarten staan in de index, dus ze gaan mee met je back-up en zijn
-  op elke machine hetzelfde; de mail van een project vult zich met de gekozen
-  kaart. Met **Naar telefoon…** download je één `.vcf`-bestand met alle kaarten
-  (of het ⤓-knopje bij één kaart), dat je op je telefoon in het adresboek zet —
-  zo staan dezelfde gegevens overal.
 - **Muziekalbums**: op de pagina *Muziekalbums* zet je eigen bounces en demo's
   (mp3, wav, aiff, flac, m4a) in een tracklist. **+ Muziek toevoegen…** opent de
   bestandskiezer van je bureaublad en zet de gekozen bestanden achteraan;
@@ -422,33 +415,6 @@ draait op `127.0.0.1`.
   het pakket uit de index; de audio blijft op schijf staan. De audiobestanden
   worden nooit gekopieerd of geüpload: een ontvangen pakket blijft in de
   ontvangstmap staan, je eigen muziek blijft waar hij stond.
-- **Direct via Tailscale**: op *Gedeelde projecten* en *Muziekalbums* staat de
-  kaart **Direct via Tailscale** met je eigen code
-  (`100.x.x.x:poort:sleutel`). **Code kopiëren** zet hem op je klembord; stuur
-  hem naar de andere producer via een bericht dat je al hebt. Die plakt de
-  code bij zichzelf en klikt **Connect**. Onder het codeveld zit het adresboek:
-  bewaar een code één keer met een naam (**Save contact**) en daarna is
-  verbinden één klik uit de lijst — met per contact of je verbonden bent en of
-  daar iets live te horen is. Daarna verstuurt **Tailscale** bij
-  een zip onder *Verzonden*, of **Via Tailscale versturen** bij een album, het
-  bestand rechtstreeks naar de andere DAWScanner. De ontvanger pakt het meteen
-  uit — een project in de ontvangstmap, een album onder *Gedeeld met jou* — en
-  zet het in de index; er hoeft niets gedownload te worden. De ontvanger
-  luistert alleen op het Tailscale-adres, nooit op je wifi, en eist de sleutel
-  uit de code. Beide apps moeten openstaan; Tailscale versleutelt het verkeer.
-  De eerste keer kan macOS vragen of DAWScanner inkomende verbindingen mag
-  aannemen — sta dat toe, anders komt er niets binnen.
-- **Live luisteren** in plaats van zippen: open een project en klik in **Dit
-  project versturen** op **Deel live**. Zorg dat de verbinding beide kanten op
-  staat (ieder plakt de code van de ander), want de luisteraar haalt de audio
-  bij jou op. De andere DAWScanner ziet het project dan
-  onder *Direct via Tailscale* staan met de renders en opnames erbij; één klik
-  op een track en je hoort hem, zonder dat er een zip heen gaat en zonder dat
-  er iets wordt opgeslagen. Je kiest per project wat je deelt, **×** trekt het
-  meteen in, en sluit je DAWScanner, dan is het weg. Alleen de renders en opnames
-  gaan over de lijn — de samples van het project blijven thuis — en de andere
-  kant kan niets anders van je schijf opvragen dan wat je zelf openzet. De
-  andere computer moet openstaan: live is luisteren, geen kopie om te bewaren.
 - **Je index blijft bewaard**: de database staat buiten de programmamap en
   overleeft het sluiten van de browser, een herstart en een update van de app.
   Een niet-gemounte, lege of half gelezen share wist niets: verwijderde
@@ -547,10 +513,18 @@ cp ~/.local/share/dawscanner/index.db ~/flp-index-backup.db
 
 ### Eerste keer
 
-De allereerste start opent het welkomstscherm: een donker overzicht van wat
-DAWScanner doet, met **Mijn mappen instellen** en **Eerst rondkijken**. Het
-scherm komt daarna niet meer vanzelf; via **Instellingen → Weergave →
-Welkomstscherm** open je het opnieuw. Kies je **Mijn mappen instellen**, dan
+De app opent altijd met het startscherm: een donker dashboard met in het midden
+de draaiende scanner en rondom vier panelen — **Library** (projecten, favorieten
+en twee meters), **Scan status** (golfvorm en hoe ver de index is), **Network**
+(plugins, categorieën en ontvangen share) en **Studio profile** (je studiemaam,
+de voortgang en een percentage). Rechtsboven loopt de klok mee en de cijfers
+komen uit je eigen index. Elk paneel is een knop: Library opent de bibliotheek,
+Scan status de inzichten, Network de share-pagina en Studio profile de
+instellingen. Onderaan staan **Mijn mappen instellen** en **Rondleiding**.
+Links boven staan dezelfde drie streepjes als in de bovenbalk, met alle
+pagina's; kies je er een, dan gaat het scherm dicht en opent die pagina. Via
+**Instellingen → Weergave → Welkomstscherm** haal je het scherm ook tussendoor
+terug. Kies je **Mijn mappen instellen**, dan
 opent de setup en vraagt de verkenner meteen om toegang tot de schijf of share.
 Zonder projectmap blijft de bibliotheek leeg; de setup blijft dus nodig. Die
 vraag komt daarna niet terug: DAWScanner bewaart dat de installatie is ingesteld.
@@ -975,19 +949,10 @@ Windows-tests van `mkapp.py` draaien zonder PyInstaller.
   ontvanger ze meteen ziet staan; twee keer dezelfde bestandsnaam krijgt de
   bovenliggende map erboven.
 - WeTransfer heeft geen openbare API: de app opent alleen de website en zet de
-  mail op je klembord. Het e-mailadres van de kaart belandt in de mailtekst,
-  niet in WeTransfer zelf — dat vul je daar in. Het kopiëren naar het klembord
-  werkt alleen als het browservenster de aandacht heeft; lukt dat niet, dan
-  selecteert de app de mailtekst zodat je zelf ⌘/Ctrl+C kunt doen.
-- Een contactkaart is een `.vcf`, geen synchronisatie: je telefoon voegt de
-  kaarten toe als je het bestand opent of naar jezelf mailt. De app stuurt zelf
-  geen e-mail.
-- Direct delen via Tailscale werkt alleen zolang beide DAWScanners openstaan en
-  Tailscale op beide computers aan staat. De ontvanger luistert op zijn
-  Tailscale-adres (poort 8791, of het eerstvolgende vrije nummer); de code
-  bevat dat adres en die poort. De sleutel in de code is een geheim: deel hem
-  alleen met de persoon die je vertrouwt. Er gaat niets via een server van
-  DAWScanner of een derde partij.
+  mail op je klembord. Het e-mailadres vul je op WeTransfer zelf in. Het
+  kopiëren naar het klembord werkt alleen als het browservenster de aandacht
+  heeft; lukt dat niet, dan selecteert de app de mailtekst zodat je zelf
+  ⌘/Ctrl+C kunt doen.
 
 ## Structuur
 
@@ -995,7 +960,7 @@ Windows-tests van `mkapp.py` draaien zonder PyInstaller.
 flp_parse.py     FLP-lezer (metadata en songstructuur)
 audio_meta.py    speelduur van wav en mp3 uit de bestandskop
 player.py        arrangement voor de projectspeler, sample-opzoeking
-indexer.py       SQLite-index, scanner, queries, contactkaarten
+indexer.py       SQLite-index, scanner, queries
 delivery.py      zip van een project (project, render, samples) naar de exportmap
 cleanup.py       modus X: ongebruikte audio vinden en de prullenbak beheren
 resources.py     waar de app zijn eigen bestanden vindt (bronmap of pakket)

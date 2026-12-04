@@ -32,94 +32,242 @@
 <body>
 <div id="bootScreen" class="boot-screen" hidden role="dialog" aria-modal="true" aria-labelledby="bootTitle">
   <div class="boot-atmosphere" aria-hidden="true"><span></span><span></span><span></span></div>
-  <header class="boot-top">
-    <div class="boot-brand">
-      <span class="boot-brand-mark" aria-hidden="true">DS</span>
-      <span class="boot-brand-text"><b>DAWScanner</b><small>Studio index</small></span>
-    </div>
-    <span class="boot-chip">First start</span>
-  </header>
   <main class="boot-main" tabindex="0">
-    <div class="boot-heading">
-      <p class="boot-kicker">Your whole studio, connected</p>
-      <h1 id="bootTitle">Every project. <em>One quiet place.</em></h1>
-      <p class="boot-lede">FL Studio and Logic files, samples, renders and releases — read from this computer, never uploaded.</p>
-    </div>
+    <h1 class="sr-only" id="bootTitle">DAWScanner</h1>
+
     <div class="boot-stage">
       <svg class="boot-wires" viewBox="0 0 1000 560" preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-          <filter id="bootWireGlow" x="-30%" y="-30%" width="160%" height="160%">
-            <feGaussianBlur stdDeviation="3" result="blur"/>
-            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
-          </filter>
-        </defs>
-        <path class="boot-wire w1" d="M500 280 C410 226 310 184 178 136"/>
-        <path class="boot-wire w2" d="M500 280 C602 218 706 168 828 122"/>
-        <path class="boot-wire w3" d="M500 280 C392 316 280 356 152 392"/>
-        <path class="boot-wire w4" d="M500 280 C610 314 722 350 850 374"/>
-        <path class="boot-wire w5" d="M500 280 C438 360 382 448 324 508"/>
-        <path class="boot-wire w6" d="M500 280 C562 362 620 448 678 508"/>
+        <path class="boot-wire w1" d="M500 280 C420 210 340 130 252 80"/>
+        <path class="boot-wire w2" d="M500 280 C580 210 660 130 748 80"/>
+        <path class="boot-wire w3" d="M500 280 C420 280 340 279 252 279"/>
+        <path class="boot-wire w4" d="M500 280 C580 280 660 279 748 279"/>
+        <path class="boot-wire w5" d="M500 280 C420 350 340 430 252 478"/>
+        <path class="boot-wire w6" d="M500 280 C580 350 660 430 748 478"/>
         <circle class="boot-hub" cx="500" cy="280" r="4"/>
       </svg>
-      <div class="boot-orbit orbit-a" aria-hidden="true"></div>
-      <div class="boot-orbit orbit-b" aria-hidden="true"></div>
+
+      <svg class="boot-arcs" viewBox="0 0 200 200" aria-hidden="true">
+        <circle class="boot-arc" data-boot-arc="library" cx="100" cy="100" r="100" pathLength="100" stroke-dasharray="0 100"/>
+        <circle class="boot-arc" data-boot-arc="agenda" cx="100" cy="100" r="100" pathLength="100" stroke-dasharray="0 100"/>
+        <circle class="boot-arc" data-boot-arc="review" cx="100" cy="100" r="100" pathLength="100" stroke-dasharray="0 100"/>
+        <circle class="boot-arc" data-boot-arc="album" cx="100" cy="100" r="100" pathLength="100" stroke-dasharray="0 100"/>
+      </svg>
+
+      <div class="boot-col boot-col-left">
+        <button type="button" class="boot-panel boot-panel-library" data-boot-target="all">
+          <span class="boot-panel-head">Library <i aria-hidden="true">&gt;&gt;&gt;</i></span>
+          <span class="boot-split">
+            <span class="boot-rail" aria-hidden="true">
+              <span class="boot-rail-box"><svg viewBox="0 0 16 16"><path d="M1.5 4.5h5l1.4 1.8h6.6v7.2h-13z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></span>
+              <span class="boot-rail-box"><svg viewBox="0 0 16 16"><path d="M1.5 8h2.2l1.4-4 2 8 1.8-6 1.5 4h3.6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+              <span class="boot-rail-box"><svg viewBox="0 0 16 16"><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></svg></span>
+              <span class="boot-rail-box"><svg viewBox="0 0 16 16"><path d="M2 3.5h12M2 8h12M2 12.5h7" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></span>
+              <span class="boot-rail-box"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 4.6v7M4.6 8h6.8" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg></span>
+            </span>
+            <span class="boot-split-body">
+              <span class="boot-sub">
+                <span class="boot-sub-head"><span>Projects</span><b data-boot-value="projects">—</b></span>
+                <span class="boot-chart">
+                  <svg class="boot-chart-svg" viewBox="0 0 160 46" preserveAspectRatio="none" aria-hidden="true">
+                    <g class="boot-grid">
+                      <line x1="0" y1="10" x2="160" y2="10"/><line x1="0" y1="21" x2="160" y2="21"/>
+                      <line x1="0" y1="32" x2="160" y2="32"/><line x1="0" y1="43" x2="160" y2="43"/>
+                      <line x1="40" y1="4" x2="40" y2="43"/><line x1="80" y1="4" x2="80" y2="43"/><line x1="120" y1="4" x2="120" y2="43"/>
+                    </g>
+                    <polygon class="boot-area" data-boot-area="projects" points=""/>
+                    <polyline class="boot-line" data-boot-spark="projects" points=""/>
+                  </svg>
+                  <span class="boot-axis"><i>−6w</i><i>−3w</i><i>now</i></span>
+                </span>
+              </span>
+              <span class="boot-sub">
+                <span class="boot-sub-head"><span>Favorites</span><b data-boot-value="favorites">—</b></span>
+                <span class="boot-chart">
+                  <svg class="boot-chart-svg" viewBox="0 0 160 46" preserveAspectRatio="none" aria-hidden="true">
+                    <g class="boot-grid">
+                      <line x1="0" y1="10" x2="160" y2="10"/><line x1="0" y1="21" x2="160" y2="21"/>
+                      <line x1="0" y1="32" x2="160" y2="32"/><line x1="0" y1="43" x2="160" y2="43"/>
+                      <line x1="40" y1="4" x2="40" y2="43"/><line x1="80" y1="4" x2="80" y2="43"/><line x1="120" y1="4" x2="120" y2="43"/>
+                    </g>
+                    <polygon class="boot-area" data-boot-area="favorites" points=""/>
+                    <polyline class="boot-line" data-boot-spark="favorites" points=""/>
+                  </svg>
+                  <span class="boot-axis"><i>−6w</i><i>−3w</i><i>now</i></span>
+                </span>
+              </span>
+            </span>
+          </span>
+          <span class="boot-dials">
+            <span class="boot-sub boot-dial-box">
+              <span class="boot-dial">
+                <svg viewBox="0 0 56 56" aria-hidden="true"><circle class="boot-dial-track" cx="28" cy="28" r="24"/><circle class="boot-dial-fill" data-boot-dial="indexed" cx="28" cy="28" r="24"/></svg>
+                <b data-boot-value="indexed">—</b>
+              </span>
+              <small>Indexed</small>
+            </span>
+            <span class="boot-sub boot-dial-box">
+              <span class="boot-dial">
+                <svg viewBox="0 0 56 56" aria-hidden="true"><circle class="boot-dial-track" cx="28" cy="28" r="24"/><circle class="boot-dial-fill" data-boot-dial="favorites" cx="28" cy="28" r="24"/></svg>
+                <b data-boot-value="favorite-share">—</b>
+              </span>
+              <small>Starred</small>
+            </span>
+          </span>
+        </button>
+
+        <button type="button" class="boot-panel boot-panel-agenda" data-boot-target="releases">
+          <span class="boot-panel-head">Release agenda <i aria-hidden="true">&gt;&gt;&gt;</i></span>
+          <span class="boot-agenda">
+            <span class="boot-sub boot-agenda-month">
+              <span class="boot-sub-head"><span>This month</span><b data-boot-value="agenda-planned">0</b></span>
+              <span class="boot-agenda-week" aria-hidden="true"><i>M</i><i>T</i><i>W</i><i>T</i><i>F</i><i>S</i><i>S</i></span>
+              <span class="boot-agenda-days" data-boot-agenda aria-hidden="true"></span>
+            </span>
+            <span class="boot-sub boot-agenda-next">
+              <span class="boot-sub-head"><span>Next</span><b data-boot-value="agenda-when">—</b></span>
+              <span class="boot-next">
+                <span class="boot-next-cover" id="bootNextCoverBox" hidden aria-hidden="true">
+                  <img id="bootNextCover" alt="" decoding="async" referrerpolicy="no-referrer">
+                </span>
+                <span class="boot-next-text">
+                  <span class="boot-agenda-name" data-boot-value="agenda-next">—</span>
+                  <span class="boot-agenda-meta" data-boot-value="agenda-meta">—</span>
+                </span>
+              </span>
+            </span>
+          </span>
+        </button>
+      </div>
+
       <div class="boot-core">
-        <div class="boot-ring ring-a" aria-hidden="true"></div>
-        <div class="boot-ring ring-b" aria-hidden="true"></div>
-        <div class="boot-disc" aria-hidden="true">
+        <span class="boot-rays" aria-hidden="true"></span>
+        <span class="boot-ring ring-e" aria-hidden="true"></span>
+        <span class="boot-ring ring-b" aria-hidden="true"></span>
+        <span class="boot-ring ring-a" aria-hidden="true"></span>
+        <span class="boot-ring ring-c" aria-hidden="true"></span>
+        <span class="boot-ring ring-d" aria-hidden="true"></span>
+        <span class="boot-disc" aria-hidden="true">
           <span class="boot-disc-mark">DS</span>
-          <span class="boot-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-        </div>
-        <span class="boot-core-label">Local index</span>
+          <span class="boot-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        </span>
       </div>
-      <div class="boot-node n-projects">
-        <span class="boot-node-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9h17M9 4v16"/></svg></span>
-        <b>Projects</b><small>BPM, keys, plugins and versions</small>
-      </div>
-      <div class="boot-node n-samples">
-        <span class="boot-node-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg></span>
-        <b>Samples</b><small>Know what is missing before you open</small>
-      </div>
-      <div class="boot-node n-renders">
-        <span class="boot-node-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 18V9M9 18V5M14 18v-6M19 18V7"/><path d="M3 21h18"/></svg></span>
-        <b>Renders</b><small>Songs, tracks and stems in one queue</small>
-      </div>
-      <div class="boot-node n-releases">
-        <span class="boot-node-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>
-        <b>Releases</b><small>Beatpacks, credits and a release agenda</small>
-      </div>
-      <div class="boot-node n-maintenance">
-        <span class="boot-node-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4.2 4.2 0 0 0-5.6 5.6L4 17l3 3 5.1-5.1a4.2 4.2 0 0 0 5.6-5.6l-2.5 2.5-2.9-.7-.7-2.9 2.1-1.9z"/></svg></span>
-        <b>Maintenance</b><small>The index checked against the disk</small>
-      </div>
-      <div class="boot-node n-share">
-        <span class="boot-node-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h13M14 5l3 3-3 3M20 16H7M10 13l-3 3 3 3"/></svg></span>
-        <b>Share</b><small>Straight to another producer</small>
+
+      <div class="boot-col boot-col-right">
+        <button type="button" class="boot-panel boot-panel-review" data-boot-target="review">
+          <span class="boot-panel-head">Review <i aria-hidden="true">&gt;&gt;&gt;</i></span>
+          <span class="boot-review">
+            <span class="boot-sub boot-dial-box">
+              <span class="boot-dial">
+                <svg viewBox="0 0 56 56" aria-hidden="true"><circle class="boot-dial-track" cx="28" cy="28" r="24"/><circle class="boot-dial-fill" data-boot-dial="review" cx="28" cy="28" r="24"/></svg>
+                <b data-boot-value="review-pct">—</b>
+              </span>
+              <small>Judged</small>
+            </span>
+            <span class="boot-sub boot-review-copy">
+              <span class="boot-sub-head"><span>To review</span><b data-boot-value="review-open">—</b></span>
+              <span class="boot-review-grades" data-boot-grades></span>
+            </span>
+          </span>
+        </button>
+
+        <button type="button" class="boot-panel boot-panel-album" data-boot-target="albums">
+          <span class="boot-panel-head">Album <i aria-hidden="true">&gt;&gt;&gt;</i></span>
+          <span class="boot-album">
+            <span class="boot-sub boot-album-shelf" data-boot-albums></span>
+            <span class="boot-album-stats">
+              <span class="boot-sub"><b data-boot-value="albums">—</b><small>Albums</small></span>
+              <span class="boot-sub"><b data-boot-value="album-tracks">—</b><small>Tracks</small></span>
+              <span class="boot-sub"><b data-boot-value="album-open">—</b><small>To review</small></span>
+            </span>
+          </span>
+        </button>
       </div>
     </div>
+
+    <!-- De balk boven de wand: het paginamenu links, de klok in het midden
+         onder het logo. -->
+    <div class="boot-bar">
+      <button type="button" class="boot-burger" id="bootMenuBtn" aria-label="Menu" aria-expanded="false" aria-controls="navMenu" title="All pages">
+        <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+      </button>
+      <div class="boot-clock">
+        <span id="bootDate">—</span>
+        <span id="bootTime">—</span>
+      </div>
+      <span class="boot-bar-spacer" aria-hidden="true"></span>
+    </div>
+
+    <section class="boot-wall" id="bootWall" aria-label="Spatial music wall">
+      <div class="boot-wall-head">
+        <span class="boot-wall-tag"><i aria-hidden="true"></i>Spatial 3D</span>
+        <span class="boot-wall-count" id="bootWallCount">—</span>
+        <span class="boot-wall-hint">Drag to orbit · shift-drag to slide along the wall · scroll to zoom · click a card to play</span>
+        <span class="boot-wall-pager" id="bootWallPager" hidden>
+          <button type="button" id="bootWallPrev" aria-label="Previous tracks" title="Back to the start of the list">‹</button>
+          <span class="boot-wall-page-info" id="bootWallPageInfo">1 / 1</span>
+          <button type="button" id="bootWallNext" aria-label="Next tracks" title="Next tracks">›</button>
+        </span>
+      </div>
+      <div class="boot-wall-stage" id="bootWallStage"></div>
+      <p class="boot-wall-empty" id="bootWallEmpty" hidden>No tracks indexed yet. Scan a folder on the music page and this wall fills itself.</p>
+    </section>
+
+    <footer class="boot-foot">
+      <div class="boot-actions">
+        <button type="button" class="btn btn-ghost" id="bootSkip">Guided tour</button>
+        <button type="button" class="btn btn-primary" id="bootStart">Set up my folders <span aria-hidden="true">→</span></button>
+      </div>
+    </footer>
   </main>
-  <footer class="boot-foot">
-    <p>Local-first <span aria-hidden="true">·</span> no account <span aria-hidden="true">·</span> no cloud</p>
-    <div class="boot-actions">
-      <button type="button" class="btn btn-ghost" id="bootSkip">Look around first</button>
-      <button type="button" class="btn btn-primary" id="bootStart">Set up my folders <span aria-hidden="true">→</span></button>
-    </div>
-  </footer>
 </div>
 <header class="topbar">
-  <button type="button" class="brand" id="homeBtn" title="Back to all projects" aria-label="Back to all projects">
-    <span class="brand-mark">FL</span>
-    <span class="brand-text"><b>DAWScanner</b></span>
+  <button type="button" class="topbar-burger" id="navMenuBtn" aria-label="Menu" aria-expanded="false" aria-controls="navMenu" title="All pages">
+    <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
   </button>
-  <button type="button" class="btn btn-ghost topbar-menu" id="menuBtn" aria-expanded="false" aria-controls="sidebar" title="Show or hide the menu">
-    <span class="topbar-menu-ico" aria-hidden="true">☰</span>
-    <span class="topbar-menu-label">Menu</span>
+  <button type="button" class="brand" id="homeBtn" title="Open the welcome screen" aria-label="Open the welcome screen">
+    <span class="brand-mark">DS</span>
+    <span class="brand-text"><b>DAWScanner</b><small>Studio index</small></span>
   </button>
-  <button type="button" class="btn btn-ghost topbar-contacts" id="contactBookBtn" title="Contact book: the producers you share with over Tailscale">
-    <svg class="topbar-contacts-ico" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M3 1.5h9.5A1.5 1.5 0 0 1 14 3v10a1.5 1.5 0 0 1-1.5 1.5H3V13H2v-1h1V8.5H2v-1h1V4H2V3h1zm1 1V13.5h8.5a.5.5 0 0 0 .5-.5V3a.5.5 0 0 0-.5-.5zm4.25 2.25a1.75 1.75 0 1 1 0 3.5 1.75 1.75 0 0 1 0-3.5M5.5 11.5c0-1.6 1.25-2.5 2.75-2.5S11 9.9 11 11.5z"/></svg>
-    <span class="topbar-contacts-label">Contacts</span>
-    <span class="count" id="contactBookCount" hidden></span>
-  </button>
+  <div class="topbar-tools">
+    <label class="sort-label">
+      <span>Sort</span>
+      <select id="sort">
+        <option value="recent">Recently changed</option>
+        <option value="name">File name</option>
+        <option value="title">Title</option>
+                  <option value="bpm">BPM</option>
+            <option value="key">Key</option>
+            <option value="category">Category</option>
+        <option value="plugins">Plugins</option>
+        <option value="samples">Samples</option>
+        <option value="size">Size</option>
+        <option value="missing">Missing samples</option>
+        <option value="plays">Most played</option>
+      </select>
+    </label>
+    <button id="scanBtn" class="btn btn-primary"><span class="scan-glyph" aria-hidden="true">◎</span> Scan</button>
+    <button id="settingsBtn" class="btn btn-ghost" title="Settings" aria-label="Settings"><span class="settings-ico" aria-hidden="true">⚙</span><span class="settings-label">Settings</span></button>
+  </div>
+</header>
+
+<nav class="nav-menu" id="navMenu" aria-label="Pages" hidden>
+  <button type="button" data-nav-view="all">All projects</button>
+  <button type="button" data-nav-view="favorites">Favorites</button>
+  <button type="button" data-nav-view="folders">Folders</button>
+  <button type="button" data-nav-view="albums">Albums</button>
+  <button type="button" data-nav-view="review">Review</button>
+  <button type="button" data-nav-view="render">Render studio</button>
+  <button type="button" data-nav-view="relax">Shuffle</button>
+  <button type="button" data-nav-view="music">Music</button>
+  <button type="button" data-nav-view="releases">Release agenda</button>
+  <button type="button" data-nav-view="missing">Missing samples</button>
+  <button type="button" data-nav-view="cleanup">Unused audio</button>
+  <button type="button" data-nav-view="audio">Audio by length</button>
+</nav>
+
+<!-- De zoekmotor blijft voor de lijst en de suggesties; de balk zelf staat
+     niet meer in de topbar. Zoeken gaat via het opdrachtenpalet (⌘K of /). -->
+<div class="search-dock" hidden>
   <div class="search-wrap">
     <span class="search-icon" aria-hidden="true">⌕</span>
     <input id="search" type="search" placeholder="Search, or bpm:&gt;120 cat:Techno missing:yes  ( / )" autocomplete="off" aria-label="Search" aria-describedby="searchHelp" aria-autocomplete="list" aria-controls="searchSuggest" aria-expanded="false">
@@ -127,25 +275,7 @@
     <div id="searchSuggest" class="search-suggest" role="listbox" aria-label="Search suggestions" hidden></div>
     <span id="searchHelp" class="sr-only">Use bpm:, cat:, plugin:, label: and missing: to filter, for example bpm:&gt;120 cat:Techno.</span>
   </div>
-  <label class="sort-label">
-    <span>Sort</span>
-    <select id="sort">
-      <option value="recent">Recently changed</option>
-      <option value="name">File name</option>
-      <option value="title">Title</option>
-                <option value="bpm">BPM</option>
-          <option value="key">Key</option>
-          <option value="category">Category</option>
-      <option value="plugins">Plugins</option>
-      <option value="samples">Samples</option>
-      <option value="size">Size</option>
-      <option value="missing">Missing samples</option>
-      <option value="plays">Most played</option>
-    </select>
-  </label>
-  <button id="scanBtn" class="btn btn-primary"><span class="scan-glyph" aria-hidden="true">◎</span> Scan</button>
-  <button id="settingsBtn" class="btn btn-ghost" title="Settings" aria-label="Settings"><span class="settings-ico" aria-hidden="true">⚙</span><span class="settings-label">Settings</span></button>
-</header>
+</div>
 
 <div id="scanbar" class="scanbar" hidden>
   <div class="scan-track"><i id="scanFill"></i></div>
@@ -163,12 +293,6 @@
   <button id="scanStop" class="scan-stop" hidden title="Stop the scan — what has been found stays in the list">Stop</button>
   <button id="scanReconnect" class="scan-reconnect" hidden>Reconnect</button>
   <button id="scanDismissHint" class="scan-dismiss" hidden title="Hide">✕</button>
-</div>
-
-<div id="sendChip" class="send-chip" hidden role="status" aria-live="polite">
-  <span class="send-chip-text" id="sendChipText" title="Show this send on Shared projects"></span>
-  <span class="send-chip-bar" aria-hidden="true"><i id="sendChipFill"></i></span>
-  <button type="button" class="btn btn-ghost btn-mini" id="sendChipStop">Stop</button>
 </div>
 
 <div id="renderBar" class="renderbar" hidden role="status" aria-live="polite">
@@ -189,6 +313,8 @@
 </div>
 <div class="layout">
   <aside class="sidebar" id="sidebar">
+    <div class="side-scroll-shell" id="sideScrollShell">
+    <div class="side-scroll" id="sideScroll">
     <nav class="side-nav" aria-label="Main">
       <div class="side-section" data-help="library">
         <h3 class="side-heading">Library</h3>
@@ -204,11 +330,11 @@
         <button class="side-item" data-view="albums" title="Listen to a project folder as an album and judge it track by track">
           <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/></svg></span><span>Albums</span><span class="count" id="countAlbums"></span>
         </button>
-        <button class="side-item" data-view="insights" title="Numbers about your whole library: BPM, folders, labels, missing samples">
-          <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg></span><span>Insights</span>
-        </button>
         <button type="button" class="side-item filters-toggle" id="filtersToggle" aria-expanded="false" aria-controls="sideFilters" title="Collections, lists, categories, plugins and BPM">
           <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg></span><span>Lists &amp; filters</span>
+        </button>
+        <button class="side-item" data-view="insights" title="Numbers about your whole library: BPM, folders, labels, missing samples">
+          <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg></span><span>Insights</span>
         </button>
       </div>
     <div class="side-filters" id="sideFilters">
@@ -255,7 +381,7 @@
       </div>
       <div class="side-section" data-help="listen">
         <h3 class="side-heading">Listen &amp; judge</h3>
-        <button type="button" class="side-item" id="reviewNav" title="Go through the projects in the list one by one and give each a label">
+        <button type="button" class="side-item" data-view="review" id="reviewNav" title="Go through the projects in the list one by one and give each a label">
           <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>Review</span>
         </button>
         <button class="side-item" data-view="relax" title="DAWScanner plays your projects in random order">
@@ -264,17 +390,11 @@
       </div>
       <div class="side-section" data-help="shared">
         <h3 class="side-heading">Share &amp; receive</h3>
-        <button class="side-item" data-view="shared" title="Projects you received from others and the zips you made to send">
-          <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13M14 5l3 3-3 3M20 16H7M10 13l-3 3 3 3"/></svg></span><span>Shared projects</span><span class="count" id="countShared"></span>
-        </button>
-        <button class="side-item" data-view="music" title="Music albums made from your own bounces and music other producers sent you">
-          <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></span><span>Music albums</span><span class="count" id="countMusic"></span>
+        <button class="side-item" data-view="music" title="Your music on this computer: mp3 and wav files, and the albums you make from them">
+          <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></span><span>Music</span><span class="count" id="countMusic"></span>
         </button>
         <button class="side-item" data-view="releases" title="Plan releases, tracks and upload deadlines">
           <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><span>Release agenda</span><span class="count" id="countReleases"></span>
-        </button>
-        <button class="side-item" data-view="synced" title="Projects you picked from the other DAWScanner's library — a list of its own">
-          <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-4.5M4 13a8 8 0 0 0 14.5 4.5M5 3v4h4M19 21v-4h-4"/></svg></span><span>Synced</span><span class="count" id="countSynced"></span>
         </button>
       </div>
       <div class="side-section" data-help="cleanup">
@@ -282,25 +402,28 @@
         <button class="side-item" data-view="missing" title="Projects with samples DAWScanner cannot find">
           <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke-dasharray="3 2.6"/><path d="M12 8v5M12 16v.5"/></svg></span><span>Missing samples</span><span class="count" id="countMissing">0</span>
         </button>
-        <button class="side-item" data-view="duplicates" title="The same file in more than one place">
-          <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5a1.5 1.5 0 0 0-1.5-1.5h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg></span><span>Duplicate files</span><span class="count" id="countDup">0</span>
-        </button>
         <button class="side-item" data-view="cleanup" title="Audio clips in your projects that are on no timeline">
           <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg></span><span>Unused audio</span>
         </button>
         <button class="side-item" data-view="audio" title="Every mp3 and wav, longest first — finished tracks and bounces">
           <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg></span><span>Audio by length</span><span class="count" id="countAudio"></span>
         </button>
-        <button class="side-item" data-view="sounds" title="Search your audio files by name with folders that start with ?">
-          <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg></span><span>Sound search</span><span class="count" id="countSounds"></span>
-        </button>
-        <button class="side-item" data-view="maintenance" title="Check the index against the disk and repair what is safe">
-          <span class="side-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4.2 4.2 0 0 0-5.6 5.6L4 17l3 3 5.1-5.1a4.2 4.2 0 0 0 5.6-5.6l-2.5 2.5-2.9-.7-.7-2.9 2.1-1.9z"/></svg></span><span>Maintenance</span><span class="count" id="countMaint"></span>
-        </button>
       </div>
     </nav>
 
+    </div>
+    <button type="button" class="side-scroll-btn side-scroll-prev" id="sideScrollPrev" aria-controls="sideScroll" aria-label="Scroll navigation left" title="Scroll left" hidden>
+      <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="side-scroll-btn-label">Back</span>
+    </button>
+    <button type="button" class="side-scroll-btn side-scroll-next" id="sideScrollNext" aria-controls="sideScroll" aria-label="Scroll navigation right" title="Scroll right">
+      <span class="side-scroll-btn-label">More</span>
+      <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    </div>
+
     <footer class="side-stats" id="stats">
+      <span class="side-stats-title">Index telemetry</span>
       <div><span class="muted">Index</span><span id="statTotal">–</span></div>
       <div><span class="muted">Size</span><span id="statSize">–</span></div>
       <div><span class="muted">Last scan</span><span id="statScan">–</span></div>
@@ -308,6 +431,42 @@
   </aside>
 
   <main class="content">
+    <header class="inbox-head" id="inboxHead" hidden>
+      <div class="inbox-head-top">
+        <div class="inbox-head-copy">
+          <span class="inbox-eyebrow">Scan &amp; judge</span>
+          <h1 id="inboxTitle"><span id="inboxTitleMain">PROJECT INBOX</span> &amp; SCAN REVIEW <span class="inbox-newcount">(<b id="inboxNewCount">0</b> <span class="inbox-new-word">NEW</span>)</span></h1>
+        </div>
+        <button type="button" class="btn btn-primary btn-mini inbox-scan" id="inboxScanBtn" title="Read your project folders again — new projects show up here right away"><span class="scan-glyph" aria-hidden="true">◎</span> Scan</button>
+      </div>
+      <div class="inbox-filters">
+        <div class="inbox-filter">
+          <span class="inbox-filter-label">Filter by status</span>
+          <div class="inbox-chips" id="inboxStatus" role="group" aria-label="Filter by status">
+            <button type="button" class="inbox-chip" data-inbox-status="new" aria-pressed="false" title="Projects without a label yet">New</button>
+            <button type="button" class="inbox-chip" data-inbox-status="scanned" aria-pressed="false" title="Projects that already have a label">Scanned</button>
+          </div>
+        </div>
+        <div class="inbox-filter">
+          <span class="inbox-filter-label">Filter by DAW</span>
+          <div class="inbox-chips" id="inboxDaw" role="group" aria-label="Filter by DAW">
+            <button type="button" class="inbox-chip" data-inbox-daw="flp" aria-pressed="false" title="FL Studio projects">FLP</button>
+            <button type="button" class="inbox-chip" data-inbox-daw="logic" aria-pressed="false" title="Logic Pro projects">LSO</button>
+          </div>
+        </div>
+        <label class="inbox-search">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg>
+          <input type="search" id="inboxSearch" placeholder="Search inbox" aria-label="Search inbox" autocomplete="off">
+        </label>
+        <label class="inbox-selectall" title="Tick every project on this page">
+          <input type="checkbox" id="inboxSelectAll">
+          <span>Select all</span>
+        </label>
+        <button type="button" class="btn btn-ghost btn-mini" id="inboxSend" title="Make a zip of the chosen project and open WeTransfer in your browser">⇪ Send via WeTransfer</button>
+        <button type="button" class="btn btn-ghost btn-mini" id="inboxFav" title="Keep the chosen projects among your favorites">★ Add to favorites</button>
+      </div>
+    </header>
+
     <div class="resultbar">
       <div class="result-info">
         <strong id="resultCount">0 projects</strong>
@@ -338,6 +497,19 @@
     <div id="labelbar" class="labelbar" aria-label="Labels"></div>
 
     <div class="table-shell" id="tableShell">
+      <div class="library-hero" aria-hidden="true">
+        <div class="library-hero-copy">
+          <p><span class="hero-signal"></span>Library signal / live index</p>
+          <h2>Every project. <em>One signal.</em></h2>
+          <span class="library-hero-note">FL Studio · Logic Pro · samples · renders · releases</span>
+        </div>
+        <div class="library-hero-orbit">
+          <span class="hero-ring hero-ring-a"></span>
+          <span class="hero-ring hero-ring-b"></span>
+          <span class="hero-ring hero-ring-c"></span>
+          <span class="hero-core">DS</span>
+        </div>
+      </div>
       <table class="project-table">
         <thead id="tableHead"></thead>
         <tbody id="rows"></tbody>
@@ -352,6 +524,49 @@
       <button id="nextPage" class="btn btn-ghost" disabled>Next →</button>
     </div>
 
+    <section class="inbox-list" id="inboxList" hidden aria-label="Projects in the inbox">
+      <header class="inbox-list-head">
+        <h2>Projects to review <span class="inbox-list-count" id="inboxListCount"></span></h2>
+        <div class="inbox-list-tools">
+          <button type="button" class="inbox-tool" id="inboxToolsBtn" aria-haspopup="true" aria-expanded="false" aria-controls="inboxTools" title="Sorting, columns, autosaves and the other list options">⋯</button>
+          <div class="inbox-tools" id="inboxTools" role="menu" hidden>
+            <button type="button" role="menuitemcheckbox" data-inbox-tool="autosaves" aria-checked="false">Show autosaves</button>
+            <button type="button" role="menuitemcheckbox" data-inbox-tool="versions" aria-checked="true">Group versions</button>
+            <button type="button" role="menuitemcheckbox" data-inbox-tool="categories" aria-checked="false">Group by category</button>
+            <span class="inbox-tools-sep" aria-hidden="true"></span>
+            <button type="button" role="menuitem" data-inbox-tool="columns">Columns…</button>
+            <button type="button" role="menuitem" data-inbox-tool="render">Render…</button>
+            <button type="button" role="menuitem" data-inbox-tool="review">Review this list</button>
+            <button type="button" role="menuitem" data-inbox-tool="samples" hidden>Fix samples…</button>
+          </div>
+        </div>
+      </header>
+      <div class="inbox-table-wrap">
+        <table class="inbox-table">
+          <thead>
+            <tr>
+              <th class="inbox-col-check"><input type="checkbox" id="inboxRowAll" aria-label="Select every project on this page"></th>
+              <th class="inbox-col-name">Project name</th>
+              <th class="inbox-col-daw">DAW</th>
+              <th class="inbox-col-bpm">BPM</th>
+              <th class="inbox-col-key">Key</th>
+              <th class="inbox-col-created">Created</th>
+              <th class="inbox-col-actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="inboxRows"></tbody>
+        </table>
+      </div>
+      <div id="inboxEmpty" class="inbox-empty" hidden></div>
+      <div class="inbox-pager" id="inboxPager">
+        <button type="button" class="btn btn-ghost btn-mini" id="inboxPrev">← Previous</button>
+        <span id="inboxPageInfo" class="muted"></span>
+        <button type="button" class="btn btn-ghost btn-mini" id="inboxNext">Next →</button>
+      </div>
+    </section>
+
+    <aside class="inbox-panel" id="inboxPanel" hidden aria-label="Selected project"></aside>
+
     <div id="bulkBar" class="bulkbar" hidden aria-label="Actions for the selection">
       <strong id="bulkCount">0 selected</strong>
       <div id="bulkLabels" class="bulk-labels"></div>
@@ -362,48 +577,115 @@
       <button type="button" id="bulkClear" class="icon-btn" aria-label="Clear the selection" title="Clear the selection">✕</button>
     </div>
 
-    <section id="reviewMode" class="review" hidden tabindex="-1" aria-label="Review">
-      <div id="reviewShell" class="review-shell with-list">
-        <aside id="reviewList" class="review-list" aria-label="Projects in this round">
-          <input type="search" id="reviewSearch" class="review-search" placeholder="Search by name…" aria-label="Search projects in this round" autocomplete="off">
-          <div id="reviewListCount" class="review-list-count"></div>
-          <div id="reviewItems" class="review-list-items"></div>
-        </aside>
-        <div class="review-main">
-          <header class="review-head">
-            <div>
-              <div class="eyebrow">Review<span id="reviewScope" class="review-scope"></span></div>
-              <div class="review-progress"><strong id="reviewPos">0</strong> <span class="muted">/</span> <span id="reviewTotal">0</span></div>
-            </div>
-            <div class="review-head-actions">
-              <button type="button" id="reviewListToggle" class="btn btn-ghost btn-mini btn-toggle" aria-pressed="true" title="Show or hide the list of projects">List</button>
-              <button type="button" id="reviewClose" class="icon-btn" aria-label="Close the review" title="Close (Esc)">✕</button>
-            </div>
-          </header>
-          <div id="reviewBody" class="review-body"></div>
-          <footer class="review-foot">
-            <span class="review-hint"><kbd>1</kbd>–<kbd>8</kbd> label · <kbd>space</kbd> play · <kbd>→</kbd> skip · <kbd>Esc</kbd> stop</span>
-            <button type="button" id="reviewSkip" class="btn btn-ghost btn-mini">Skip →</button>
-          </footer>
+    <section id="reviewMode" class="review rh" hidden tabindex="-1" aria-label="Project review hub">
+      <div id="reviewShell" class="rh-shell">
+        <div class="rh-hero">
+          <div class="rh-hero-title">
+            <span class="rh-hero-kicker">Project review</span>
+            <h1>PROJECT REVIEW HUB</h1>
+          </div>
+          <div class="rh-hero-art" aria-hidden="true">
+            <svg viewBox="0 0 260 132" fill="none">
+              <defs>
+                <linearGradient id="reviewBrain" x1="36" y1="22" x2="222" y2="116" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#6ff0ff"/><stop offset=".52" stop-color="#31c7ff"/><stop offset="1" stop-color="#1765ff"/>
+                </linearGradient>
+                <filter id="reviewBrainGlow" x="-40%" y="-40%" width="180%" height="180%">
+                  <feGaussianBlur stdDeviation="2.4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+                </filter>
+              </defs>
+              <g stroke="url(#reviewBrain)" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" filter="url(#reviewBrainGlow)" opacity=".95">
+                <path d="M126 18c-23-13-50-2-56 22-19 3-32 19-29 37 2 13 12 23 25 27 5 14 19 23 35 21 9-1 17-6 21-13 4 7 12 12 21 13 16 2 30-7 35-21 13-4 23-14 25-27 3-18-10-34-29-37-6-24-33-35-56-22z"/>
+                <path d="M126 19v102M126 43c-13-8-27-2-29 11M126 43c13-8 27-2 29 11M126 66c-16-7-28 2-28 14M126 66c16-7 28 2 28 14M126 91c-12-5-21 1-22 10M126 91c12-5 21 1 22 10"/>
+                <path d="M58 49c10 2 18 8 23 17M55 72c11 0 21 5 28 13M202 49c-10 2-18 8-23 17M205 72c-11 0-21 5-28 13M75 103c8-8 18-11 29-9M185 103c-8-8-18-11-29-9"/>
+                <circle cx="58" cy="49" r="2.4" fill="#8ff7ff"/><circle cx="202" cy="49" r="2.4" fill="#8ff7ff"/>
+                <circle cx="55" cy="72" r="2.2" fill="#8ff7ff"/><circle cx="205" cy="72" r="2.2" fill="#8ff7ff"/>
+                <circle cx="75" cy="103" r="2.2" fill="#8ff7ff"/><circle cx="185" cy="103" r="2.2" fill="#8ff7ff"/>
+              </g>
+              <g stroke="#7deaff" stroke-width=".8" opacity=".32">
+                <circle cx="126" cy="69" r="61"/><circle cx="126" cy="69" r="75" stroke-dasharray="2 7"/>
+                <path d="M26 69h26M208 69h26M126 0v7M126 123v9"/>
+              </g>
+            </svg>
+          </div>
+          <p class="rh-hero-tagline">Every project. <em>One signal.</em></p>
+          <button type="button" id="reviewClose" class="rh-close" aria-label="Close the review" title="Close (Esc)">✕</button>
         </div>
-      </div>
-    </section>
 
-    <section id="duplicatesPage" class="duplicates-page" hidden aria-label="Duplicate files">
-      <div class="dup-hero">
-        <div>
-          <div class="eyebrow">Clean up</div>
-          <h1>Duplicate files</h1>
-          <p class="muted" id="dupSummary"></p>
+        <div class="rh-body">
+          <aside class="rh-sidebar" aria-label="Review filters">
+            <label class="rh-search">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg>
+              <input type="search" id="reviewSearch" placeholder="Search…" aria-label="Search projects in this round" autocomplete="off">
+            </label>
+
+            <div class="rh-side-group">
+              <label class="rh-side-label" for="reviewKind">Sort unreviewed projects by:<small>Project Type (FLP, Logic, etc.)</small></label>
+              <div class="rh-select">
+                <select id="reviewKind" aria-label="Project type">
+                  <option value="">All project types</option>
+                  <option value="flp">FLP</option>
+                  <option value="logic">Logic</option>
+                </select>
+              </div>
+              <div class="rh-rail" aria-hidden="true"><i style="width:62%"></i><b style="left:62%"></b></div>
+            </div>
+
+            <div class="rh-side-group">
+              <label class="rh-side-label" for="reviewDate">Date Range</label>
+              <div class="rh-select">
+                <select id="reviewDate" aria-label="Date range">
+                  <option value="0">Any time</option>
+                  <option value="7">Last 7 days</option>
+                  <option value="30">Last 30 days</option>
+                  <option value="90">Last 3 months</option>
+                  <option value="365">Last year</option>
+                </select>
+              </div>
+              <div class="rh-rail" aria-hidden="true"><i style="width:78%"></i><b style="left:78%"></b></div>
+            </div>
+
+            <div class="rh-side-group rh-bpm-group">
+              <span class="rh-side-label">BPM Range</span>
+              <div class="rh-bpm-fields">
+                <input id="reviewBpmMin" type="number" min="0" max="300" step="1" value="50" aria-label="Minimum BPM">
+                <span>–</span>
+                <input id="reviewBpmMax" type="number" min="0" max="300" step="1" value="200" aria-label="Maximum BPM">
+              </div>
+              <div class="rh-rail rh-rail-double" aria-hidden="true"><i style="width:50%"></i><b style="left:16%"></b><b style="left:68%"></b></div>
+            </div>
+
+            <label class="rh-quick">
+              <span>Quick Review Mode</span>
+              <input id="reviewQuick" type="checkbox">
+              <i aria-hidden="true"></i>
+            </label>
+
+            <div class="rh-side-count" id="reviewListCount"></div>
+          </aside>
+
+          <div class="rh-main">
+            <header class="rh-main-head">
+              <div class="rh-main-title">
+                <span class="rh-signal" aria-hidden="true"></span>
+                <h2>PROJECTS AWAITING REVIEW</h2>
+                <span class="rh-count-pill">Unreviewed: <b id="reviewCount">0</b></span>
+              </div>
+              <span id="reviewScope" class="rh-scope"></span>
+            </header>
+            <div id="reviewBody" class="rh-grid"></div>
+            <footer class="rh-footer">
+              <span class="rh-selected-label">Selected Project: <b id="reviewSelected">—</b></span>
+              <span class="rh-progress">Review Progress: <b><span id="reviewPos">0</span> / <span id="reviewTotal">0</span> <em>(<span id="reviewPercent">0%</span>)</em></b></span>
+              <span class="rh-system" aria-label="System level">
+                <span class="rh-level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+                <span class="rh-system-labels"><small>CPU</small><small>Memory</small></span>
+              </span>
+            </footer>
+            <button type="button" id="reviewSkip" hidden>Skip</button>
+            <span class="rh-hint" aria-hidden="true"><kbd>1</kbd>–<kbd>8</kbd> grade · <kbd>space</kbd> play · <kbd>→</kbd> next · <kbd>Esc</kbd> close</span>
+          </div>
         </div>
-        <button type="button" class="btn btn-ghost" id="dupBack">← All projects</button>
-      </div>
-      <div id="dupGroups" class="dup-groups"></div>
-      <div id="dupEmpty" class="empty" hidden></div>
-      <div class="pager" id="dupPager" hidden>
-        <button type="button" id="dupPrev" class="btn btn-ghost" disabled>← Previous</button>
-        <span id="dupPageInfo" class="muted"></span>
-        <button type="button" id="dupNext" class="btn btn-ghost" disabled>Next →</button>
       </div>
     </section>
 
@@ -434,23 +716,6 @@
         <span id="audioPageInfo" class="muted"></span>
         <button type="button" id="audioNext" class="btn btn-ghost" disabled>Next →</button>
       </div>
-    </section>
-
-    <section id="soundsPage" class="audio-page" hidden aria-label="Sound search">
-      <div class="dup-hero">
-        <div>
-          <div class="eyebrow">Clean up</div>
-          <h1>Sound search</h1>
-          <p class="muted" id="soundsSummary"></p>
-        </div>
-        <div class="folder-actions">
-          <button type="button" class="btn btn-ghost" id="soundsScanBtn" title="Read your folders and look for names that start with ?">Find new folders</button>
-          <button type="button" class="btn btn-ghost" id="soundsBack">← All projects</button>
-        </div>
-      </div>
-      <p class="folder-hint" id="soundsHint"></p>
-      <div id="soundsList" class="sounds-list"></div>
-      <div id="soundsEmpty" class="empty" hidden></div>
     </section>
 
     <section id="cleanupPage" class="cleanup-page" hidden aria-label="Unused audio">
@@ -523,28 +788,6 @@
       </section>
     </section>
 
-    <section id="maintenancePage" class="maintenance-page" hidden aria-label="Maintenance">
-      <div class="dup-hero">
-        <div>
-          <div class="eyebrow">Clean up</div>
-          <h1>Maintenance</h1>
-          <p class="muted" id="maintenanceSummary">The index checked against the disk: missing projects, broken renders, stale sample and plugin paths, the export folder and the trash.</p>
-        </div>
-        <div class="folder-actions">
-          <button type="button" class="btn btn-primary" id="maintenanceCheckBtn">Check again</button>
-          <button type="button" class="btn btn-ghost" id="maintenanceBack">← All projects</button>
-        </div>
-      </div>
-      <div class="cleanup-progress" id="maintenanceProgress" hidden>
-        <div class="scan-track"><i id="maintenanceFill"></i></div>
-        <span class="muted" id="maintenancePhase"></span>
-      </div>
-      <div class="cleanup-stats" id="maintenanceStats" hidden></div>
-      <div class="maintenance-sections" id="maintenanceSections"></div>
-      <div class="empty" id="maintenanceEmpty" hidden></div>
-      <p class="cleanup-note muted small">Repairs only change the index or DAWScanner's settings. Your project files, renders, samples and plugins are never moved or deleted; the only thing this page may create is the export folder you chose.</p>
-    </section>
-
     <section id="relaxPage" class="relax-page" hidden aria-label="Shuffle">
       <div class="dup-hero relax-hero">
         <div>
@@ -615,7 +858,6 @@
             <button type="button" id="relaxNext" class="btn btn-primary">Next →</button>
             <button type="button" id="relaxStop" class="btn btn-ghost">Stop</button>
             <button type="button" id="relaxOpen" class="btn btn-ghost" title="Open this project in FL Studio">Open in FL Studio</button>
-            <button type="button" id="relaxSend" class="btn btn-ghost" title="Share this project with a contact over Tailscale">Tailscale share</button>
             <button type="button" id="relaxFav" class="btn btn-ghost btn-toggle relax-fav" aria-pressed="false" title="Mark as favorite (F)">★ Favorite</button>
             <label class="relax-list">List
               <select id="relaxList" aria-label="Add this project to a list"></select>
@@ -689,121 +931,6 @@
         <span id="albumPageInfo" class="muted"></span>
         <button type="button" id="albumNext" class="btn btn-ghost" disabled>Next →</button>
       </div>
-    </section>
-
-    <section id="sharedPage" class="tool-page" hidden aria-label="Shared projects">
-      <div class="dup-hero">
-        <div>
-          <div class="eyebrow">Send &amp; receive</div>
-          <h1>Shared projects</h1>
-          <p class="muted">Projects other producers sent you, and the zips you made to send back. Hand a zip over through WeTransfer, or send it straight to the other DAWScanner over Tailscale — nothing goes through a cloud. A received zip is unpacked into your inbox folder and lands in the library with its samples linked.</p>
-        </div>
-        <div class="folder-actions">
-          <button type="button" class="btn btn-ghost" id="sharedExportFolder" title="Open the folder where the zips you made are kept">Export folder</button>
-          <button type="button" class="btn btn-primary" id="receiveBtn" title="Open a project someone sent you as a DAWScanner zip (for example through WeTransfer)">⇣ Open a received zip…</button>
-        </div>
-      </div>
-      <div class="peer-card" id="sharedPeer"></div>
-      <section class="peer-library" id="peerLibrary" aria-label="The other DAWScanner's library">
-        <div class="peer-library-head">
-          <div>
-            <h3 class="page-sub">Their library</h3>
-            <p class="hint" id="peerLibraryHint">Browse the connected DAWScanner's projects and pick what goes into your own synced list. Only the details come over — no files and no paths.</p>
-          </div>
-          <div class="folder-actions">
-            <input type="search" id="peerSearch" class="album-search" placeholder="Filter their projects…" aria-label="Filter their library" autocomplete="off">
-            <button type="button" class="btn btn-primary btn-mini" id="peerBrowseBtn" title="Ask the connected DAWScanner for their project list">Browse their library</button>
-          </div>
-        </div>
-        <div class="peer-library-actions">
-          <button type="button" class="btn btn-ghost btn-mini" id="peerAddSelected" disabled>Add selected</button>
-          <button type="button" class="btn btn-ghost btn-mini" id="peerAddAll" title="Add every project they have to your synced list">Add all</button>
-          <span id="peerSelectionCount" class="muted small"></span>
-        </div>
-        <ul id="peerList" class="page-list"></ul>
-        <p class="hint" id="peerEmpty" hidden>Nothing to show yet. Connect a DAWScanner and press Browse their library.</p>
-      </section>
-
-      <h3 class="page-sub">Received <span class="count" id="countReceived"></span></h3>
-      <div class="shared-tools">
-        <label class="shared-search">
-          <span class="sr-only">Search received projects</span>
-          <input type="search" id="sharedSearch" placeholder="Search received projects…" autocomplete="off">
-        </label>
-        <label class="shared-group-pick">
-          <span>Group by</span>
-          <select id="sharedGroup">
-            <option value="none">Nothing</option>
-            <option value="sender">Who sent it</option>
-            <option value="month">Month</option>
-            <option value="folder">Project</option>
-            <option value="kind">Type</option>
-          </select>
-        </label>
-        <label class="shared-group-pick">
-          <span>Sort by</span>
-          <select id="sharedSort">
-            <option value="newest">Newest first</option>
-            <option value="name">Name A–Z</option>
-            <option value="sender">Sender A–Z</option>
-          </select>
-        </label>
-        <div class="shared-views" role="group" aria-label="View">
-          <button type="button" class="shared-view" data-shared-view="rows" aria-pressed="true" title="One project per row">Rows</button>
-          <button type="button" class="shared-view" data-shared-view="cards" aria-pressed="false" title="Cards in a grid">Cards</button>
-          <button type="button" class="shared-view" data-shared-view="compact" aria-pressed="false" title="A compact list">Compact</button>
-        </div>
-        <button type="button" class="btn btn-ghost btn-mini" id="sharedCardSize" hidden>Smaller cards</button>
-        <button type="button" class="btn btn-ghost btn-mini" id="sharedFold" hidden>Collapse groups</button>
-      </div>
-      <div class="shared-filters" id="sharedFilters" hidden>
-        <button type="button" class="shared-chip" data-shared-filter="all" aria-pressed="true">All</button>
-        <button type="button" class="shared-chip" data-shared-filter="flp" aria-pressed="false">Only FL</button>
-        <button type="button" class="shared-chip" data-shared-filter="logic" aria-pressed="false">Only Logic</button>
-        <button type="button" class="shared-chip" data-shared-filter="new" aria-pressed="false">New <span class="count" id="sharedNewCount"></span></button>
-        <button type="button" class="shared-chip" data-shared-filter="note" aria-pressed="false">With a note</button>
-        <button type="button" class="shared-chip" data-shared-filter="unopened" aria-pressed="false">Unopened <span class="count" id="sharedUnopenedCount"></span></button>
-        <span class="shared-sender-chip" id="sharedSenderChip" hidden>
-          <span id="sharedSenderName"></span>
-          <button type="button" class="icon-btn" id="sharedSenderClear" aria-label="Clear the sender filter">✕</button>
-        </span>
-        <span class="shared-new-line" id="sharedNewLine"></span>
-      </div>
-      <div class="shared-bulk" id="sharedBulk" hidden>
-        <strong id="sharedBulkCount">0 selected</strong>
-        <label class="shared-group-pick">
-          <span>Label</span>
-          <select id="sharedBulkLabel"></select>
-        </label>
-        <button type="button" class="btn btn-primary btn-mini" id="sharedBulkApply">Apply</button>
-        <button type="button" class="btn btn-ghost btn-mini" id="sharedBulkReveal" title="Show every selected project in its folder">Reveal</button>
-        <button type="button" class="btn btn-ghost btn-mini" id="sharedBulkClear">Clear</button>
-      </div>
-      <ul id="sharedReceived" class="page-list shared-list"></ul>
-      <p class="hint" id="sharedInboxHint"></p>
-      <h3 class="page-sub">Sent <span class="count" id="countSent"></span></h3>
-      <ul id="sharedSent" class="page-list shared-list"></ul>
-      <p class="hint" id="sharedSentHint"></p>
-    </section>
-
-    <section id="syncedPage" class="tool-page synced-page" hidden aria-label="Synced projects">
-      <div class="dup-hero">
-        <div>
-          <div class="eyebrow">Share &amp; receive</div>
-          <h1>Synced projects</h1>
-          <p class="muted">Projects you picked from another DAWScanner's library. They stay in this list — separate from your own projects — until you remove them. Nothing is copied: only the details came over.</p>
-        </div>
-        <div class="folder-actions">
-          <input type="search" id="syncedSearch" class="album-search" placeholder="Search synced projects…" aria-label="Search synced projects" autocomplete="off">
-          <button type="button" class="btn btn-ghost" id="syncedBack">← All projects</button>
-        </div>
-      </div>
-      <div class="synced-actions">
-        <button type="button" class="btn btn-ghost btn-mini" id="syncedBrowse">Browse their library…</button>
-        <button type="button" class="btn btn-ghost btn-mini" id="syncedRemoveAll" title="Remove everything synced from this DAWScanner">Remove all</button>
-      </div>
-      <ul id="syncedList" class="page-list"></ul>
-      <p class="hint" id="syncedEmpty" hidden></p>
     </section>
 
     <section id="renderPage" class="tool-page render-page" hidden aria-label="Render studio">
@@ -935,38 +1062,69 @@
       <div id="insightsBody" class="insights-body"><p class="muted">Reading the index…</p></div>
     </section>
 
-    <section id="releasesPage" class="tool-page releases-page" hidden aria-label="Release agenda">
-      <div class="dup-hero">
-        <div>
+    <section id="releasesPage" class="tool-page releases-page relhub" hidden aria-label="Release agenda">
+      <div class="relhub-head">
+        <div class="relhub-head-copy">
           <div class="eyebrow">Release planning</div>
-          <h1>Release agenda</h1>
-          <p class="muted">Plan singles, EPs and albums with the tracks you want to put out: finished bounces from your music library and projects that are still in the making. Give each track its phase, note who writes on it and what share they have, and DAWScanner keeps the upload deadline in view. A release can be saved long before anything is exported.</p>
+          <h1 id="relhubHeading">Agenda view</h1>
+          <p class="muted" id="relhubSub">Every release with its date, label and progress. Pick a row to see the milestones and where the release stands.</p>
         </div>
-        <div class="folder-actions">
-          <button type="button" class="btn btn-primary" id="releaseNew" title="Tick the finished tracks in the list first, then plan them here">+ Plan a release</button>
-          <button type="button" class="btn btn-ghost" id="releasesBack">← All projects</button>
+        <div class="relhub-actions">
+          <button type="button" class="btn btn-primary" id="releaseNew" title="Tick the finished tracks in the list first, then plan them here">+ Add release</button>
+          <button type="button" class="btn btn-ghost" id="releaseExportAgenda" title="Download the agenda as a CSV file">Export agenda</button>
+          <span class="relhub-switch" role="group" aria-label="Agenda or calendar">
+            <button type="button" data-release-view="agenda" aria-pressed="true">Agenda view</button>
+            <button type="button" data-release-view="plan" aria-pressed="false">Plan view</button>
+          </span>
+          <button type="button" class="btn btn-ghost btn-mini" id="releasesBack">← All projects</button>
         </div>
       </div>
-      <div class="release-agenda-tools">
-        <div class="release-month-nav">
-          <button type="button" class="icon-btn" id="releasePrevMonth" aria-label="Previous month" title="Previous month">‹</button>
-          <strong id="releaseMonthLabel"></strong>
-          <button type="button" class="icon-btn" id="releaseNextMonth" aria-label="Next month" title="Next month">›</button>
-          <button type="button" class="btn btn-ghost btn-mini" id="releaseToday">Today</button>
+
+      <div class="relhub-agenda" id="releaseAgendaView">
+        <div class="relhub-weeks" id="releaseWeeks" aria-label="Weeks in this agenda"></div>
+        <div class="relhub-table-shell">
+          <div class="relhub-table" role="table" aria-label="Release agenda">
+            <div class="relhub-tr relhub-th" role="row">
+              <span role="columnheader">Project ID</span>
+              <span role="columnheader">Title</span>
+              <span role="columnheader">Release date</span>
+              <span role="columnheader">Label</span>
+              <span role="columnheader">Status</span>
+              <span role="columnheader">Stream progress</span>
+            </div>
+            <div class="relhub-rows" id="releaseRows" role="rowgroup"></div>
+          </div>
+          <div class="relhub-empty" id="releaseAgendaEmpty" hidden></div>
         </div>
-        <p class="release-next" id="releaseNext"></p>
       </div>
-      <div id="releaseCalendar" class="release-calendar" role="grid" aria-label="Release calendar"></div>
-      <div id="releaseList" class="release-list"></div>
-      <div id="releaseEmpty" class="empty" hidden></div>
+
+      <div class="relhub-cards">
+        <section class="relhub-card" id="releaseMilestones" aria-live="polite"></section>
+        <section class="relhub-card" id="releaseDistribution" aria-live="polite"></section>
+      </div>
+
+      <div class="relhub-plan" id="releasePlanView" hidden>
+        <div class="release-agenda-tools">
+          <div class="release-month-nav">
+            <button type="button" class="icon-btn" id="releasePrevMonth" aria-label="Previous month" title="Previous month">‹</button>
+            <strong id="releaseMonthLabel"></strong>
+            <button type="button" class="icon-btn" id="releaseNextMonth" aria-label="Next month" title="Next month">›</button>
+            <button type="button" class="btn btn-ghost btn-mini" id="releaseToday">Today</button>
+          </div>
+          <p class="release-next" id="releaseNext"></p>
+        </div>
+        <div id="releaseCalendar" class="release-calendar" role="grid" aria-label="Release calendar"></div>
+        <div id="releaseList" class="release-list"></div>
+        <div id="releaseEmpty" class="empty" hidden></div>
+      </div>
     </section>
 
-    <section id="musicPage" class="tool-page" hidden aria-label="Music albums">
+    <section id="musicPage" class="tool-page" hidden aria-label="Music">
       <div class="dup-hero">
         <div>
-          <div class="eyebrow">Share &amp; receive</div>
-          <h1>Music albums</h1>
-          <p class="muted">Make an album from your own bounces and demos — mp3, wav, aiff, flac — put them in order, and send the whole thing as one zip. Hand that zip over through WeTransfer, or send it straight to the other DAWScanner over Tailscale. Music another producer sends you lands under <b>Shared with you</b>: listen first, then put those songs in an album together. Nothing is uploaded: everything becomes a zip in your export folder.</p>
+          <div class="eyebrow">Your music</div>
+          <h1>Music</h1>
+          <p class="muted">Your own music on this computer — mp3, wav, aiff and flac — indexed and playable, with albums and EP's made from it. Put the tracks in order and send the whole thing as one zip, hand it over through WeTransfer. Music another producer sends you lands under <b>Shared with you</b>. Nothing is uploaded: everything stays on your disk.</p>
         </div>
         <div class="folder-actions">
           <button type="button" class="btn btn-ghost" id="musicShareBtn" title="Pick songs and put them in one zip for someone else">⇧ Share a selection…</button>
@@ -974,7 +1132,42 @@
           <button type="button" class="btn btn-primary" id="musicNewBtn" title="Start a new album">+ New album</button>
         </div>
       </div>
-      <div class="peer-card" id="musicPeer"></div>
+
+      <section class="explorer" id="musicExplorer" aria-label="Spatial library explorer">
+        <div class="explorer-bar">
+          <span class="explorer-brand"><i aria-hidden="true"></i>Spatial Library Explorer</span>
+          <span class="explorer-tools">
+            <button type="button" class="btn btn-ghost btn-mini" id="musicScanBtn" title="Search this computer for audio files by name">⌕ Scan for music</button>
+            <button type="button" class="btn btn-ghost btn-mini" id="musicSpatialBtn" title="Open the library as a 3D wall of waveforms">◈ 3D grid</button>
+            <span class="explorer-status" id="musicExplorerStatus">Library empty</span>
+          </span>
+        </div>
+        <div class="explorer-stage">
+          <div class="explorer-wall" id="musicWall"></div>
+          <div class="explorer-hud" id="musicExplorerHud"></div>
+          <div class="explorer-scan" id="musicScanPanel" hidden>
+            <h2 id="musicScanTitle">Find your music on this computer</h2>
+            <p class="hint" id="musicScanHint">Type a name — an artist, a folder, a project. DAWScanner looks for mp3, wav, aiff and flac files on the whole disk, or in a folder you pick yourself. Pick what belongs in the library and it shows up on the wall.</p>
+            <form class="explorer-scan-form" id="musicScanForm">
+              <input type="search" id="musicScanQuery" placeholder="Puma" autocomplete="off" spellcheck="false" aria-label="Name to search for">
+              <button type="submit" class="btn btn-primary" id="musicScanGo">Scan</button>
+              <button type="button" class="btn btn-ghost" id="musicScanFolder" title="Search one folder instead of the whole disk">Choose folder…</button>
+              <button type="button" class="btn btn-ghost" id="musicScanClose">Close</button>
+            </form>
+            <p class="explorer-scan-scope" id="musicScanScope" hidden>
+              <span id="musicScanScopeText"></span>
+              <button type="button" class="explorer-scope-clear" id="musicScanScopeClear" title="Search the whole disk instead">×</button>
+            </p>
+            <p class="explorer-scan-note" id="musicScanNote" role="status"></p>
+            <ul class="explorer-results" id="musicScanResults"></ul>
+            <div class="explorer-scan-foot" id="musicScanFoot" hidden>
+              <span class="hint" id="musicScanCount"></span>
+              <button type="button" class="btn btn-primary" id="musicScanAdd" hidden>Add to library</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <div class="music-layout">
       <div class="music-side">
         <div class="music-tabs" role="tablist" aria-label="Your albums and shared music">
@@ -1008,6 +1201,35 @@
         <span class="player-time" id="musicTime">0:00 / 0:00</span>
         <audio id="musicAudio" preload="metadata"></audio>
         <button type="button" class="icon-btn" id="musicClose" aria-label="Close the player" title="Close the player">✕</button>
+      </div>
+    </section>
+
+    <section id="spatialPage" class="spatial-page" hidden aria-label="3D spatial library explorer">
+      <div class="spatial-bar explorer-bar">
+        <span class="explorer-brand"><i aria-hidden="true"></i>Spatial Library Explorer</span>
+        <span class="explorer-tools">
+          <span class="spatial-pager" id="spatialPager" hidden>
+            <button type="button" class="spatial-page-btn" id="spatialPrev" aria-label="Previous page of cards" title="Previous 30">‹</button>
+            <span class="spatial-page-info" id="spatialPageInfo">1 / 1</span>
+            <button type="button" class="spatial-page-btn" id="spatialNext" aria-label="Next page of cards" title="Next 30">›</button>
+          </span>
+          <span class="explorer-status" id="spatialStatus">WebGL</span>
+          <button type="button" class="btn btn-ghost btn-mini" id="spatialReset" title="Put the camera back where it started">Reset view</button>
+          <button type="button" class="btn btn-ghost btn-mini" id="spatialBack">← Music</button>
+        </span>
+      </div>
+      <div class="spatial-stage" id="spatialStage">
+        <p class="spatial-hint" id="spatialHint">Drag to orbit · scroll to zoom · shift-drag to pan · click a card to play</p>
+        <p class="spatial-off" id="spatialOff" hidden></p>
+        <div class="spatial-now" id="spatialNow" hidden>
+          <span class="eyebrow">Now playing</span>
+          <strong id="spatialNowTitle"></strong>
+          <span class="spatial-now-time" id="spatialNowTime">0:00 / 0:00</span>
+        </div>
+        <div class="spatial-empty" id="spatialEmpty" hidden>
+          <p>Your library is empty. Scan for music on the Music page first and its tracks show up here as waveform panels.</p>
+          <button type="button" class="btn btn-ghost" id="spatialEmptyBack">← Music</button>
+        </div>
       </div>
     </section>
   </main>
@@ -1174,15 +1396,6 @@
           <option value="1">They can change the tracklist</option>
         </select>
       </div>
-      <div class="field setup-optional">
-        <div class="field-head">
-          <span>Contacts</span>
-          <span class="field-actions">
-            <button type="button" class="btn btn-ghost btn-mini" id="contactsOpenBtn" title="The people you send projects to">Contact cards…</button>
-          </span>
-        </div>
-        <small>Keep the people you send projects to here, and hand a card to your phone's address book.</small>
-      </div>
       </section>
       <section class="settings-pane" id="settingsPaneAppearance" data-settings-pane="appearance" role="tabpanel" aria-labelledby="settingsTabAppearance" hidden>
       <div class="field setup-optional">
@@ -1223,7 +1436,7 @@
           <button type="button" class="btn btn-ghost btn-mini" id="themesBtn" title="Choose or make a theme">◐ Themes…</button>
           <button type="button" class="btn btn-ghost btn-mini" id="manualOpenBtn" title="Every step of DAWScanner, clickable, with your favorites">📖 Manual</button>
           <button type="button" class="btn btn-ghost btn-mini" id="tourAgainBtn" title="The short tour of DAWScanner from the first start">Show the tour again</button>
-          <button type="button" class="btn btn-ghost btn-mini" id="welcomeReplayBtn" title="The welcome screen from the very first start">Welcome screen</button>
+          <button type="button" class="btn btn-ghost btn-mini" id="welcomeReplayBtn" title="The welcome screen the app opens with">Welcome screen</button>
           <button type="button" class="btn btn-ghost btn-mini" id="shortcutsBtn" title="All keyboard shortcuts (?)">Keyboard shortcuts</button>
         </div>
       </div>
@@ -1458,28 +1671,7 @@
   </div>
 </dialog>
 
-<dialog id="contactsDialog" class="settings contacts-dialog" aria-label="Contact cards">
-  <div class="dialog-head">
-    <h2>Contact cards</h2>
-    <button type="button" class="icon-btn" id="contactsClose" aria-label="Close">✕</button>
-  </div>
-  <div class="dialog-body">
-    <p class="hint">The people you send projects to. <b>Add to phone…</b> downloads one <code>.vcf</code> file with every card, so your phone's address book fills up in one go.</p>
-    <div id="contactRows" class="contact-rows"></div>
-    <div class="contact-actions">
-      <button type="button" class="btn btn-ghost btn-mini" id="contactAdd">+ Card</button>
-      <button type="button" class="btn btn-ghost btn-mini" id="contactsVcf" title="Download all cards as a .vcf file">Add to phone…</button>
-      <button type="button" class="btn btn-ghost btn-mini" id="contactsArtists" title="What each artist picked from your beatpacks, what they like and which beats fit them">Artists' picks…</button>
-    </div>
-    <p id="contactError" class="form-error" hidden></p>
-  </div>
-  <div class="dialog-foot">
-    <button type="button" class="btn btn-ghost" id="contactsCancel">Cancel</button>
-    <button type="button" class="btn btn-primary" id="contactsSave">Save</button>
-  </div>
-</dialog>
-
-<dialog id="wetransferDialog" class="settings contacts-dialog wetransfer-dialog" aria-label="Send with WeTransfer">
+<dialog id="wetransferDialog" class="settings wetransfer-dialog" aria-label="Send with WeTransfer">
   <form id="wetransferForm" novalidate>
     <div class="dialog-head">
       <h2>Send with WeTransfer</h2>
@@ -1498,83 +1690,6 @@
       <button type="submit" class="btn btn-primary" id="wetransferOpen">Open WeTransfer</button>
     </div>
   </form>
-</dialog>
-
-<dialog id="sendDialog" class="settings contacts-dialog send-dialog" aria-label="Share via Tailscale">
-  <div class="dialog-head">
-    <h2 id="sendTitle">Tailscale share</h2>
-    <button type="button" class="icon-btn" id="sendClose" aria-label="Close">✕</button>
-  </div>
-  <div class="dialog-body">
-    <p class="hint" id="sendHint"></p>
-    <div class="send-dests" id="sendDests">
-      <p class="peer-contacts-head">Other destinations</p>
-      <div class="send-dest" id="sendDestAlbum" hidden>
-        <span class="send-dest-mark" aria-hidden="true">♫</span>
-        <span class="send-dest-text"><b>Music album</b><small>Put the same songs in one of your own albums.</small></span>
-        <select id="sendDestAlbumPick" aria-label="Music album"></select>
-        <button type="button" class="btn btn-ghost btn-mini" id="sendDestAlbumGo">Add</button>
-      </div>
-      <div class="send-dest" id="sendDestPack" hidden>
-        <span class="send-dest-mark" aria-hidden="true">⇄</span>
-        <span class="send-dest-text"><b>Shared album</b><small>Open an album another producer sent you.</small></span>
-        <select id="sendDestPackPick" aria-label="Shared album"></select>
-        <button type="button" class="btn btn-ghost btn-mini" id="sendDestPackGo">Open</button>
-      </div>
-      <p class="peer-contacts-head">Share via Tailscale</p>
-    </div>
-    <div id="sendContents" class="send-contents" hidden>
-      <p class="peer-contacts-head">In the zip</p>
-      <div class="zip-choice">
-        <label class="check"><input type="checkbox" id="sendContentProject" data-send-content="project"><span>The project file</span></label>
-        <label class="check"><input type="checkbox" id="sendContentRender" data-send-content="render"><span>The render</span></label>
-        <label class="check"><input type="checkbox" id="sendContentSamples" data-send-content="samples"><span>Samples the index found</span></label>
-      </div>
-      <div id="sendSound" class="send-sound" hidden>
-        <p class="send-sound-state" id="sendSoundState"></p>
-        <p class="send-sound-plugins" id="sendSoundPlugins" hidden></p>
-        <div class="send-sound-actions">
-          <button type="button" class="btn btn-ghost btn-mini" id="sendRenderFirst">Render first</button>
-          <span class="muted small" id="sendRenderProgress" hidden></span>
-        </div>
-      </div>
-    </div>
-    <ul id="sendList" class="peer-contact-list send-list"></ul>
-    <p class="hint" id="sendEmpty" hidden>No contacts yet. Paste a code under <b>Shared projects → Direct via Tailscale</b> and click <b>Save contact</b>.</p>
-    <p class="hint send-folder-hint" id="sendFolderHint" hidden></p>
-    <details class="send-add" id="sendAdd">
-      <summary>Add a contact</summary>
-      <div class="peer-connect-row">
-        <input type="text" class="peer-input" id="sendAddCode" maxlength="200" autocomplete="off" spellcheck="false" placeholder="Paste the code you got" aria-label="Code from another producer">
-      </div>
-      <div class="peer-connect-row peer-save-row">
-        <input type="text" class="peer-input" id="sendAddName" maxlength="80" autocomplete="off" spellcheck="false" placeholder="Name, e.g. Puma" aria-label="Name for this contact">
-        <button type="button" class="btn btn-ghost btn-mini" id="sendAddSave">Save contact</button>
-      </div>
-      <p id="sendAddError" class="form-error" hidden></p>
-    </details>
-    <p id="sendError" class="form-error" hidden></p>
-  </div>
-  <div class="dialog-foot">
-    <button type="button" class="btn btn-ghost" id="sendExport" hidden>Export folder…</button>
-    <button type="button" class="btn btn-ghost" id="sendCancel">Cancel</button>
-  </div>
-</dialog>
-
-<dialog id="renameDialog" class="settings contacts-dialog" aria-label="Rename contact">
-  <div class="dialog-head">
-    <h2>Rename contact</h2>
-    <button type="button" class="icon-btn" id="renameClose" aria-label="Close">✕</button>
-  </div>
-  <div class="dialog-body">
-    <p class="hint">The name is only for you: it shows up in the contact book and in <b>Tailscale share</b>. The Tailscale code stays as it is.</p>
-    <input type="text" class="peer-input" id="renameInput" maxlength="80" autocomplete="off" spellcheck="false" aria-label="Name">
-    <p id="renameError" class="form-error" hidden></p>
-  </div>
-  <div class="dialog-foot">
-    <button type="button" class="btn btn-ghost" id="renameCancel">Cancel</button>
-    <button type="button" class="btn btn-primary" id="renameSave">Save</button>
-  </div>
 </dialog>
 
 <dialog id="themesDialog" class="settings themes-dialog" aria-label="Themes">
@@ -1712,9 +1827,6 @@
         </span>
       </div>
       <ul id="musicShareList" class="music-pick-list"></ul>
-      <label class="music-share-send">Send it straight to
-        <select id="musicShareContact" aria-label="Send the zip straight to a contact"></select>
-      </label>
       <p class="form-error" id="musicShareError" hidden></p>
     </div>
     <footer class="dialog-foot">
@@ -1922,6 +2034,8 @@
 <script src="/nl.js"></script>
 <script src="/i18n.js"></script>
 <script src="/themes.js"></script>
+<script src="/vendor/three.min.js"></script>
+<script src="/spatial.js"></script>
 <script src="/boot.js"></script>
 <script src="/app.js"></script>
 <script src="/guide.js"></script>

@@ -812,9 +812,6 @@ class ReleaseTracksAndSplitsTests(unittest.TestCase):
         self.assertTrue(any("add up to 80%" in line for line in short))
 
     def test_splits_are_kept_per_track_and_warn_when_they_do_not_add_up(self):
-        with indexer.session(self.db) as conn:
-            indexer.create_contact(conn, {"name": "Nina"})
-            nina = conn.execute("SELECT id FROM contacts WHERE name = 'Nina'").fetchone()[0]
         saved = self.start([{"kind": "project", "project_id": self.project("One")}])
         item_id = saved["items"][0]["id"]
         path = f"/api/release/agenda/{saved['id']}/items/{item_id}/splits"
@@ -829,14 +826,13 @@ class ReleaseTracksAndSplitsTests(unittest.TestCase):
         self.assertEqual(item["share_total"], 90)
         self.assertFalse(item["share_ok"])
         self.assertIn("90", item["share_warning"])
-        # De naam uit het adresboek houdt de contactkaart gekoppeld.
-        self.assertEqual(item["splits"][0]["contact_id"], nina)
+        self.assertEqual(item["splits"][0]["name"], "Nina")
         self.assertEqual(updated["collaborators"], 2)
         self.assertEqual(updated["splits_pending"], 1)
         self.assertEqual(updated["share_issues"], 1)
 
         status, body = self.call("POST", path, {"splits": [
-            {"contact_id": nina, "role": "producer", "share": 100, "status": "approved"},
+            {"name": "Nina", "role": "producer", "share": 100, "status": "approved"},
         ]})
         self.assertEqual(status, 200, body)
         updated = json.loads(body)

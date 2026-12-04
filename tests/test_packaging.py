@@ -182,16 +182,21 @@ class WindowTests(unittest.TestCase):
     def test_from_the_folder_a_missing_window_is_not_fatal(self):
         # Daar is de terminal de uitvoer, dus een regel volstaat; geen rapport,
         # geen afgebroken start.
+        # open_in_browser moet gemockt: zonder venster gaat de pagina hier naar
+        # de browser, en zonder mock opent de suite bij elke run een echte tab op
+        # http://127.0.0.1:1234.
         with mock.patch.object(server_module.window, "problem",
                                return_value="pywebview is not available"), \
                 mock.patch.object(server_module, "report_window_failure") as report, \
                 mock.patch.object(server_module, "open_server") as started, \
+                mock.patch.object(server_module, "open_in_browser") as browser, \
                 mock.patch.object(server_module.resources, "is_frozen", return_value=False):
             server = started.return_value
             server.server_address = ("127.0.0.1", 1234)
             server.serve_forever.side_effect = KeyboardInterrupt
             self.assertEqual(server_module.main(["--window"]), 0)
         self.assertFalse(report.called)
+        browser.assert_called_once_with("http://127.0.0.1:1234/")
 
     def test_open_still_opens_the_browser(self):
         with mock.patch.object(server_module, "open_server") as started, \
