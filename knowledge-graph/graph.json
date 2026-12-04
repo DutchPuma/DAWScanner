@@ -1,6 +1,6 @@
 {
  "meta": {
-  "generated_at": "2026-12-04T22:51:38",
+  "generated_at": "2026-12-04T23:34:46",
   "root": "DAWScanner",
   "tool": "scan_graph.py",
   "version": "1",
@@ -10380,7 +10380,7 @@
    "key": "web/nl.js",
    "label": "nl.js",
    "path": "web/nl.js",
-   "lines": 4074,
+   "lines": 3237,
    "subsystem": "ui",
    "doc": "UI-bestand zonder buildstap"
   },
@@ -10400,7 +10400,7 @@
    "key": "web/style.css",
    "label": "style.css",
    "path": "web/style.css",
-   "lines": 10789,
+   "lines": 10029,
    "subsystem": "ui",
    "doc": "UI-bestand zonder buildstap"
   },

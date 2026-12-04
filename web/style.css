@@ -924,7 +924,6 @@ body.col-resizing .project-table { user-select: none; }
 .bundle-audio-item:hover { border-color: var(--accent-line); background: var(--accent-soft); }
 .bundle-audio-glyph { flex: none; color: var(--accent); font-size: 11px; }
 .bundle-audio-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.review-bundle { margin-top: -6px; }
 
 .empty {
   padding: 42px 24px;
@@ -995,241 +994,30 @@ body.player-open .bulkbar { bottom: calc(var(--tabbar-h) + 84px); }
   padding: 14px 16px 12px;
   overflow: hidden;
 }
-.review-shell {
-  width: min(760px, 100%);
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.review-main {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  gap: 12px;
-}
-.review-shell.with-list {
-  width: min(1120px, 100%);
-  display: grid;
-  align-items: start;
-  grid-template-columns: minmax(0, 1fr) minmax(240px, 20vw);
-  gap: 16px;
-}
-.review-shell.with-list .review-list { order: 2; }
-.review-head-actions { display: flex; align-items: center; gap: 8px; }
-.review-list {
-  top: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--panel);
-  position: static;
-  height: 100%;
-  max-height: none;
-  min-height: 0;
-}
-.review-search {
-  /* In de flexkolom kromp het zoekveld tot een streep; vaste hoogte houden. */
-  flex: none;
-  width: 100%;
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--panel-2);
-  font-size: 13px;
-}
-.review-search::placeholder { color: var(--muted-2); }
-.review-search:focus { border-color: var(--accent-line); outline: none; }
-.review-list-count { color: var(--muted-2); font-size: 11.5px; }
-.review-list-items {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-height: 0;
-  overflow-y: auto;
-  margin: 0 -4px;
-  padding: 0 4px;
-}
-.review-list-item {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  width: 100%;
-  padding: 7px 8px;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 12.5px;
-  text-align: left;
-}
-.review-list-item:hover { background: var(--panel-2); color: var(--text); }
 .review-list-item.active {
   border-color: var(--accent-line);
   background: var(--accent-soft);
   color: var(--text);
 }
-.review-list-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.review-list-bpm { flex: none; color: var(--muted-2); font-size: 11.5px; font-variant-numeric: tabular-nums; }
-.review-list-empty { margin: 0; padding: 10px; color: var(--muted-2); font-size: 12px; }
-.review-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.review-scope { color: var(--muted-2); font-weight: 600; }
-.review-progress { margin-top: 2px; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .review-progress .muted { font-size: 15px; font-weight: 400; }
 .review.loading .review-body { opacity: 0.65; }
-.review-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.review-card {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--panel);
-  box-shadow: var(--shadow);
-  gap: 12px;
-  padding: 18px 20px;
-}
-.review-title-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .review-title { margin: 0; font-size: 22px; line-height: 1.25; word-break: break-word; }
 .review-file {
   color: var(--muted-2);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 11px;
 }
-.review-sub {
-  margin: 0;
-  color: var(--muted);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11.5px;
-  overflow-wrap: anywhere;
-}
-.review-meta { display: flex; flex-wrap: wrap; gap: 6px; }
-.review-meta span {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  padding: 4px 9px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--panel-2);
-  color: var(--text);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-.review-meta b {
-  color: var(--muted-2);
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
 .review-audio { width: 100%; height: 36px; }
-.review-player { display: flex; flex-direction: column; gap: 6px; }
-.review-player-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0 2px; }
 .review-player-meta { color: var(--muted-2); font-size: 11px; }
 .review-render { display: flex; flex-direction: column; gap: 6px; }
-.review-labels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.review-label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 13px 14px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--panel-2);
-  color: var(--text);
-  font-size: 13.5px;
-  font-weight: 600;
-  text-align: left;
-  transition: border-color 0.12s, background 0.12s, transform 0.06s;
-}
-.review-label:hover {
-  border-color: var(--label-color);
-  background: color-mix(in srgb, var(--label-color) 12%, var(--panel-2));
-}
-.review-label:active { transform: translateY(1px); }
 .review-label.active {
   border-color: var(--label-color);
   background: color-mix(in srgb, var(--label-color) 18%, var(--panel-2));
 }
 .review-label .label-dot { width: 10px; height: 10px; }
-.review-label-name { flex: 1; }
-.review-label-edit {
-  border-style: dashed;
-  background: transparent;
-  color: var(--muted);
-  font-weight: 500;
-}
-.review-label-edit:hover { border-color: var(--line); background: var(--panel-2); color: var(--text); }
-.review-label-edit .review-key { color: var(--muted-2); }
-.review-key {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  background: var(--panel-3);
-  color: var(--muted-2);
-  font-size: 11.5px;
-  font-variant-numeric: tabular-nums;
-}
-.review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .review-note { margin: 0; color: var(--muted); font-size: 12.5px; }
-.review-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 46px 24px;
-  border: 1px dashed var(--line);
-  border-radius: var(--radius);
-  text-align: center;
-  color: var(--muted);
-}
-.review-empty strong { color: var(--text); font-size: 17px; }
-.review-empty p { margin: 0; max-width: 46ch; font-size: 13px; }
-.review-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.review-hint { color: var(--muted-2); font-size: 11.5px; }
-.review-hint kbd {
-  display: inline-block;
-  min-width: 19px;
-  padding: 1px 5px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--panel);
-  color: var(--muted);
-  font-family: inherit;
-  font-size: 11.5px;
-  text-align: center;
-}
-@media (max-width: 900px) {
-  .review-shell.with-list { display: flex; flex-direction: column; gap: 14px; }
-  /* Op een smal scherm blijft de lijst boven de kaart staan. */
-  .review-shell.with-list .review-list { order: 0; }
-  .review-list { position: static; max-height: 220px; }
-}
 @media (max-width: 560px) {
   .review { padding: 22px 12px 24px; }
-  .review-labels { grid-template-columns: 1fr; }
-  .review-card { padding: 16px; }
 }
 
 /* ---------- drawer ---------- */
@@ -1795,9 +1583,6 @@ dialog.picker { width: min(720px, calc(100vw - 24px)); max-height: min(88vh, 780
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
-
-/* ---------- duplicate page ---------- */
-.duplicates-page { display: flex; flex-direction: column; gap: 12px; }
 .dup-hero {
   display: flex;
   justify-content: space-between;
@@ -1812,68 +1597,9 @@ dialog.picker { width: min(720px, calc(100vw - 24px)); max-height: min(88vh, 780
   letter-spacing: -0.015em;
 }
 .dup-hero p { margin: 0; font-size: 12.5px; max-width: 78ch; }
-.dup-groups { display: flex; flex-direction: column; gap: 10px; }
-.dup-group {
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--panel);
-  overflow: hidden;
-}
-.dup-group-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 9px 12px;
-  border-bottom: 1px solid var(--line-soft);
-  background: var(--panel-2);
-}
 .dup-group-head .muted { font-size: 11.5px; }
-.dup-copies { list-style: none; margin: 0; padding: 6px; display: flex; flex-direction: column; gap: 2px; }
-.dup-copy {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-.dup-copy:hover { background: var(--panel-2); border-color: var(--line-soft); }
 .dup-copy.keep { background: var(--accent-soft); border-color: var(--accent-line); }
-.dup-mark {
-  flex: none;
-  width: 76px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted-2);
-}
 .dup-copy.keep .dup-mark { color: var(--accent-text); }
-.dup-copy-main { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
-.dup-copy-main strong {
-  font-size: 12.5px;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.dup-copy-path {
-  color: var(--muted-2);
-  font-size: 11.5px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.dup-copy-meta {
-  flex: none;
-  color: var(--muted);
-  font-size: 11.5px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.dup-copy-fav { color: var(--accent-text); }
 .chip.dup-chip {
   cursor: pointer;
   color: var(--accent);
@@ -1883,8 +1609,6 @@ dialog.picker { width: min(720px, calc(100vw - 24px)); max-height: min(88vh, 780
 .chip.dup-chip:hover { filter: brightness(1.15); }
 
 @media (max-width: 720px) {
-  .dup-copy-meta { display: none; }
-  .dup-mark { width: 42px; }
   .dup-hero h1 { font-size: 18px; }
 }
 
@@ -2596,35 +2320,6 @@ dialog.picker { width: min(720px, calc(100vw - 24px)); max-height: min(88vh, 780
   background: var(--panel);
 }
 .audio-row:hover { border-color: var(--line); background: var(--panel-2); }
-
-/* Sounds zoeken: één kaart per zoekmap (?kick, ?808 bass, …). */
-.sounds-list { display: flex; flex-direction: column; gap: 14px; }
-.sound-card {
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--panel);
-  overflow: hidden;
-}
-.sound-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--line);
-  background: var(--panel-2);
-}
-.sound-head > div { display: flex; align-items: baseline; gap: 10px; min-width: 0; flex-wrap: wrap; }
-.sound-term { font-size: 14px; letter-spacing: 0.02em; color: var(--accent-2, var(--accent)); }
-.sound-dir {
-  color: var(--muted-2);
-  font-size: 11.5px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 46ch;
-}
-.sound-rows { display: flex; flex-direction: column; gap: 2px; padding: 6px; }
 .sound-rows .audio-row { background: transparent; }
 
 /* ---------- thema's ---------- */
@@ -2943,7 +2638,6 @@ dialog.triage::backdrop { background: rgba(4, 6, 10, 0.72); backdrop-filter: blu
 }
 .export-menu button:hover,
 .export-menu button:focus-visible { background: var(--panel-2); color: var(--text); outline: none; }
-
 
 /* ---------- randomizer / relax ---------- */
 .relax-page { display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 78px; }
@@ -3738,34 +3432,7 @@ html[data-surface="brutaal"] .scanbar { border-bottom: 2px solid var(--line-stro
 }
 .trash-batch .cleanup-list { padding: 6px; }
 .trash-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-
-/* ---------------------------------------------------------- maintenance */
-.maintenance-page { display: flex; flex-direction: column; gap: 12px; }
-.maintenance-sections { display: flex; flex-direction: column; gap: 12px; }
-.maint-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--panel);
-}
 .maint-card.warn { border-color: rgba(var(--red-rgb), 0.32); }
-.maint-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.maint-card-head h2 { margin: 0 0 2px; font-size: 14px; }
-.maint-card-head p { margin: 0; max-width: 78ch; }
-.maint-list { display: flex; flex-direction: column; }
-.maint-row {
-  display: grid;
-  grid-template-columns: minmax(170px, 1.1fr) minmax(0, 2fr) auto;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 6px;
-  border-top: 1px solid var(--line-soft);
-}
-.maint-row:first-child { border-top: 0; }
-.maint-main { display: flex; flex-direction: column; min-width: 0; }
 .maint-name { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .maint-path {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -3775,9 +3442,7 @@ html[data-surface="brutaal"] .scanbar { border-bottom: 2px solid var(--line-stro
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.maint-row-action, .maint-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 @media (max-width: 900px) {
-  .maint-row { grid-template-columns: minmax(0, 1fr) auto; }
   .maint-path { grid-column: 1 / -1; order: 3; white-space: normal; overflow-wrap: anywhere; }
 }
 
@@ -4142,33 +3807,9 @@ body.filters-open .side-filters { display: flex; }
   align-items: center;
   gap: var(--space-2);
 }
-.page-list { padding: 4px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
-.page-list:empty { display: none; }
 .empty-note { list-style: none; padding: 12px 2px; color: var(--muted); font-size: 13px; }
-
-/* Gedeelde projecten: ontvangen en verzonden in één lijst per richting. */
-.shared-list { display: grid; gap: 0; }
-.shared-item {
-  display: flex;
-  align-items: center;
-  border-bottom: 1px solid var(--line-soft);
-  padding: 11px 12px;
-  gap: var(--space-3);
-}
-.shared-item:last-child { border-bottom: 0; }
-.shared-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); opacity: .85; flex: none; }
 .shared-dot.logic { background: #7aa2f7; }
 .shared-dot.zip { background: var(--muted-2); }
-.shared-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.shared-title { font-size: 13px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.shared-meta { font-size: 11.5px; color: var(--muted); }
-.shared-note { font-size: 12px; color: var(--muted); font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.shared-actions {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
 
 /* ---------- muziekalbums: eigen bounces en ontvangen nummers ---------- */
 .music-layout {
@@ -4585,41 +4226,6 @@ input[type="checkbox"], input[type="radio"] { width: 15px; height: 15px; accent-
   background: var(--panel);
   margin: 0 0 var(--space-3);
 }
-.shared-search { flex: 1; min-width: 200px; }
-.shared-search input { width: 100%; }
-.shared-group-pick {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: 12px;
-  color: var(--muted);
-}
-.shared-group-pick select { height: var(--h-ctl-sm); min-height: var(--h-ctl-sm); font-size: 12px; }
-.shared-group {
-  margin: 0 0 10px;
-}
-.shared-group-box {
-  border: var(--hairline);
-  border-radius: var(--radius);
-  background: var(--surface);
-  overflow: hidden;
-}
-.shared-group-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  cursor: pointer;
-  list-style: none;
-  font-size: 12px;
-  font-weight: 650;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--muted);
-  padding: 8px 12px;
-  background: var(--panel-2);
-}
-.shared-group-head::-webkit-details-marker { display: none; }
 .shared-group-head .count {
   color: var(--muted-2);
   font-weight: 600;
@@ -4630,21 +4236,6 @@ input[type="checkbox"], input[type="radio"] { width: 15px; height: 15px; accent-
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
 }
-.shared-group-head::after {
-  content: "›";
-  transform: rotate(90deg);
-  transition: transform 0.15s ease;
-  color: var(--muted-2);
-  margin-left: auto;
-}
-.shared-group-box[open] > .shared-group-head::after { transform: rotate(-90deg); }
-.shared-group-items {
-  margin: 0;
-  list-style: none;
-  padding: 2px 12px;
-}
-.shared-item + .shared-item { border-top: var(--hairline); }
-.shared-item:hover { background: rgba(255, 255, 255, 0.02); }
 
 /* Deel-toestemming: één badge-taal voor beide kanten. */
 .share-badge {
@@ -4695,23 +4286,7 @@ input[type="checkbox"], input[type="radio"] { width: 15px; height: 15px; accent-
 @media (max-width: 720px) {
   .dup-hero h1 { font-size: 22px; }
   .dup-hero .folder-actions { justify-content: flex-start; }
-  .shared-group-pick span { display: none; }
 }
-
-/* ---------- beoordelen: volle breedte, alles binnen één scherm ---------- */
-
-/* De ronde vult het venster van rand tot rand; de pagina zelf scrolt niet meer,
-   zodat de kaart, de lijst en de knoppen altijd in beeld staan. */
-.review-shell,
-.review-shell.with-list {
-  width: 100%;
-  max-width: none;
-  margin: 0;
-  flex: 1;
-  min-height: 0;
-  align-items: stretch;
-}
-.review-head, .review-foot { flex: none; }
 
 /* De speler is het enige lange blok: de banen en kanalen houden een eigen
    hoogte en scrollen zelf, zodat de labels en acties eronder blijven staan. */
@@ -4721,36 +4296,6 @@ input[type="checkbox"], input[type="radio"] { width: 15px; height: 15px; accent-
 
 /* Op een breed scherm passen de labels in vier kolommen: twee rijen in plaats
    van vijf, zonder scrollen. */
-@media (min-width: 1100px) {
-  .review-labels { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .review-label { padding: 10px 12px; }
-}
-
-@media (max-width: 900px) {
-  /* Op een smal scherm blijft de kolomopbouw; de kaart scrolt dan zelf. */
-  .review-shell.with-list { align-items: stretch; }
-  .review-shell { overflow-y: auto; }
-  .review-body { overflow: visible; }
-  .review-list { max-height: 220px; }
-}
-
-/* De kaart vult de hoogte die overblijft; alleen het spelerpaneel scrolt.
-   Titel, meta, labels en de acties blijven daardoor altijd in beeld. */
-.review-body > .review-card { flex: 1 1 auto; }
-.review-body > .review-card,
-.review-card {
-  height: 100%;
-  min-height: 0;
-  gap: 10px;
-  overflow: hidden;
-}
-.review-card > * { flex: none; }
-.review-card > .review-player {
-  flex: 1 1 auto;
-  overflow-y: auto;
-  padding-right: 2px;
-  min-height: 190px;
-}
 /* Het transport blijft bovenaan het spelervlak staan tijdens het scrollen. */
 .review-body .pp-transport {
   position: sticky;
@@ -4765,204 +4310,16 @@ input[type="checkbox"], input[type="radio"] { width: 15px; height: 15px; accent-
 
 /* Kort venster of smal paneel: dan past niet alles, en scrolt de kaart zelf
    met een speler van vaste hoogte in plaats van een dichtgeknepen speler. */
-@media (max-height: 780px) {
-  .review-body { overflow-y: auto; }
-  .review-card { height: auto; }
-  .review-card > .review-player { flex: none; height: 44vh; min-height: 200px; }
-}
-@media (max-width: 900px) {
-  .review-card { height: auto; }
-  .review-card > .review-player { flex: none; height: 46vh; min-height: 200px; }
-}
-
 /* Past de kaart niet (smal paneel of kort venster), dan houden kaart en body
    hun natuurlijke hoogte en scrolt de overlay; niets wordt afgeknipt. */
-@media (max-width: 900px) {
-  .review-shell { overflow-y: auto; }
-  .review-main { flex: none; min-height: 0; }
-  .review-body { overflow: visible; flex: none; }
-  .review-card { flex: none; height: auto; overflow: visible; }
-  .review-card > .review-player { flex: none; height: 46vh; min-height: 200px; }
-}
-@media (max-height: 780px) and (min-width: 901px) {
-  .review-body { overflow-y: auto; }
-  .review-body > .review-card,
-  .review-card { flex: none; height: auto; overflow: visible; }
-  .review-card > .review-player { flex: none; height: 44vh; min-height: 200px; }
-}
-
-/* ---------- gedeelde projecten: werkbalk en drie weergaven ---------- */
-
-/* De werkbalk houdt zoeken, groeperen en de weergavekeuze bij elkaar. */
-.shared-views {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--panel-2);
-}
-.shared-view {
-  height: calc(var(--h-ctl-sm) - 4px);
-  padding: 0 10px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-}
-.shared-view:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
-.shared-view[aria-pressed="true"] {
-  background: var(--panel-3);
-  color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--line-soft);
-}
-
-/* Groepskop: een rustige sectiekop met het aantal als pilletje. */
-.shared-group:last-child { margin-bottom: 0; }
-.shared-group-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-
-/* Kaarten: een raster dat zich vult {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 10px;
-  padding: 10px;
-}
-/* Compact: één regel per project { padding: 4px 2px; gap: 8px; }
-/* ---------- gedeelde projecten: sorteren, filteren, nieuw ---------- */
-
-.shared-filters {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin: 0 0 var(--space-3);
-}
-.shared-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: var(--h-ctl-sm);
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--panel);
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-}
-.shared-chip:hover { color: var(--text); border-color: var(--line-strong); }
-.shared-chip[aria-pressed="true"] {
-  color: var(--accent-text);
-  border-color: var(--accent-line);
-  background: var(--accent-soft);
-}
 .shared-chip .count { font-variant-numeric: tabular-nums; }
 .shared-chip .count:empty { display: none; }
-.shared-new-line { margin-left: auto; color: var(--muted-2); font-size: 11.5px; }
-
-/* Het "new"-markeringetje staat in de metaregel van een project. */
-.shared-new {
-  display: inline-flex;
-  align-items: center;
-  height: 15px;
-  margin-right: 6px;
-  padding: 0 5px;
-  border-radius: 4px;
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
 
 /* ---------- gedeelde projecten: afzender, labels, tabel, bulk ---------- */
 
 .side-item .count.is-new { color: var(--accent-text); }
-
-.shared-pick { flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
-
-.shared-from {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-decoration: underline dotted;
-  text-underline-offset: 2px;
-}
-.shared-from:hover { color: var(--text); text-decoration-style: solid; }
-
-.shared-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 16px;
-  margin-left: 6px;
-  padding: 0 6px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--label-color, var(--muted)) 16%, transparent);
-  color: var(--text-soft);
-  font-size: 11.5px;
-  font-weight: 600;
-}
 .shared-label .label-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--label-color, var(--muted)); }
-
-/* De afzender als filterpil, met een eigen kruisje. */
-.shared-sender-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  height: var(--h-ctl-sm);
-  padding: 0 4px 0 10px;
-  border: 1px solid var(--accent-line);
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  font-size: 12px;
-  font-weight: 600;
-}
 .shared-sender-chip .icon-btn { width: 20px; height: 20px; }
-
-/* Bulkbalk voor de aanvinklijst. */
-.shared-bulk {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 8px 10px;
-  margin: 0 0 var(--space-3);
-  border: 1px solid var(--accent-line);
-  border-radius: var(--radius);
-  background: var(--accent-soft);
-}
-.shared-bulk strong { font-size: 12.5px; }
-.shared-row-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text);
-}
-.shared-row-from, .shared-row-date, .shared-row-kind { color: var(--muted); font-size: 11.5px; }
-
-/* Labelkeuze per project, ook in de compacte tabel. */
-.shared-label-pick {
-  height: 24px;
-  max-width: 96px;
-  padding: 0 4px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--panel);
-  color: var(--muted);
-  font-size: 11px;
-}
-.shared-label-pick:hover { color: var(--text); border-color: var(--line-strong); }
-.shared-group-head .shared-new { margin-left: 6px; }
 
 /* ---------- shuffle over de volle breedte, als Review ---------- */
 /* De kaart was 780px en hing in het midden; nu vult hij de kolom tot de rand
@@ -5307,7 +4664,6 @@ dialog.wetransfer-dialog { width: min(640px, calc(100vw - 24px)); }
   .release-chip-name { display: none; }
 }
 
-
 /* ---------- interface: scrollend of vast ---------- */
 /* Vast: de bovenbalk en het menu blijven staan, alleen de lijst scrollt.
    Scrollend (standaard) laat de hele pagina meebewegen zoals altijd. */
@@ -5337,24 +4693,17 @@ html[data-layout="fixed"] .content {
    valt de rest van de tabel weg in plaats van te scrollen. */
 html[data-layout="fixed"] .table-shell { flex: 0 0 auto; }
 
-
 /* Rij-cursor met j/k en de tweede klik bij verwijderen. */
 .project-table tbody tr.cursor { box-shadow: inset 3px 0 0 var(--accent); background: var(--panel-2); }
 .btn.armed { border-color: var(--red); color: var(--red-text); }
-
 
 /* In scrollende stand plakt de kop onder de vaste bovenbalk in plaats van
    eronder te verdwijnen; in "Fixed" scrollt de lijst zelf en blijft top 0. */
 html[data-layout="scroll"] .table-shell thead th {
   top: var(--topbar-h, 56px);
 }
-
-/* ------------------------------------------------------- menu in een smal venster */
-
-.topbar-menu { display: none; flex: none; gap: 6px; }
 .settings-ico { display: none; font-size: 15px; line-height: 1; }
 @media (max-width: 980px) {
-  .topbar-menu { display: inline-flex; }
   body:not(.menu-open) .sidebar { display: none; }
   body.menu-open .topbar-menu { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent-text); }
 }
@@ -5519,14 +4868,10 @@ input[type="range"] { min-height: 24px; }
 .studio-left { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .studio-tracks-card { display: flex; flex-direction: column; gap: 10px; }
 .studio-tracks-card[hidden] { display: none; }
-.render-tracks-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.render-tracks-tools { display: flex; gap: 4px; }
 .render-tracks-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .render-tracks-list label { display: flex; align-items: flex-start; gap: 8px; padding: 5px 4px; }
 .render-tracks-list label span { display: flex; flex-direction: column; min-width: 0; }
 .render-tracks-list small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.render-mode { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
-.render-mode legend { font-weight: 600; margin-bottom: 2px; font-size: 12px; color: var(--muted); }
 .studio-dest {
   display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 9px;
   background: var(--bg-soft); border: 1px solid var(--line-soft); min-width: 0;
@@ -5563,9 +4908,6 @@ input[type="range"] { min-height: 24px; }
   .studio-row { grid-template-columns: 22px auto minmax(0, 1fr) auto; }
   .studio-bpm { display: none; }
 }
-
-.render-tracks-multi { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-soft); }
-.render-tracks-multi[hidden], #renderTracksPick[hidden] { display: none; }
 #renderTracksPick { display: flex; flex-direction: column; gap: 8px; }
 .render-skip { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 10px; font-size: 12.5px; }
 .render-skip .hint { grid-column: 1 / -1; margin: 0; }
@@ -6078,27 +5420,6 @@ html[data-surface] .sidebar {
   box-shadow: var(--hud-glow), var(--hud-inner);
   backdrop-filter: blur(22px) saturate(145%);
 }
-html[data-surface] .rail-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 0 2px 11px;
-  padding: 1px 7px 11px;
-  border-bottom: 1px solid rgba(var(--accent-rgb), 0.11);
-  color: var(--muted-2);
-  font: 700 8.5px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  letter-spacing: 0.17em;
-  text-transform: uppercase;
-}
-html[data-surface] .rail-beacon { display: inline-flex; align-items: center; gap: 6px; color: var(--accent-text); }
-html[data-surface] .rail-beacon i {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--green);
-  box-shadow: 0 0 9px rgba(var(--green-rgb), 0.8);
-}
 html[data-surface] .side-nav { gap: 12px; }
 @media (min-width: 981px) {
   /* De rail zelf blijft staan; alleen de navigatie scrolt, zodat de
@@ -6459,7 +5780,6 @@ html[data-surface] .bulkbar { border-color: rgba(var(--accent-rgb), 0.24); backg
 html[data-surface] .player-toggle { box-shadow: 0 0 18px rgba(var(--accent-rgb), 0.12); }
 html[data-surface] .player-track-fill { background: linear-gradient(90deg, var(--accent), var(--violet)); box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.4); }
 html[data-surface] .review { background: radial-gradient(900px 540px at 50% 0%, rgba(var(--blue-rgb), 0.14), transparent 70%), radial-gradient(700px 420px at 95% 100%, rgba(var(--violet-rgb), 0.1), transparent 70%), var(--bg); }
-html[data-surface] .review-list { border-color: var(--hud-border); background: var(--hud-panel-soft); }
 html[data-surface] .review-list-item.active { box-shadow: inset 2px 0 0 var(--accent), 0 0 18px rgba(var(--accent-rgb), 0.07); }
 
 /* ---------- dialogen ---------- */
@@ -6564,7 +5884,6 @@ html[data-surface][data-scheme="light"] dialog,
 html[data-surface][data-scheme="light"] .dialog-head {
   background: linear-gradient(160deg, rgba(255, 255, 255, 0.97), rgba(244, 249, 255, 0.98));
 }
-html[data-surface][data-scheme="light"] .review-list { background: var(--hud-panel-soft); }
 html[data-surface][data-scheme="light"] .playerbar,
 html[data-surface][data-scheme="light"] .music-playerbar { box-shadow: 0 18px 48px rgba(35, 45, 65, 0.18); }
 
@@ -6718,7 +6037,6 @@ html[data-effects="reduced"] .library-hero { background: linear-gradient(118deg,
 html[data-effects="off"] .library-hero::before { display: none !important; }
 html[data-effects="off"] .library-hero-orbit { display: none !important; }
 html[data-effects="off"] .hero-ring { animation: none !important; box-shadow: none !important; }
-html[data-effects="off"] .rail-head { text-shadow: none !important; }
 html[data-effects="off"] .library-hero { background: var(--panel) !important; box-shadow: none !important; }
 html[data-effects="off"] .topbar,
 html[data-effects="off"] .sidebar,
@@ -6782,9 +6100,6 @@ html[data-surface] .scanbar { top: var(--topbar-h, 68px); }
   html[data-surface] .dup-hero { padding: 15px 16px; }
 }
 @media (max-width: 370px) {
-  /* Op de kleinste telefoons houdt de menuknop alleen zijn icoon, zodat de
-     eerste topbarregel niet onnodig een derde regel wordt. */
-  html[data-surface] .topbar-menu-label { display: none; }
   html[data-surface] #menuBtn { width: var(--h-ctl); padding: 0; }
 }
 
@@ -7196,7 +6511,6 @@ body.boot-open { overflow: hidden; }
   transition: stroke-dashoffset 0.8s ease;
 }
 .boot-dial b { position: absolute; top: 18px; font-size: 12px; color: #eaffff; font-variant-numeric: tabular-nums; }
-.boot-dial-sm b { top: 18px; font-size: 12px; }
 
 /* release agenda: de maand in het klein en de eerstvolgende afspraak ------ */
 .boot-agenda { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr); gap: 9px; min-width: 0; }
@@ -8430,20 +7744,6 @@ html[data-surface][data-scheme] .review.rh {
   white-space: nowrap;
 }
 .rh-card.is-selected .rh-card-title h3 { font-size: 15px; }
-.rh-grade {
-  flex: none;
-  height: 23px;
-  padding: 0 8px;
-  border: 1px solid rgba(93, 213, 249, 0.3);
-  border-radius: 4px;
-  background: rgba(4, 17, 29, 0.62);
-  color: #bcefff;
-  font-size: 8px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  white-space: nowrap;
-}
-.rh-grade:hover, .rh-grade[aria-expanded="true"] { border-color: var(--rh-cyan); background: rgba(22, 105, 145, 0.48); box-shadow: 0 0 12px rgba(72, 219, 255, 0.18); }
 .rh-card-body {
   position: relative;
   z-index: 1;
@@ -8679,61 +7979,7 @@ html[data-surface][data-scheme] .review.rh {
 .rh-icon-btn { flex: none; width: 21px; height: 21px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: #8ebdcb; font-size: 11px; }
 .rh-icon-btn:hover { color: var(--rh-cyan); }
 .rh-icon-btn.is-muted { opacity: 0.5; }
-
-/* grade menu ------------------------------------------------------------- */
-.rh-grade-menu {
-  position: absolute;
-  z-index: 15;
-  top: 40px;
-  right: 9px;
-  width: 165px;
-  padding: 5px;
-  border: 1px solid rgba(97, 216, 250, 0.35);
-  border-radius: 9px;
-  background: linear-gradient(150deg, rgba(13, 38, 60, 0.98), rgba(4, 16, 29, 0.98));
-  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.5), 0 0 20px rgba(43, 188, 239, 0.12), inset 0 1px 0 rgba(178, 247, 255, 0.1);
-}
-.rh-grade-menu::before {
-  content: "";
-  position: absolute;
-  top: -6px;
-  right: 23px;
-  width: 9px;
-  height: 9px;
-  border-top: 1px solid rgba(97, 216, 250, 0.35);
-  border-left: 1px solid rgba(97, 216, 250, 0.35);
-  background: #0c253b;
-  transform: rotate(45deg);
-}
-.rh-grade-item {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 7px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: #d5eef6;
-  font-size: 10px;
-  text-align: left;
-}
-.rh-grade-item:hover { background: rgba(76, 191, 231, 0.14); }
-.rh-grade-icon {
-  width: 17px;
-  height: 17px;
-  display: grid;
-  place-items: center;
-  flex: none;
-  border: 1px solid var(--label-color, #65e6ff);
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--label-color, #65e6ff) 18%, transparent);
-  color: var(--label-color, #65e6ff);
-  font-size: 9px;
-  font-weight: 700;
-}
 .rh-grade-item.current .rh-grade-icon { box-shadow: 0 0 8px color-mix(in srgb, var(--label-color, #65e6ff) 50%, transparent); }
-.rh-grade-more { color: #8cbdca; font-size: 15px; letter-spacing: 0.12em; justify-content: center; }
 
 /* footer ----------------------------------------------------------------- */
 .rh-footer {
@@ -9807,7 +9053,6 @@ html[data-surface]:not([data-scheme="light"])
   gap: 14px;
 }
 
-
 .relhub-head {
   display: flex;
   align-items: flex-end;
@@ -10349,11 +9594,6 @@ html[data-surface]:not([data-scheme="light"])
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: #6f95a9;
-}
-.ex-more { align-content: center; grid-template-rows: auto auto; justify-items: center; gap: 6px; }
-.ex-more-count {
-  font: 700 18px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  color: #8ff2ff;
 }
 .ex-more .ex-name { color: #9fc2d2; }
 

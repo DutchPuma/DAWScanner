@@ -1,6 +1,6 @@
 # Knowledge graph — DAWScanner
 
-> Automatisch gegenereerd uit de code op **2026-12-04 22:51:38** door `knowledge-graph/scan_graph.py`.
+> Automatisch gegenereerd uit de code op **2026-12-04 23:34:46** door `knowledge-graph/scan_graph.py`.
 > Verversen: `python3 knowledge-graph/scan_graph.py` of de **Refresh**-knop in de viewer.
 > Handgeschreven en dus bewaard bij een refresh: `knowledge-graph/decisions.json` en `knowledge-graph/architecture.json`.
 

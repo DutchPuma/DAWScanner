@@ -38,11 +38,9 @@ window.DAWSCANNER_NL ={
     "Category cleared.": "Categorie gewist.",
     "Pick one project to send.": "Kies één project om te versturen.",
     "Guided tour": "Rondleiding",
-    "Jump straight in": "Direct naar binnen",
     "Open the welcome screen": "Open het welkomstscherm",
     "Artists": "Artiesten",
     "Artists' picks…": "Keuzes van artiesten…",
-    "What each artist picked from your beatpacks, what they like and which beats fit them": "Wat elke artiest uit je beatpacks koos, wat hij mooi vindt en welke beats bij hem passen",
     "sent": "gestuurd",
     "No artist has sent picks yet. Make a beatpack, the artist picks in “Listen & pick”, and you paste his message here.": "Nog geen artiest stuurde keuzes. Maak een beatpack, de artiest kiest in “Listen & pick”, en jij plakt zijn bericht hier.",
     "No picks yet to learn from.": "Nog geen keuzes om van te leren.",
@@ -138,10 +136,7 @@ window.DAWSCANNER_NL ={
     "The song without the vocals, as one wav — for a rapper or singer. Vocal tracks are found by name (vocal, vox, adlib, bgv…); check them per project. FL Studio renders it.": "Het nummer zonder de zang, als één wav — voor een rapper of zanger. Zangsporen worden op naam herkend (vocal, vox, adlib, bgv…); controleer ze per project. FL Studio rendert het.",
     "Only the vocals, with their effects, as one wav. Vocal tracks are found by name; tick the right ones per project. FL Studio renders it.": "Alleen de zang, met de effecten, als één wav. Zangsporen worden op naam herkend; vink per project de juiste aan. FL Studio rendert het.",
     "vocal": "zang",
-    "Render the instrumental": "Instrumental renderen",
-    "Render the acapella": "Acapella renderen",
     "One wav per project with the ticked tracks together, rendered by FL Studio; keep FL closed meanwhile.": "Eén wav per project met de aangevinkte sporen samen, gerenderd door FL Studio; houd FL zolang dicht.",
-    "Separate tracks, instrumental, stems: every render choice for this project in the render studio": "Losse sporen, instrumental, stems: elke renderkeuze voor dit project in de renderstudio",
     "More in the render studio…": "Meer in de renderstudio…",
     "Tracks, instrumental, stems…": "Sporen, instrumental, stems…",
     "Show in Finder / Explorer": "Tonen in Finder / Verkenner",
@@ -168,7 +163,6 @@ window.DAWSCANNER_NL ={
     "No folder with two or more projects": "Geen map met twee of meer projecten",
     "Show them anyway": "Toch tonen",
     "Not measured yet: click Measure sizes": "Nog niet gemeten: klik op Groottes meten",
-    "Manage on Shared projects →": "Beheren bij Gedeelde projecten →",
     "Beatpack": "Beatpack",
     "Put the renders of the selection in one zip, with the BPM in every file name, ready to send to an artist": "De renders van de selectie in één zip, met de BPM in elke bestandsnaam, klaar om naar een artiest te sturen",
     "Choose an export folder first; the beatpack lands there.": "Kies eerst een exportmap; daar komt het beatpack terecht.",
@@ -200,14 +194,11 @@ window.DAWSCANNER_NL ={
     "Separate tracks · with effects": "Losse sporen · met effecten",
     "Every mixer track solo as its own wav, without any effect. Made by DAWScanner; quick.": "Elk mixerspoor solo als eigen wav, zonder enig effect. Door DAWScanner gemaakt; snel.",
     "Every mixer track solo as its own wav, with all its effects. FL Studio renders each track itself; close FL first.": "Elk mixerspoor solo als eigen wav, met al zijn effecten. FL Studio rendert elk spoor zelf; sluit FL eerst.",
-    "Every mixer track solo as its own wav — raw or with effects. For one project you pick the tracks; for more, every track that plays.": "Elk mixerspoor solo als eigen wav — rauw of met effecten. Bij één project kies je de sporen zelf; bij meer gaat elk spoor dat speelt mee.",
     "Always leave out": "Altijd weglaten",
     "e.g. 1": "bijv. 1",
     "Mixer track numbers, separated by commas — for example 1 if the beat is always on track 1. Counts for every project.": "Nummers van mixersporen, gescheiden door komma's — bijvoorbeeld 1 als de beat altijd op spoor 1 staat. Geldt voor elk project.",
     "(always left out)": "(altijd weggelaten)",
     "Render the tracks of 1 project": "De sporen van 1 project renderen",
-    "FL Studio renders every track solo, project after project; keep FL closed meanwhile.": "FL Studio rendert elk spoor solo, project na project; houd FL ondertussen dicht.",
-    "Every track solo without effects, project after project, in the background.": "Elk spoor solo zonder effecten, project na project, op de achtergrond.",
     "Keep projects from Backup folders and files with “(autosaved …)” out of this list": "Houd projecten uit Backup-mappen en bestanden met “(autosaved …)” uit deze lijst",
     "Autosaves (Backup folders and “(autosaved …)” files) are left out of this list; switch on to see them": "Autosaves (Backup-mappen en “(autosaved …)”-bestanden) staan niet in deze lijst; zet aan om ze te zien",
     "Autosaves are shown; switch off to keep them out of this list": "Autosaves worden getoond; zet uit om ze uit deze lijst te houden",
@@ -237,15 +228,11 @@ window.DAWSCANNER_NL ={
     "FL Studio renders the song itself, with every effect and plugin, exactly as in FL. FL opens and closes by itself; close it first.": "FL Studio rendert het nummer zelf, met alle effecten en plugins, precies zoals in FL. FL opent en sluit vanzelf; sluit het eerst.",
     "Logic · with plugins": "Logic · met plugins",
     "The audio regions through each track's plugins (Audio Units on this Mac), with fader and pan.": "De audioregio's door de plugins van elk spoor (Audio Units op deze Mac), met fader en pan.",
-    "Mixer tracks of one FL project, each rendered solo as its own wav — raw or with effects.": "Mixersporen van één FL-project, elk solo gerenderd als eigen wav — rauw of met effecten.",
     "Every mixer insert as a wet and a dry FLAC, for another DAW or producer.": "Elk mixerinsert als een natte en een droge FLAC, voor een andere DAW of producer.",
     "Tick exactly one FL Studio project": "Vink precies één FL Studio-project aan",
     "Only for Logic projects": "Alleen voor Logic-projecten",
     "Only for FL Studio projects": "Alleen voor FL Studio-projecten",
-    "Each track solo, without effects; done in a few seconds per track.": "Elk spoor solo, zonder effecten; klaar in een paar seconden per spoor.",
     "FL Studio opens and closes by itself for each project; keep it closed meanwhile.": "FL Studio opent en sluit vanzelf per project; houd het ondertussen dicht.",
-    "Every finished render is copied here with a readable name, like “Song - raw.wav”; separate tracks and stems get a folder of their own. Nothing is ever overwritten.": "Elke klare render wordt hierheen gekopieerd met een leesbare naam, zoals “Song - raw.wav”; losse sporen en stems krijgen een eigen map. Er wordt nooit iets overschreven.",
-    "Renders stay in DAWScanner's own folder, where the player finds them. Choose a folder to also get a copy with a readable name.": "Renders blijven in DAWde eigen map van DAWScanner, waar de speler ze vindt. Kies een map om ook een kopie met een leesbare naam te krijgen.",
     "Renders stay in DAWScanner's own folder.": "Renders blijven in DAWde eigen map van DAWScanner.",
     "No projects yet. Scan your folders first.": "Nog geen projecten. Scan eerst je mappen.",
     "no audio": "geen audio",
@@ -257,55 +244,24 @@ window.DAWSCANNER_NL ={
     "with effects": "met effecten",
     "with plugins": "met plugins",
     "as stems": "als stems",
-    "1 project is skipped: this choice does not fit them.": "1 project wordt overgeslagen: deze keuze past er niet bij.",
     "Retry": "Opnieuw",
-    "Sending a project": "Een project versturen",
     "WeTransfer": "WeTransfer",
     "Render studio": "Renderstudio",
-    "1 · Pick a project": "1 · Kies een project",
-    "2 · What you want to render": "2 · Wat je wilt renderen",
     "Separate tracks, solo": "Losse sporen, solo",
     "Many projects at once": "Veel projecten tegelijk",
-    "Queue and results": "Wachtrij en resultaten",
-    "Pick a project": "Kies een project",
-    "What do you want to render?": "Wat wil je renderen?",
-    "Search a project by name…": "Zoek een project op naam…",
-    "Search a project to render": "Zoek een project om te renderen",
-    "Pick a project first.": "Kies eerst een project.",
     "Choose what you want to render.": "Kies wat je wilt renderen.",
     "Mixer tracks": "Mixersporen",
-    "Every project without audio · raw": "Elk project zonder audio · rauw",
-    "The selected projects · raw": "De geselecteerde projecten · rauw",
-    "The selected projects · with effects via FL Studio": "De geselecteerde projecten · met effecten via FL Studio",
-    "These use the search and filters of your project list, or the projects you ticked there. One project at a time, in the background; you can stop whenever you want.": "Deze gebruiken de zoekopdracht en filters van je projectlijst, of de projecten die je daar aanvinkte. Eén project tegelijk, op de achtergrond; je kunt stoppen wanneer je wilt.",
-    "Everything that makes audio from your projects, in one place: the whole song raw or with every effect, separate tracks solo, stems for another DAW, or many projects at once. Your project files never change — DAWScanner always renders from a copy.": "Alles wat audio maakt van je projecten, op één plek: het hele nummer rauw of met alle effecten, losse sporen solo, stems voor een andere DAW, of veel projecten tegelijk. Je projectbestanden veranderen nooit — DAWScanner rendert altijd vanuit een kopie.",
     "Render a whole song, separate tracks solo or stems, raw or with effects — all in one place": "Render een heel nummer, losse sporen solo of stems, rauw of met effecten — alles op één plek",
     "Whole song · raw": "Hele nummer · rauw",
     "Only what was recorded and played: no plugins, no FL effects or EQ, every insert straight to the master. Made by DAWScanner in the background.": "Alleen wat er is opgenomen en gespeeld: geen plugins, geen FL-effecten of EQ, elk insert rechtstreeks naar de master. Door DAWScanner gemaakt, op de achtergrond.",
     "Whole song · with effects": "Hele nummer · met effecten",
-    "FL Studio renders the song itself, with every effect and plugin, exactly as in FL. Close FL first.": "FL Studio rendert het nummer zelf, met alle effecten en plugins, precies zoals in FL. Sluit FL eerst.",
-    "Pick mixer tracks: each one is rendered solo and becomes its own wav, all in one go — raw or with effects.": "Kies mixersporen: elk spoor wordt solo gerenderd en een eigen wav, allemaal in één keer — rauw of met effecten.",
     "Stems for another DAW": "Stems voor een andere DAW",
-    "Every mixer insert as a wet and a dry FLAC, and a Reaper session next to them if you want.": "Elk mixerinsert als een natte en een droge FLAC, en een Reaper-sessie ernaast als je wilt.",
-    "Whole song · with plugins": "Hele nummer · met plugins",
-    "The audio regions through each track's plugins (Audio Units on this Mac) with fader and pan. Logic's own effects are not applied.": "De audioregio's door de plugins van elk spoor (Audio Units op deze Mac) met fader en pan. De eigen effecten van Logic doen niet mee.",
-    "Whole song · without plugins": "Hele nummer · zonder plugins",
-    "Fader and pan, no plugins.": "Fader en pan, geen plugins.",
-    "Every audio region at full level, without plugins, fader or pan.": "Elke audioregio op vol volume, zonder plugins, fader of pan.",
-    "Render the whole song raw": "Het hele nummer rauw renderen",
-    "Render the whole song in FL Studio": "Het hele nummer in FL Studio renderen",
-    "Close FL Studio first; it opens and closes by itself.": "Sluit FL Studio eerst; het opent en sluit vanzelf.",
     "Write the stems": "De stems schrijven",
-    "Render the whole song": "Het hele nummer renderen",
-    "FL Studio renders each track solo, one after the other; keep FL closed meanwhile.": "FL Studio rendert elk spoor solo, het ene na het andere; houd FL ondertussen dicht.",
-    "Stems queued — the queue below shows the progress.": "Stems in de wachtrij — de wachtrij hieronder toont de voortgang.",
-    "No render yet.": "Nog geen render.",
     "No project matches this search.": "Geen project past bij deze zoekopdracht.",
     "Nothing rendered yet in this session. What you start here shows up in this list.": "In deze sessie is nog niets gerenderd. Wat je hier start, verschijnt in deze lijst.",
     "no audio yet": "nog geen audio",
     "Details": "Details",
     "Render studio…": "Renderstudio…",
-    "All render choices for this project on one page": "Alle renderkeuzes voor dit project op één pagina",
     "Open the render studio": "Renderstudio openen",
     "Keys and the command palette": "Toetsen en het opdrachtenpalet",
     "List tools": "Lijstknoppen",
@@ -367,29 +323,21 @@ window.DAWSCANNER_NL ={
     "Scroll left": "Naar links scrollen",
     "Scroll right": "Naar rechts scrollen",
     "Fixed": "Vast",
-    "Projects you picked from the other DAWScanner's library — a list of its own": "Projecten die je uit de bibliotheek van de andere DAWScanner koos — een eigen lijst",
-    "Projects you picked from another DAWScanner's library. They stay in this list — separate from your own projects — until you remove them. Nothing is copied: only the details came over.": "Projecten die je uit de bibliotheek van een andere DAWScanner koos. Ze blijven in deze lijst — los van je eigen projecten — tot je ze weghaalt. Er wordt niets gekopieerd: alleen de gegevens kwamen over.",
     "Browse their library": "Bekijk hun bibliotheek",
     "Browse their library…": "Bekijk hun bibliotheek…",
     "Add selected": "Gekozen toevoegen",
     "Add all": "Alles toevoegen",
-    "Filter their projects…": "Filter hun projecten…",
-    "Filter their library": "Filter hun bibliotheek",
-    "Nothing to show yet. Connect a DAWScanner and press Browse their library.": "Nog niets te zien. Verbind een DAWScanner en druk op Bekijk hun bibliotheek.",
     "Release folder": "Releasemap",
     "Release type": "Releasetype",
     "Artist name": "Artiestennaam",
     "What still has to happen, who has to approve their share…": "Wat er nog moet gebeuren, wie zijn aandeel moet goedkeuren…",
     "No releases planned yet. Tick the boxes in front of the projects in the list, press Release…, or plan one straight from a music album.": "Nog geen releases gepland. Vink in de lijst de vakjes voor de projecten aan en druk op Release…, of plan er een rechtstreeks vanuit een muziekalbum.",
-    "Plan singles, EPs and albums with the tracks you want to put out: finished bounces from your music library and projects that are still in the making. Give each track its phase, note who writes on it and what share they have, and DAWScanner keeps the upload deadline in view. A release can be saved long before anything is exported.": "Plan singles, EP's en albums met de nummers die je wilt uitbrengen: afgewerkte bounces uit je muziekbibliotheek en projecten die nog in de maak zijn. Geef elk nummer zijn fase, leg vast wie eraan meeschrijft en welk aandeel die heeft, en DAWScanner houdt de uploaddeadline in het oog. Een release kun je lang opslaan voordat er iets geëxporteerd is.",
     "+ Track…": "+ Nummer…",
     "Open album": "Album openen",
     "Track taken off the release": "Nummer van de release gehaald",
     "Splits": "Verdeling",
     "+ Writer": "+ Maker",
     "Save splits": "Verdeling opslaan",
-    "Remove this writer from the track": "Deze maker van het nummer halen",
-    "Remove this writer": "Deze maker verwijderen",
     "Take this track off the release? The project and the audio stay where they are.": "Dit nummer van de release halen? Het project en de audio blijven staan.",
     "Take this track off the release; the project and the audio stay": "Dit nummer van de release halen; het project en de audio blijven staan",
     "Add a track to a release": "Een nummer aan een release toevoegen",
@@ -427,8 +375,6 @@ window.DAWSCANNER_NL ={
     "Released": "Uitgebracht",
     "deadline passed": "deadline verstreken",
     "upload today": "vandaag uploaden",
-    "No releases planned yet. Select the finished tracks and press Release…": "Nog geen releases gepland. Selecteer de afgewerkte nummers en druk op Release…",
-    "No releases planned yet. Tick the boxes in front of the finished tracks in the list, then press Release…": "Nog geen releases gepland. Vink in de lijst de vakjes voor de afgewerkte nummers aan en druk daarna op Release…",
     "Tick the boxes in front of the finished tracks in the list — they light up now.": "Vink in de lijst de vakjes voor de afgewerkte nummers aan — ze lichten nu op.",
     "Walk through this page": "Rondleiding op deze pagina",
     "Tick the finished tracks in the list first, then plan them here": "Vink eerst de afgewerkte nummers in de lijst aan en plan ze daarna hier",
@@ -455,11 +401,6 @@ window.DAWSCANNER_NL ={
     "Choose a distributor and a release date, then write the release folder and continue to that distributor": "Kies een distributeur en een releasedatum, schrijf de releasemap en ga daarna door naar die distributeur",
     "Ready EP": "Ready EP",
     "Their library": "Hun bibliotheek",
-    "Sync library": "Bibliotheek synchroniseren",
-    "Search their projects…": "Zoek in hun projecten…",
-    "Search their library": "Zoek in hun bibliotheek",
-    "Sync the index of the connected DAWScanner to see what they have. Only the details come over — no files and no paths.": "Synchroniseer de index van de verbonden DAWScanner om te zien wat zij hebben. Alleen de gegevens komen over — geen bestanden en geen paden.",
-    "No projects with that name on the other DAWScanner.": "Geen projecten met die naam bij de andere DAWScanner.",
     "Insights": "Inzichten",
     "Numbers about your whole library: BPM, folders, labels, missing samples": "Cijfers over je hele bibliotheek: BPM, mappen, labels, ontbrekende samples",
     "What is in your library, how it spreads over BPM and months, which labels and tags you use, and which samples are missing.": "Wat er in je bibliotheek zit, hoe het verdeeld is over BPM en maanden, welke labels en tags je gebruikt en welke samples ontbreken.",
@@ -493,22 +434,16 @@ window.DAWSCANNER_NL ={
     "Which projects use this sample": "Welke projecten dit sample gebruiken",
     "Looking up where this sample is used…": "Opzoeken waar dit sample gebruikt wordt…",
     "Commands": "Opdrachten",
-    "Type a command — view, scan, render, settings…": "Typ een opdracht — weergave, scannen, renderen, instellingen…",
-    "No command with that name.": "Geen opdracht met die naam.",
     "Show all projects": "Toon alle projecten",
     "Show favorites": "Toon favorieten",
     "Show folders": "Toon mappen",
     "Show albums": "Toon albums",
     "Show insights": "Toon inzichten",
     "Show missing samples": "Toon ontbrekende samples",
-    "Show duplicate files": "Toon dubbele bestanden",
     "Show unused audio": "Toon ongebruikte audio",
     "Show audio by length": "Toon audio op lengte",
-    "Show sound search": "Toon klankzoekopdrachten",
-    "Show shared projects": "Toon gedeelde projecten",
     "Show music albums": "Toon muziekalbums",
     "Scan now": "Nu scannen",
-    "Open the render menu": "Open het rendermenu",
     "Start a review": "Start een beoordeling",
     "Open settings": "Open instellingen",
     "Your notes": "Jouw notities",
@@ -537,40 +472,17 @@ window.DAWSCANNER_NL ={
     "Close the render queue": "De renderwachtrij sluiten",
     "Show what is in the queue and what failed": "Toon wat er in de wachtrij staat en wat mislukte",
     "Open the render studio: with the projects you selected, or with every project that has no audio yet": "Open de renderstudio: met de projecten die je aanvinkte, of met elk project dat nog geen audio heeft",
-    "Render the selected projects with the engine": "Render de geselecteerde projecten met de engine",
     "Nothing new to queue — those projects are already waiting.": "Niets nieuws in de wachtrij — die projecten wachten al.",
-    "Connected right now": "Nu verbonden",
     "Change folder…": "Map wijzigen…",
-    "Clear the filter and review everything": "Filter wissen en alles beoordelen",
-    "Checking whether that DAWScanner answers…": "Kijken of die DAWScanner antwoordt…",
     "Loading samples": "Samples laden",
     "Next track": "Volgend nummer",
-    "Make the zip if needed and open WeTransfer in your browser": "Maakt zo nodig de zip en opent WeTransfer in je browser",
     "Your files stay yours": "Je bestanden blijven van jou",
-    "Sharing without a cloud": "Samen delen zonder cloud",
     "Connected": "Verbonden",
     "Send to…": "Stuur naar…",
-    "Make the zip and open WeTransfer in your browser; drag it in there.": "Maakt de zip en opent WeTransfer in je browser; sleep hem erin.",
     "Music album": "Muziekalbum",
-    "Put the same songs in one of your own albums.": "Zet dezelfde nummers in een van je eigen albums.",
     "Shared album": "Gedeeld album",
-    "Open an album another producer sent you.": "Open een album dat een andere producer je stuurde.",
-    "Added to the album.": "Aan het album toegevoegd.",
-    "This album has no songs yet.": "Dit album heeft nog geen nummers.",
-    "WeTransfer is open in your browser — drag the zip in there.": "WeTransfer staat open in je browser — sleep de zip erin.",
-    "There is nothing to zip for this one.": "Hier valt niets te zippen.",
     "In the zip": "In de zip",
-    "Samples the index found": "Samples die de index vond",
-    "Render first": "Eerst renderen",
-    "Render ready — it goes along in the zip.": "Render klaar — hij gaat mee in de zip.",
-    "Starting the engine…": "De engine starten…",
-    "The render did not finish in time.": "De render was niet op tijd klaar.",
-    "The render is not ticked: the receiver then hears the project without your effects.": "De render staat niet aangevinkt: de ontvanger hoort het project dan zonder je effecten.",
-    "No render yet, so the receiver hears the raw project: effects like AutoTune only run where they are installed.": "Nog geen render, dus de ontvanger hoort het kale project: effecten als AutoTune draaien alleen waar ze geïnstalleerd zijn.",
-    "Freeze or bounce that track in your DAW, or render it here: the sound then sits in the audio and needs no plugins.": "Freeze of bounce dat spoor in je DAW, of render het hier: dan zit het geluid in de audio en zijn er geen plugins nodig.",
     "Export folder…": "Exportmap…",
-    "Search received projects": "Ontvangen projecten zoeken",
-    "Search received projects…": "Ontvangen projecten zoeken…",
     "Group by": "Groepeer op",
     "Nothing": "Niets",
     "Month": "Maand",
@@ -580,28 +492,21 @@ window.DAWSCANNER_NL ={
     "Rows": "Rijen",
     "Cards": "Kaarten",
     "Compact": "Compact",
-    "One project per row": "Eén project per regel",
-    "Cards in a grid": "Kaarten in een raster",
     "A compact list": "Een compacte lijst",
     "FL Studio projects": "FL Studio-projecten",
     "Logic projects": "Logic-projecten",
     "Newest first": "Nieuwste eerst",
-    "Name A–Z": "Naam A–Z",
-    "Sender A–Z": "Afzender A–Z",
     "New": "Nieuw",
     "With a note": "Met een notitie",
     "Only FL": "Alleen FL",
     "Only Logic": "Alleen Logic",
     "Versions": "Versies",
     "Release…": "Release…",
-    "Name this release": "Geef deze release een naam",
     "Smaller cards": "Kleinere kaarten",
-    "Clear the sender filter": "Filter op afzender wissen",
     "From": "Van",
     "Date": "Datum",
     "Unopened": "Ongeopend",
     "Reveal": "Toon in map",
-    "Choose a label": "Kies een label",
     "No folder": "Geen map",
     "No date": "Geen datum",
     "Let them change the tracklist": "Laat hen de tracklist aanpassen",
@@ -618,57 +523,20 @@ window.DAWSCANNER_NL ={
     "This is not an album yet. Add a song to an album with ＋, or make a new album from the whole pack. The sender sent it listen-only, so its tracklist stays exactly as it arrived.": "Dit is nog geen album. Zet een song met ＋ in een album, of maak van het hele pakket een nieuw album. De afzender stuurde het als luisteren-alleen, dus de tracklist blijft precies zoals hij aankwam.",
     "They can change the tracklist of the music you send.": "Zij kunnen de tracklist aanpassen van de muziek die je stuurt.",
     "The music you send is listen-only for them.": "De muziek die je stuurt is voor hen luisteren-alleen.",
-    "Connect & send": "Verbinden en sturen",
-    "Just make the zip": "Maak alleen de zip",
-    "the connected DAWScanner": "de verbonden DAWScanner",
-    "Paste the code you got": "Plak de code die je kreeg",
     "Saving…": "Bewaren…",
-    "Paste the code from the other producer first.": "Plak eerst de code van de andere producer.",
-    "Codes you save stay here: next time connecting is one click.": "Codes die je bewaart blijven hier staan: de volgende keer is verbinden één klik.",
-    "Share live": "Live delen",
     "Sharing…": "Delen…",
-    "Live listening": "Live luisteren",
-    "No zip: the other side streams this render while DAWScanner is open.": "Geen zip: de andere kant streamt deze render zolang DAWScanner openstaat.",
-    "No render next to it: the other side listens to the samples the index found (up to 24).": "Geen render ernaast: de andere kant luistert naar de samples die de index vond (maximaal 24).",
-    "Nothing to listen to: no render next to this project and no samples the index still has.": "Niets te beluisteren: geen render naast dit project en geen samples die de index nog heeft.",
-    "Let the connected producer listen to this project live, without a zip": "Laat de verbonden producer dit project live horen, zonder zip",
-    "Could not play that track. Is DAWScanner still open there, and reachable?": "Kon dat nummer niet afspelen. Staat DAWScanner daar nog open, en bereikbaar?",
-    "The browser would not start playback.": "De browser wilde niet starten met afspelen.",
-    "Stop sharing this project": "Dit project niet meer live delen",
-    "Connected to": "Verbonden met",
-    "Code from the other producer": "Code van de andere producer",
     "Connect": "Verbinden",
     "Connecting…": "Verbinden…",
-    "Copy code": "Code kopiëren",
     "Forget": "Vergeten",
-    "Paste the code from the other producer.": "Plak de code van de andere producer.",
-    "Code copied. Send it to the other producer.": "Code gekopieerd. Stuur hem naar de andere producer.",
-    "Could not copy the code; select it and copy it yourself.": "De code kon niet worden gekopieerd; selecteer hem en kopieer hem zelf.",
-    "Connection forgotten.": "Verbinding vergeten.",
-    "That is not a DAWScanner code (it looks like 100.x.x.x:8791:abc123).": "Dat is geen DAWScanner-code (hij ziet eruit als 100.x.x.x:8791:abc123).",
-    "That is not a DAWScanner code (the address is missing or invalid).": "Dat is geen DAWScanner-code (het adres ontbreekt of klopt niet).",
-    "That is not a DAWScanner code (the port is missing).": "Dat is geen DAWScanner-code (de poort ontbreekt).",
-    "That is not a DAWScanner code (the key is missing or too short).": "Dat is geen DAWScanner-code (de sleutel ontbreekt of is te kort).",
-    "That is not a valid address.": "Dat is geen geldig adres.",
-    "That port number is not valid.": "Dat poortnummer klopt niet.",
-    "this DAWScanner does not accept that code": "deze DAWScanner accepteert die code niet",
-    "that zip is empty": "die zip is leeg",
-    "that zip is not on this disk (any more)": "die zip staat niet meer op deze schijf",
-    "the other DAWScanner did not answer in time": "de andere DAWScanner antwoordde niet op tijd",
     "Shared projects": "Gedeelde projecten",
     "Share & receive": "Delen & ontvangen",
-    "Send & receive": "Versturen & ontvangen",
     "Received": "Ontvangen",
     "Sent": "Verzonden",
     "Send": "Versturen",
-    "Projects you received from others and the zips you made to send": "Projecten die je van anderen ontving en de zips die je zelf klaarmaakte om te versturen",
-    "Open the folder where the zips you made are kept": "Open de map met de zips die je hebt gemaakt",
-    "Open a project someone sent you as a DAWScanner zip (for example through WeTransfer)": "Open een project dat iemand je stuurde als DAWScanner-zip (bijvoorbeeld via WeTransfer)",
     "DAWScanner finds every FL Studio and Logic project on your disks and puts them in one place: listen, judge, clean up, plan and send. This tour walks past every page and shows what each one is for. Skip ahead whenever you like; you can take it again from Settings.": "DAWScanner vindt elk FL Studio- en Logic-project op je schijven en zet ze op één plek: luisteren, beoordelen, opruimen, plannen en versturen. Deze rondleiding loopt langs elke pagina en laat zien waar hij voor is. Sla gerust over wat je al kent; je kunt hem opnieuw starten via Instellingen.",
     "(always visible)": "(altijd zichtbaar)",
     "(English or Nederlands), themes, and": "(Engels of Nederlands), thema's en",
     "(for zips)": "(voor zips)",
-    "(headphones!)": "(koptelefoon!)",
     "(in projects you share)": "(in projecten die je deelt)",
     "(none next to this project)": "(geen naast dit project)",
     "(optional)": "(optioneel)",
@@ -682,11 +550,9 @@ window.DAWSCANNER_NL ={
     "A backup keeps your reviews, favorites, renders and labels, tied to each project's path. After restoring, everything counts again, also after a new scan.": "Een back-up bewaart je beoordelingen, favorieten, renders en labels, gekoppeld aan het pad van elk project. Na het terugzetten telt alles weer, ook na een nieuwe scan.",
     "A copy is made once a week": "Er wordt eens per week een kopie gemaakt",
     "A list is your own selection next to the automatic collections: a project can sit in several lists, and nothing on disk changes.": "Een lijst is je eigen selectie naast de automatische collecties: een project kan in meerdere lijsten staan en er verandert niets op schijf.",
-    "A new track": "Een nieuw spoor",
     "A note for the receiver (optional)": "Een bericht voor de ontvanger (optioneel)",
     "A render is there and no samples are missing, but it has no label yet.": "Er is een render en er ontbreken geen samples, maar het heeft nog geen label.",
     "A scan is already running.": "Er loopt al een scan.",
-    "A session is a timeline of its own: a beat — or a whole FL Studio or Logic project, split into tracks — with tracks you record on. People in your Studio can join and work on it at the same time, even without FL Studio or Logic.": "Een sessie is een eigen tijdlijn: een beat — of een heel FL Studio- of Logic-project, opgesplitst in sporen — met sporen waarop je opneemt. Mensen in je Studio kunnen meedoen en er tegelijk aan werken, ook zonder FL Studio of Logic.",
     "Accent glow along edges, buttons and the active row.": "Een gloed in de accentkleur langs randen, knoppen en de actieve rij.",
     "Access": "Toegang",
     "Access confirmed — settings saved.": "Toegang bevestigd — instellingen bewaard.",
@@ -696,18 +562,14 @@ window.DAWSCANNER_NL ={
     "Add the folder with your samples under Settings › Sample libraries, or use Fix samples.": "Voeg de map met je samples toe onder Instellingen › Samplebibliotheken, of gebruik Samples herstellen.",
     "Add this project to a list": "Dit project aan een lijst toevoegen",
     "Add to list…": "Aan lijst toevoegen…",
-    "Add to phone…": "Naar telefoon…",
-    "Added to your Studio.": "Toegevoegd aan je Studio.",
     "Adjust your search or filters.": "Pas je zoekopdracht of filters aan.",
     "After saving, the scan starts by itself. Deleted or moved projects disappear from the index; an unmounted or empty share, or a scan with read errors, wipes nothing and leaves the existing index alone.": "Na het bewaren start de scan vanzelf. Verwijderde of verplaatste projecten verdwijnen uit de index; een niet-gekoppelde of lege share, of een scan met leesfouten, wist niets en laat de bestaande index met rust.",
-    "Agreed price, deadline…": "Afgesproken prijs, deadline…",
     "Album mode": "Albummodus",
     "Albums": "Albums",
     "All": "Alles",
     "All bands and gain back to zero": "Alle banden en gain terug naar nul",
     "All keyboard shortcuts (?)": "Alle sneltoetsen (?)",
     "All projects": "Alle projecten",
-    "Allow the microphone to see device names": "Sta de microfoon toe om de namen van apparaten te zien",
     "Amount": "Hoeveelheid",
     "Analysis started — your projects are read in the background.": "Analyse gestart — je projecten worden op de achtergrond gelezen.",
     "Analyze": "Analyseren",
@@ -728,14 +590,11 @@ window.DAWSCANNER_NL ={
     "Audio clips that are on the timeline in no arrangement at all. They go to a temporary trash folder first, so you can listen to them and put them back.": "Audioclips die in geen enkel arrangement op de tijdlijn staan. Ze gaan eerst naar een tijdelijke prullenbakmap, zodat je ze kunt beluisteren en terugzetten.",
     "Audio file": "Audiobestand",
     "Audio files": "Audiobestanden",
-    "Audio in & out": "Audio in & uit",
     "Autosaves (Backup folders and “(autosaved …)” files) are left out of the list; switch on to see them": "Autosaves (Backup-mappen en bestanden met “(autosaved …)”) blijven uit de lijst; zet aan om ze te zien",
     "Autosaves are shown; switch off to keep them out of the list": "Autosaves worden getoond; zet uit om ze uit de lijst te houden",
     "B has to come after A — set a later point first.": "B moet na A komen — kies eerst een later punt.",
     "Back": "Terug",
     "Back to 1× and clear the saved speed": "Terug naar 1× en de bewaarde snelheid wissen",
-    "Back to all projects": "Terug naar alle projecten",
-    "Back to the library (Esc)": "Terug naar de bibliotheek (Esc)",
     "Back to the start": "Terug naar het begin",
     "Back up now": "Nu een back-up maken",
     "Back-up downloaded.": "Back-up gedownload.",
@@ -765,7 +624,6 @@ window.DAWSCANNER_NL ={
     "Choose folders": "Mappen kiezen",
     "Choose folder…": "Kies een map…",
     "Choose or make a theme": "Kies of maak een thema",
-    "Choose the microphone / audio interface and where you hear it": "Kies de microfoon of audio-interface en waar je het hoort",
     "Choose this folder": "Deze map kiezen",
     "Choose your project folder first": "Kies eerst je projectmap",
     "Choose your project folder via File manager… or type the path.": "Kies je projectmap via Bestandsbeheer… of typ het pad.",
@@ -782,10 +640,8 @@ window.DAWSCANNER_NL ={
     "Click the ★ in front of a project to keep it here.": "Klik op de ★ voor een project om het hier te bewaren.",
     "Close": "Sluiten",
     "Close (Esc)": "Sluiten (Esc)",
-    "Close a panel, then the session": "Eerst een paneel sluiten, dan de sessie",
     "Close the panel or player": "Het paneel of de speler sluiten",
     "Close the review": "Het beoordelen sluiten",
-    "Code copied — send it to someone you trust.": "Code gekopieerd — stuur hem naar iemand die je vertrouwt.",
     "Collapse all": "Alles inklappen",
     "Collections": "Collecties",
     "Collections, lists, categories, plugins and BPM": "Collecties, lijsten, categorieën, plugins en BPM",
@@ -803,39 +659,26 @@ window.DAWSCANNER_NL ={
     "Copy the path": "Pad kopiëren",
     "Show this project in Finder or Explorer": "Dit project tonen in Finder of Verkenner",
     "the project is no longer at this location": "het project staat niet meer op deze plek",
-    "Copy the path of the zip": "Het pad van de zip kopiëren",
     "Copying failed.": "Kopiëren mislukt.",
     "Copying…": "Kopiëren…",
     "Could not play the audio.": "De audio kon niet worden afgespeeld.",
-    "Create a label first.": "Maak eerst een label.",
     "Create list": "Lijst maken",
     "Dark": "Donker",
     "Dark or light": "Donker of licht",
     "Daylight": "Daglicht",
     "Decide later": "Later beslissen",
-    "Default microphone": "Standaardmicrofoon",
     "Delay": "Delay",
     "Delete": "Verwijderen",
     "Delete all": "Alles verwijderen",
     "Delete this list": "Deze lijst verwijderen",
-    "Delete this session and its recordings for everyone?": "Deze sessie en de opnames voor iedereen verwijderen?",
-    "Delete this session for everyone": "Deze sessie voor iedereen verwijderen",
     "Delete?": "Verwijderen?",
     "Disk reconnected.": "Schijf opnieuw verbonden.",
     "Done": "Klaar",
     "Done. Click Next for the next track.": "Klaar. Klik op Volgende voor het volgende nummer.",
     "Double-click": "Dubbelklik",
-    "Download all cards as a .vcf file": "Alle kaarten downloaden als .vcf-bestand",
-    "Download the project with its samples into your library": "Het project met samples naar je bibliotheek halen",
-    "Download this card as a .vcf for your phone": "Deze kaart downloaden als .vcf voor je telefoon",
-    "Select (V): drag clips, drag edges to trim. Blade (B): click a clip to cut there. Playhead (H): click or drag the timeline. ⌘/Ctrl+X cut · ⌘/Ctrl+C copy · ⌘/Ctrl+V paste · ⌘/Ctrl+D duplicate · S split at the playhead · Delete removes. Use headphones when you record.": "Selecteren (V): sleep clips, sleep randen om in te korten. Mesje (B): klik op een clip om daar te knippen. Afspeelkop (H): klik of sleep in de tijdlijn. ⌘/Ctrl+X knippen · ⌘/Ctrl+C kopiëren · ⌘/Ctrl+V plakken · ⌘/Ctrl+D dupliceren · S splitsen op de afspeelkop · Delete verwijdert. Gebruik een koptelefoon bij het opnemen.",
-    "Timeline tool": "Tijdlijn-gereedschap",
     "Select": "Selecteren",
-    "Select: move clips and trim their edges (V)": "Selecteren: clips verplaatsen en randen inkorten (V)",
     "Blade": "Mesje",
-    "Blade: click a clip to cut it there (B)": "Mesje: klik op een clip om daar te knippen (B)",
     "Playhead": "Afspeelkop",
-    "Playhead: click or drag the timeline to move the red line (H)": "Afspeelkop: klik of sleep in de tijdlijn om de rode lijn te verplaatsen (H)",
     "Drag a project or a whole folder onto a label to categorise it. The colour shows up in the list, on the folder page and in the detail panel.": "Sleep een project of een hele map op een label om het in te delen. De kleur zie je in de lijst, op de mappenpagina en in het detailpaneel.",
     "Drag here to clear the label · click to show unjudged projects": "Sleep hierheen om het label weg te halen · klik voor projecten zonder oordeel",
     "Drag the slider to the left to see shorter files.": "Schuif naar links om kortere bestanden te zien.",
@@ -847,7 +690,6 @@ window.DAWSCANNER_NL ={
     "e.g. Puma": "bijv. Puma",
     "Edit labels": "Labels bewerken",
     "Effects": "Effecten",
-    "Effects: EQ, compressor, reverb, delay": "Effecten: EQ, compressor, reverb, delay",
     "Email": "E-mail",
     "Empty the trash": "Prullenbak legen",
     "English": "English",
@@ -858,21 +700,16 @@ window.DAWSCANNER_NL ={
     "Error": "Fout",
     "Esc": "Esc",
     "Every audio clip in your projects is on the timeline, or is used elsewhere in your index.": "Elke audioclip in je projecten staat op de tijdlijn, of wordt elders in je index gebruikt.",
-    "Every audio region at full level, without faders or pan": "Elke audioregio op vol volume, zonder faders of pan",
-    "Every change is saved at once by whoever hosts the session": "Elke wijziging wordt meteen bewaard door wie de sessie host",
     "Every FL project in this list already has audio.": "Elk FL-project in deze lijst heeft al audio.",
     "Every FL Studio and Logic project DAWScanner found": "Elk FL Studio- en Logic-project dat DAWScanner vond",
-    "Every mixer insert becomes a track (with its effects) — record and arrange on it, also with people who do not have FL Studio": "Elke mixer-insert wordt een spoor (met zijn effecten) — neem erop op en arrangeer, ook met mensen die geen FL Studio hebben",
     "Every mp3 and wav file that was found.": "Elk mp3- en wav-bestand dat gevonden is.",
     "Every mp3 and wav, longest first — finished tracks and bounces": "Elke mp3 en wav, langste eerst — afgemaakte nummers en bounces",
     "Every project finds all of its samples.": "Elk project vindt al zijn samples.",
-    "Every project folder is an album.": "Elke projectmap is een album.",
     "Every sample that your projects use was found.": "Elke sample die je projecten gebruiken is gevonden.",
     "Every sample was found.": "Elke sample is gevonden.",
     "Everywhere": "Overal",
     "Expand all": "Alles uitklappen",
     "Export folder": "Exportmap",
-    "Export stems": "Stems exporteren",
     "Extra folders with samples, so missing samples are recognised. Basename matching.": "Extra mappen met samples, zodat ontbrekende samples herkend worden. Op bestandsnaam.",
     "Extra low end under 100 Hz": "Extra laag onder 100 Hz",
     "Faders, pans and chains come from the project file. This FL version does not save which insert each channel plays through, so the chains are shown but not applied.": "Faders, pans en ketens komen uit het projectbestand. Deze FL-versie bewaart niet via welke insert elk kanaal speelt, dus de ketens worden getoond maar niet toegepast.",
@@ -899,14 +736,12 @@ window.DAWSCANNER_NL ={
     "Folder picker of your desktop (macOS Finder, Linux zenity/kdialog)": "Mappenkiezer van je bureaublad (macOS Finder, Linux zenity/kdialog)",
     "Folders": "Mappen",
     "Folders by size": "Mappen op grootte",
-    "From people in your Studio": "Van mensen in je Studio",
     "From your computer…": "Van je computer…",
     "Full Disk Access is open — add DAWScanner with + if it is not in the list.": "Volledige schijftoegang is open — voeg DAWScanner toe met + als hij er niet bij staat.",
     "FX": "FX",
     "Gain": "Gain",
     "Get": "Ophalen",
     "Getting…": "Ophalen…",
-    "Give every card a name.": "Geef elke kaart een naam.",
     "Give the label with that number": "Geef het label met dat nummer",
     "Give the list a name.": "Geef de lijst een naam.",
     "Glass": "Glas",
@@ -921,7 +756,6 @@ window.DAWSCANNER_NL ={
     "Group per project": "Groeperen per project",
     "Group the list per category, with a header you can fold open or shut": "Groepeer de lijst per categorie, met een kop die je kunt open- en dichtklappen",
     "Heads-up": "Let op",
-    "Hear myself while recording": "Mezelf horen tijdens het opnemen",
     "Hide": "Verbergen",
     "Hide autosaves": "Autosaves verbergen",
     "High": "Hoog",
@@ -935,14 +769,10 @@ window.DAWSCANNER_NL ={
     "Index:": "Index:",
     "Indexing…": "Bezig met indexeren…",
     "Input": "Ingang",
-    "Input (microphone or interface)": "Ingang (microfoon of interface)",
-    "Input level": "Ingangsniveau",
     "Insert": "Insert",
     "Insert every channel plays through": "Insert waar elk kanaal doorheen speelt",
     "Join": "Meedoen",
     "Keep projects from Backup folders and files with “(autosaved …)” out of the list": "Houd projecten uit Backup-mappen en bestanden met “(autosaved …)” uit de lijst",
-    "Keep the people you send projects to here, and hand a card to your phone's address book.": "Bewaar hier de mensen naar wie je projecten stuurt, en zet een kaart in het adresboek van je telefoon.",
-    "Keep this version and go on in a copy": "Deze versie bewaren en verder in een kopie",
     "Key": "Toonsoort",
     "Keyboard shortcuts": "Sneltoetsen",
     "Label": "Label",
@@ -955,7 +785,6 @@ window.DAWSCANNER_NL ={
     "Language": "Taal",
     "Largest first": "Grootste eerst",
     "Last scan": "Laatste scan",
-    "Latency fix": "Vertraging corrigeren",
     "Left alone:": "Met rust gelaten:",
     "Length": "Lengte",
     "Library": "Bibliotheek",
@@ -977,7 +806,6 @@ window.DAWSCANNER_NL ={
     "Lists": "Lijsten",
     "Lists & filters": "Lijsten & filters",
     "live": "live",
-    "Load a beat": "Een beat laden",
     "Loading folders…": "Mappen laden…",
     "Loading projects…": "Projecten laden…",
     "Loading the FL timeline…": "De FL-tijdlijn laden…",
@@ -1000,12 +828,9 @@ window.DAWSCANNER_NL ={
     "Maintenance": "Onderhoud",
     "Make a backup": "Een back-up maken",
     "Make a new list": "Een nieuwe lijst maken",
-    "Make audio for every FL Studio and Logic project in this list that has none yet": "Maak audio voor elk FL Studio- en Logic-project in deze lijst dat er nog geen heeft",
     "Make the zip if needed, open WeTransfer in your browser and show the zip in the Finder": "Maakt zo nodig de zip, opent WeTransfer in je browser en laat de zip zien in de Finder",
-    "Make together": "Samen maken",
     "Make your own": "Maak je eigen",
     "Make ZIP": "ZIP maken",
-    "Makes every code you handed out stop working": "Zorgt dat elke code die je uitdeelde niet meer werkt",
     "Manage labels": "Labels beheren",
     "Many samples, no render": "Veel samples, geen render",
     "Mark as favorite": "Als favoriet markeren",
@@ -1033,7 +858,6 @@ window.DAWSCANNER_NL ={
     "Missing samples": "Ontbrekende samples",
     "Missing samples only": "Alleen ontbrekende samples",
     "Missing samples…": "Ontbrekende samples…",
-    "Mix the audio regions with each track's fader and pan from Logic, and keep the result as its render. Logic's own effects are not applied.": "Mix de audioregio's met de fader en pan van elk spoor uit Logic, en bewaar het resultaat als render. Logic's eigen effecten worden niet toegepast.",
     "Mixer from the project": "Mixer uit het project",
     "Modified": "Gewijzigd",
     "Move": "Verplaatsen",
@@ -1050,8 +874,6 @@ window.DAWSCANNER_NL ={
     "Neon": "Neon",
     "Network shares": "Netwerkshares",
     "Never opened": "Nooit geopend",
-    "New code": "Nieuwe code",
-    "New code made. Old codes no longer work.": "Nieuwe code gemaakt. Oude codes werken niet meer.",
     "New hits show up here right away — you do not have to wait for the scan to finish.": "Nieuwe vondsten verschijnen hier meteen — je hoeft niet te wachten tot de scan klaar is.",
     "new in the list": "nieuw in de lijst",
     "New list": "Nieuwe lijst",
@@ -1062,10 +884,8 @@ window.DAWSCANNER_NL ={
     "No access": "Geen toegang",
     "No albums found": "Geen albums gevonden",
     "No albums yet": "Nog geen albums",
-    "No audio file matches (scan your sample folders in Settings).": "Geen audiobestand gevonden (scan je samplemappen via Instellingen).",
     "No audio scanned yet": "Nog geen audio gescand",
     "No automatic copy is made": "Er wordt geen automatische kopie gemaakt",
-    "No cards yet. Add one for the people you send projects to.": "Nog geen kaarten. Voeg er een toe voor de mensen naar wie je projecten stuurt.",
     "No categories yet": "Nog geen categorieën",
     "No category": "Geen categorie",
     "No channel has a sample the player can load. The player cannot make synths and VSTs sound.": "Geen enkel kanaal heeft een sample die de speler kan laden. Synths en VST's kan de speler niet laten klinken.",
@@ -1078,27 +898,19 @@ window.DAWSCANNER_NL ={
     "No folders yet": "Nog geen mappen",
     "No lists yet": "Nog geen lijsten",
     "no longer on disk": "niet meer op schijf",
-    "No longer shared in your Studio.": "Niet meer gedeeld in je Studio.",
     "No missing files match this filter.": "Geen ontbrekende bestanden voor dit filter.",
     "No playable notes or clips in this project.": "Geen afspeelbare noten of clips in dit project.",
     "No plugins found": "Geen plugins gevonden",
     "No plugins recognised.": "Geen plugins herkend.",
     "No plugins yet": "Nog geen plugins",
     "No project folders yet": "Nog geen projectmappen",
-    "No project with a render matches.": "Geen project met een render gevonden.",
     "No projects found": "Geen projecten gevonden",
-    "No render available": "Geen render beschikbaar",
     "No render next to this project.": "Geen render naast dit project.",
     "No render (.wav/.mp3) next to this project.": "Geen render (.wav/.mp3) naast dit project.",
     "No render found next to this project (.wav/.mp3).": "Geen render gevonden naast dit project (.wav/.mp3).",
-    "No render yet — Logic ▸ plays the project itself": "Nog geen render — Logic ▸ speelt het project zelf",
     "No results": "Geen resultaten",
     "No samples in this project.": "Geen samples in dit project.",
-    "No sessions yet.": "Nog geen sessies.",
-    "No shared sessions right now.": "Nu geen gedeelde sessies.",
     "No subfolders.": "Geen submappen.",
-    "No tracks yet — add one below.": "Nog geen sporen — voeg er hieronder een toe.",
-    "Nobody yet. Paste a code someone gave you.": "Nog niemand. Plak een code die iemand je gaf.",
     "None": "Geen",
     "Normal": "Normaal",
     "Not a folder": "Geen map",
@@ -1113,26 +925,18 @@ window.DAWSCANNER_NL ={
     "Nothing missing": "Niets ontbreekt",
     "Nothing playing yet": "Er speelt nog niets",
     "Nothing selected": "Niets geselecteerd",
-    "Nothing shared yet.": "Nog niets gedeeld.",
     "Nothing to clean up": "Niets op te ruimen",
     "Number of EQ bands": "Aantal EQ-banden",
     "On": "Aan",
     "One random FL Studio or Logic project at a time. Turn the mode on and be surprised.": "Eén willekeurig FL Studio- of Logic-project tegelijk. Zet hem aan en laat je verrassen.",
     "Only files inside the project folder, that no other project in your index uses, can be moved. Autosaves stay out of the analysis, and the note above tells you how many files were left alone because they are shared or sit outside the project folder.": "Alleen bestanden in de projectmap die geen ander project in je index gebruikt, kunnen worden verplaatst. Autosaves blijven buiten de analyse, en de notitie hierboven zegt hoeveel bestanden met rust gelaten zijn omdat ze gedeeld worden of buiten de projectmap staan.",
     "Open": "Openen",
-    "Open a .scannersession file you saved or got from someone": "Open een .scannersession-bestand dat je bewaarde of van iemand kreeg",
-    "Open details": "Details openen",
     "Open in FL Studio": "Openen in FL Studio",
-    "Open in Logic Pro": "Openen in Logic Pro",
     "Open in FL Studio or play the preview": "Openen in FL Studio of de preview afspelen",
-    "Open session file…": "Sessiebestand openen…",
     "Open Sound settings": "Geluidsinstellingen openen",
     "Open the details": "De details openen",
-    "Open the project in FL Studio": "Het project openen in FL Studio",
     "Open the folder containing the zip": "De map met de zip openen",
-    "Open the project in Logic Pro": "Het project openen in Logic Pro",
     "Open this project in FL Studio": "Dit project openen in FL Studio",
-    "Open this project in Logic Pro": "Dit project openen in Logic Pro",
     "Opened": "Geopend",
     "Opened before, but the last time was more than half a year ago.": "Eerder geopend, maar de laatste keer is meer dan een half jaar geleden.",
     "Opening projects…": "Projecten openen…",
@@ -1147,7 +951,6 @@ window.DAWSCANNER_NL ={
     "Own theme": "Eigen thema",
     "Pan": "Pan",
     "Paper": "Papier",
-    "Paste someone's Studio code (SCN1-…)": "Plak iemands Studio-code (SCN1-…)",
     "Path": "Pad",
     "Path copied.": "Pad gekopieerd.",
     "Path mappings": "Padkoppelingen",
@@ -1165,13 +968,8 @@ window.DAWSCANNER_NL ={
     "Play": "Afspelen",
     "Play / pause": "Afspelen / pauze",
     "Play / stop": "Afspelen / stoppen",
-    "Play / stop (space)": "Afspelen / stoppen (spatie)",
-    "Play the project itself: its arrangement, track by track (FL Studio not needed)": "Speel het project zelf: het arrangement, spoor voor spoor (FL Studio niet nodig)",
-    "Play the project itself: its arrangement, track by track (Logic not needed)": "Speel het project zelf: het arrangement, spoor voor spoor (Logic niet nodig)",
-    "Play the project offline with its mixer, effects and VST3 plugins, and keep the result as its render": "Speel het project offline af met mixer, effecten en VST3-plugins, en bewaar het resultaat als render",
     "Play the project's timeline": "De tijdlijn van het project afspelen",
     "Play the render": "De render afspelen",
-    "Play the render (the audio file next to the project)": "De render afspelen (het audiobestand naast het project)",
     "Splits saved": "Splits opgeslagen",
     "Release saved to the agenda": "Release opgeslagen in de agenda",
     "Release removed from the agenda": "Release uit de agenda gehaald",
@@ -1188,9 +986,7 @@ window.DAWSCANNER_NL ={
     "Position": "Positie",
     "Potential": "Potentie",
     "PPQ": "PPQ",
-    "Press ⌘/Ctrl+C to copy the selected code.": "Druk op ⌘/Ctrl+C om de geselecteerde code te kopiëren.",
     "Preview": "Preview",
-    "Producer, mixer…": "Producer, mixer…",
     "Project": "Project",
     "Project always stays visible; the star and the play button keep their fixed spot. In a narrow window the app hides Plugins, Category, Size and Changed by itself, even when they are ticked here.": "Project blijft altijd zichtbaar; de ster en de afspeelknop houden hun vaste plek. In een smal venster verbergt de app Plugins, Categorie, Grootte en Gewijzigd vanzelf, ook als ze hier aangevinkt zijn.",
     "Project details": "Projectdetails",
@@ -1207,13 +1003,11 @@ window.DAWSCANNER_NL ={
     "Projects you starred": "Projecten met een ster",
     "Put": "Terugzetten",
     "Put an earlier backup back": "Een eerdere back-up terugzetten",
-    "Put it on": "Zet het op",
     "Quick": "Snel",
     "Quiet for half a year": "Een half jaar stil",
     "Ratio": "Ratio",
     "Read every FL Studio project and look for audio clips that are not placed": "Lees elk FL Studio-project en zoek audioclips die nergens geplaatst zijn",
     "Read the length of mp3 and wav files in your project folders": "Lees de lengte van mp3- en wav-bestanden in je projectmappen",
-    "Read your folders and look for names that start with ?": "Lees je mappen en zoek namen die met ? beginnen",
     "Read-only": "Alleen-lezen",
     "Readable": "Leesbaar",
     "Reading every project and comparing the arrangements — the list below stays usable.": "Elk project wordt gelezen en de arrangementen vergeleken — de lijst hieronder blijft bruikbaar.",
@@ -1223,34 +1017,23 @@ window.DAWSCANNER_NL ={
     "Recently changed": "Recent gewijzigd",
     "Reconnect": "Opnieuw verbinden",
     "Reconnecting failed.": "Opnieuw verbinden mislukt.",
-    "Record and arrange on a beat, alone or with others": "Opnemen en arrangeren op een beat, alleen of met anderen",
-    "Record on the armed track": "Opnemen op het gekozen spoor",
-    "Record on the armed track (R)": "Opnemen op het gekozen spoor (R)",
-    "Record on this track": "Op dit spoor opnemen",
     "Recordings": "Opnames",
     "Reload": "Opnieuw laden",
     "Remove": "Weghalen",
     "Remove filter": "Filter weghalen",
     "Remove from favorites (F)": "Uit favorieten halen (F)",
-    "Remove from your Studio": "Uit je Studio halen",
     "Remove the label": "Het label weghalen",
-    "Remove the selected clip": "De gekozen clip verwijderen",
-    "Remove this card": "Deze kaart verwijderen",
     "Remove this theme": "Dit thema verwijderen",
-    "Remove this track and its clips": "Dit spoor en de clips erop verwijderen",
     "Rename, add or remove labels": "Labels hernoemen, toevoegen of verwijderen",
     "Render": "Render",
     "Render again": "Opnieuw renderen",
     "Render audio": "Audio renderen",
-    "Render every FL Studio project in this list that has no audio yet?": "Elk FL Studio-project in deze lijst zonder audio renderen?",
-    "Render projects without audio": "Projecten zonder audio renderen",
     "Render unlinked.": "Render ontkoppeld.",
     "Rendered with the project's mixer, effects and plugins": "Gerenderd met de mixer, effecten en plugins van het project",
     "Rendering started — you can keep working.": "Renderen gestart — je kunt gewoon doorwerken.",
     "Rendering…": "Renderen…",
     "Repeat off.": "Herhalen uit.",
     "Repeat the part between A and B": "Het stuk tussen A en B herhalen",
-    "Reset effects": "Effecten terugzetten",
     "Reset the speed": "De snelheid terugzetten",
     "Reset to default": "Terug naar standaard",
     "Restore all": "Alles terugzetten",
@@ -1271,10 +1054,7 @@ window.DAWSCANNER_NL ={
     "Samples": "Samples",
     "samples": "samples",
     "Save": "Bewaren",
-    "Save a card first — there is nothing to put in the file yet.": "Bewaar eerst een kaart — er staat nog niets in het bestand.",
     "Save and use": "Bewaren en gebruiken",
-    "Save as file": "Als bestand bewaren",
-    "Save copy": "Kopie bewaren",
     "Saved": "Bewaard",
     "Saved per project": "Per project bewaard",
     "Saved.": "Bewaard.",
@@ -1302,8 +1082,6 @@ window.DAWSCANNER_NL ={
     "Search projects in this round": "Projecten in deze ronde zoeken",
     "Search suggestions": "Zoeksuggesties",
     "Search unused audio": "Ongebruikte audio doorzoeken",
-    "Search your audio files by name with folders that start with ?": "Doorzoek je audiobestanden op naam met mappen die met ? beginnen",
-    "Search your library…": "Zoek in je bibliotheek…",
     "Search, or bpm:>120 cat:Techno missing:yes ( / )": "Zoek, of bpm:>120 cat:Techno missing:yes ( / )",
     "Search:": "Zoeken:",
     "Seek": "Spoelen",
@@ -1348,8 +1126,6 @@ window.DAWSCANNER_NL ={
     "Version, your system and the last lines of the log in one text file. Send it along when something goes wrong. It contains no music; paths may appear in it.": "Versie, je systeem en de laatste regels van het log in één tekstbestand. Stuur het mee als er iets misgaat. Er zit geen muziek in; paden kunnen erin staan.",
     "Support report downloaded.": "Supportrapport gedownload.",
     "Reachable": "Bereikbaar",
-    "Not reachable right now": "Nu niet bereikbaar",
-    "Last received:": "Laatst ontvangen:",
     "from": "van",
     "Settings sections": "Instellingenonderdelen",
     "Set it now": "Nu instellen",
@@ -1359,13 +1135,8 @@ window.DAWSCANNER_NL ={
     "Backups": "Back-ups",
     "That does not look like an email address.": "Dat lijkt geen e-mailadres.",
     "The address your zips usually go to. The WeTransfer window fills it in and DAWScanner puts it in “Email to” for you; change it there when a zip goes somewhere else.": "Het adres waar je zips meestal heen gaan. Het WeTransfer-venster vult het alvast in en DAWScanner zet het voor je in “Email to”; pas het daar aan als een zip ergens anders heen moet.",
-    "Share from this computer": "Delen vanaf deze computer",
-    "Share in Studio": "Delen in Studio",
-    "Share with my Studio": "Delen met mijn Studio",
-    "Shared in your Studio.": "Gedeeld in je Studio.",
     "shared with another project": "gedeeld met een ander project",
     "Sharing": "Delen",
-    "Sharing is off. Turn it on to get a code for the people in your Studio.": "Delen staat uit. Zet het aan om een code te krijgen voor de mensen in je Studio.",
     "Shortlist": "Shortlist",
     "Show all": "Alles tonen",
     "Show autosaves": "Autosaves tonen",
@@ -1373,7 +1144,6 @@ window.DAWSCANNER_NL ={
     "Show in folder or copy the path": "Tonen in map of het pad kopiëren",
     "More actions for the zip": "Meer acties voor de zip",
     "Right-click to show this zip in its folder": "Rechtsklik om deze zip in zijn map te tonen",
-    "Show or hide the list of projects": "De lijst met projecten tonen of verbergen",
     "Show the project in the file manager": "Het project tonen in bestandsbeheer",
     "Show the tour again": "De rondleiding opnieuw tonen",
     "Show, hide and move columns": "Kolommen tonen, verbergen en verplaatsen",
@@ -1386,7 +1156,6 @@ window.DAWSCANNER_NL ={
     "Slow": "Langzaam",
     "slow": "langzaam",
     "Smallest file size": "Kleinste bestandsgrootte",
-    "Snap to beat": "Op de tel",
     "Solid panels with a soft edge.": "Dichte panelen met een zachte rand.",
     "Solo": "Solo",
     "Sort": "Sorteren",
@@ -1399,7 +1168,6 @@ window.DAWSCANNER_NL ={
     "Speed back to 1×.": "Snelheid terug naar 1×.",
     "Speed, mix and insert choice are saved per project as soon as you change something.": "Snelheid, mix en insertkeuze worden per project bewaard zodra je iets verandert.",
     "Speed, mix and the chosen insert stay with this project.": "Snelheid, mix en de gekozen insert blijven bij dit project.",
-    "Split a clip": "Een clip knippen",
     "Standard": "Standaard",
     "Start shuffle": "Shuffle starten",
     "Starting": "Starten",
@@ -1414,12 +1182,10 @@ window.DAWSCANNER_NL ={
     "Stopping the scan — what was found stays in the list.": "De scan stopt — wat gevonden is blijft in de lijst.",
     "Stopping…": "Stoppen…",
     "Studio": "Studio",
-    "Studio or label": "Studio of label",
     "Surface": "Oppervlak",
     "Surface style": "Stijl van het oppervlak",
     "Surface:": "Oppervlak:",
     "Surprise me": "Verras me",
-    "System default": "Systeemstandaard",
     "System permission": "Systeemtoestemming",
     "Take": "Take",
     "Tell DAWScanner where your FL Studio and Logic projects are — a folder on this computer, an external disk or a network share.": "Vertel DAWScanner waar je FL Studio- en Logic-projecten staan — een map op deze computer, een externe schijf of een netwerkshare.",
@@ -1434,16 +1200,12 @@ window.DAWSCANNER_NL ={
     "The index is busy with a scan. Try again in a moment.": "De index is bezig met een scan. Probeer het zo weer.",
     "The index was already compact": "De index was al compact",
     "The last review was on": "De laatste beoordeling was op",
-    "The people you send projects to": "De mensen naar wie je projecten stuurt",
-    "The people you send projects to.": "De mensen naar wie je projecten stuurt.",
     "The project file": "Het projectbestand",
     "The render": "De render",
-    "The render could not be played.": "De render kon niet worden afgespeeld.",
     "The render engine is not available.": "De render-engine is niet beschikbaar.",
     "The same file in more than one place": "Hetzelfde bestand op meer dan één plek",
     "The short tour of DAWScanner from the first start": "De korte rondleiding door DAWScanner van de eerste start",
     "The speed is already 1×.": "De snelheid is al 1×.",
-    "The whole session as one .scannersession file, to keep or send": "De hele sessie als één .scannersession-bestand, om te bewaren of te versturen",
     "Themes": "Thema's",
     "These projects were skipped, so their files are not in the list below. Fix the file or the share and run the analysis again.": "Deze projecten zijn overgeslagen, dus hun bestanden staan niet in de lijst hieronder. Herstel het bestand of de share en voer de analyse opnieuw uit.",
     "This album has no tracks to review.": "Dit album heeft geen nummers om te beoordelen.",
@@ -1456,7 +1218,6 @@ window.DAWSCANNER_NL ={
     "This project has no label yet.": "Dit project heeft nog geen label.",
     "This runs in the background, one project at a time, and you can stop it at any moment.": "Dit loopt op de achtergrond, één project tegelijk, en je kunt het op elk moment stoppen.",
     "This selection holds no projects.": "Deze selectie bevat geen projecten.",
-    "This window plays through your computer's sound output.": "Dit venster speelt af via de geluidsuitgang van je computer.",
     "Threshold": "Drempel",
     "Tick at least one thing to put in the zip.": "Vink minstens één ding aan voor de zip.",
     "Tick what you want to see and drag a row to set the order. Your choice is kept in this browser.": "Vink aan wat je wilt zien en sleep een rij om de volgorde te bepalen. Je keuze wordt in deze browser bewaard.",
@@ -1464,7 +1225,6 @@ window.DAWSCANNER_NL ={
     "Time signature": "Maatsoort",
     "Timeline": "Tijdlijn",
     "Title": "Titel",
-    "To the start (Home)": "Naar het begin (Home)",
     "Tools": "Gereedschap",
     "Track name": "Naam van het spoor",
     "Tracks": "Nummers",
@@ -1482,7 +1242,6 @@ window.DAWSCANNER_NL ={
     "Use bpm:, cat:, plugin:, label: and missing: to filter, for example bpm:>120 cat:Techno.": "Gebruik bpm:, cat:, plugin:, label: en missing: om te filteren, bijvoorbeeld bpm:>120 cat:Techno.",
     "Vocals": "Vocals",
     "Volume": "Volume",
-    "Volume 0 dB": "Volume 0 dB",
     "Waiting in the render queue…": "Wacht in de renderwachtrij…",
     "Welcome to DAWScanner": "Welkom bij DAWScanner",
     "What is this?": "Wat is dit?",
@@ -1497,19 +1256,13 @@ window.DAWSCANNER_NL ={
     "You have been through every track of this album.": "Je bent door elk nummer van dit album heen.",
     "Your browser is blocking the sound. Click ▶ again or allow audio for this site.": "Je browser blokkeert het geluid. Klik nog eens op ▶ of sta audio toe voor deze site.",
     "Where it goes": "Waar het heen gaat",
-    "A zip going out": "Een zip naar buiten",
     "Your name": "Je naam",
     "Your project folders, biggest first": "Je projectmappen, grootste eerst",
     "Your projects": "Je projecten",
-    "Your sessions": "Je sessies",
-    "Your Studio code": "Je Studio-code",
     "Zipping…": "Zippen…",
-    "Zoom in": "Inzoomen",
-    "Zoom out": "Uitzoomen",
     "← All projects": "← Alle projecten",
     "⇣ Open a received zip…": "⇣ Ontvangen zip openen…",
     "⇣ Receive": "⇣ Ontvangen",
-    "● Open as session": "● Openen als sessie",
     "● Rec": "● Rec",
     "◐ Themes": "◐ Thema's",
     "◐ Themes…": "◐ Thema's…",
@@ -1518,15 +1271,12 @@ window.DAWSCANNER_NL ={
     "★ Favorited": "★ Favoriet",
     "✎ Labels": "✎ Labels",
     "✓ Saved": "✓ Bewaard",
-    "✓ Saved at the host": "✓ Bewaard bij de host",
     "＋ New list…": "＋ Nieuwe lijst…",
     "🎚 Audio": "🎚 Audio",
     "Collection:": "Collectie:",
     "Project tempo": "Projecttempo",
     "Add to": "Toevoegen aan",
     "Without mixer": "Zonder mixer",
-    "Load beat": "Beat laden",
-    "Show the projects in this folder": "De projecten in deze map tonen",
     "Default": "Standaard",
     "made by DAWScanner": "gemaakt door DAWScanner",
     "linked": "gekoppeld",
@@ -1534,29 +1284,15 @@ window.DAWSCANNER_NL ={
     "Bounces & recordings": "Bounces & opnames",
     "Logic timeline": "Logic-tijdlijn",
     "Audio in the project": "Audio in het project",
-    "Turning the project into tracks": "Het project wordt omgezet in sporen",
-    "live · host:": "live · host:",
     "reconnecting…": "opnieuw verbinden…",
-    "Saving the take…": "Take bewaren…",
-    "The take could not be saved.": "De take kon niet worden bewaard.",
-    "Arm a track first (the ● on the track).": "Kies eerst een spoor (de ● op het spoor).",
-    "This window cannot use the microphone. Open DAWScanner in your browser to record.": "Dit venster kan de microfoon niet gebruiken. Open DAWScanner in je browser om op te nemen.",
-    "This session was removed by its host.": "Deze sessie is verwijderd door de host.",
-    "Add a track first.": "Voeg eerst een spoor toe.",
     "Exporting…": "Exporteren…",
-    "Name of the new track": "Naam van het nieuwe spoor",
-    "Name of the copy": "Naam van de kopie",
-    "The track could not be made.": "Het spoor kon niet worden gemaakt.",
     "Added": "Toegevoegd",
     "Adding…": "Toevoegen…",
-    "Opening session…": "Sessie openen…",
     "Back to 1×": "Terug naar 1×",
     "Prev": "Vorige",
-    "Done (key 1)": "Klaar (toets 1)",
     "Plugin": "Plugin",
     "Track volume, pan, effects and software instruments are not applied.": "Spoorvolume, pan, effecten en software-instrumenten worden niet toegepast.",
     "The regions together were louder than full scale; the mix was turned down to fit.": "De regio's samen waren harder dan het maximum; de mix is zachter gezet zodat hij past.",
-    "This project could only be rendered as one mix (very large, or a VST on the master).": "Dit project kon alleen als één mix worden gerenderd (heel groot, of een VST op de master).",
     "No notes or audio clips found; this project cannot be played.": "Geen noten of audioclips gevonden; dit project kan niet worden afgespeeld.",
     "No playlist arrangement; the player uses one pattern.": "Geen playlist-arrangement; de speler gebruikt één patroon.",
     "None of the audio files of this Logic project were found on this computer.": "Geen van de audiobestanden van dit Logic-project is op deze computer gevonden.",
@@ -1571,12 +1307,8 @@ window.DAWSCANNER_NL ={
     "a name is required": "een naam is verplicht",
     "a path is required": "een pad is verplicht",
     "a scan is already running": "er loopt al een scan",
-    "a session holds at most 2000 clips": "een sessie kan hoogstens 2000 clips bevatten",
-    "a session holds at most 64 tracks": "een sessie kan hoogstens 64 sporen bevatten",
-    "an audio file in the session is too big": "een audiobestand in de sessie is te groot",
     "at least one label has to stay": "er moet minstens één label blijven",
     "audio file not found": "audiobestand niet gevonden",
-    "choose a project or an audio file": "kies een project of een audiobestand",
     "choose an export folder first": "kies eerst een exportmap",
     "choose an export folder first (Settings → Export folder)": "kies eerst een exportmap (Instellingen → Exportmap)",
     "give the list a name": "geef de lijst een naam",
@@ -1587,66 +1319,36 @@ window.DAWSCANNER_NL ={
     "no render": "geen render",
     "none of the missing samples are in that folder": "geen van de ontbrekende samples staat in die map",
     "not enough room in the export folder": "niet genoeg ruimte in de exportmap",
-    "not shared": "niet gedeeld",
     "pick at least one file": "kies minstens één bestand",
     "project not found": "project niet gevonden",
     "request from another site refused": "verzoek van een andere site geweigerd",
-    "send a list of changes": "stuur een lijst met wijzigingen",
-    "session not found": "sessie niet gevonden",
-    "split inside the clip": "knip binnen de clip",
-    "that audio file is not in the session": "dat audiobestand zit niet in de sessie",
     "that does not look like an email address": "dat lijkt geen e-mailadres",
     "that export folder does not exist (any more)": "die exportmap bestaat niet (meer)",
     "that file does not exist": "dat bestand bestaat niet",
-    "that file is too big for a session": "dat bestand is te groot voor een sessie",
     "that folder is not available": "die map is niet beschikbaar",
-    "that is no longer shared": "dat wordt niet meer gedeeld",
-    "that is not a DAWScanner Studio code (it starts with SCN1-)": "dat is geen DAWScanner Studio-code (die begint met SCN1-)",
-    "that is not a DAWScanner session file": "dat is geen DAWScanner-sessiebestand",
-    "that is not an audio file DAWScanner can use": "dat is geen audiobestand dat DAWScanner kan gebruiken",
-    "that is your own code": "dat is je eigen code",
-    "that address is not a DAWScanner": "op dat adres draait geen DAWScanner",
-    "that track no longer exists": "dat spoor bestaat niet meer",
     "the Logic project could not be read": "het Logic-project kon niet worden gelezen",
     "the analysis is already running": "de analyse loopt al",
-    "the code is damaged; copy it again": "de code is beschadigd; kopieer hem opnieuw",
-    "the code is no longer valid; ask for a new one": "de code is niet meer geldig; vraag om een nieuwe",
-    "the download is too big": "de download is te groot",
     "the file is no longer on this disk": "het bestand staat niet meer op deze schijf",
     "the file picker did not respond": "de bestandskiezer reageerde niet",
     "the folder no longer exists": "de map bestaat niet meer",
     "the folder picker did not respond": "de mappenkiezer reageerde niet",
-    "the other DAWScanner sent something unreadable": "de andere DAWScanner stuurde iets onleesbaars",
-    "the recording is empty or too big": "de opname is leeg of te groot",
-    "the recording is not a WAV file": "de opname is geen WAV-bestand",
-    "the session file is damaged": "het sessiebestand is beschadigd",
-    "the upload was cut off": "de upload is afgebroken",
     "the zip contains a link; it was not opened": "de zip bevat een link; hij is niet geopend",
     "the zip contains a path outside its own folder; it was not opened": "de zip bevat een pad buiten zijn eigen map; hij is niet geopend",
     "the zip is empty": "de zip is leeg",
     "the zip is too big to open safely": "de zip is te groot om veilig te openen",
     "there is no FL Studio or Logic project in this zip": "er zit geen FL Studio- of Logic-project in deze zip",
-    "there is nothing on the timeline yet": "er staat nog niets op de tijdlijn",
     "there is nothing to put in the zip": "er is niets om in de zip te stoppen",
     "this Logic project has no ProjectData to read": "dit Logic-project heeft geen ProjectData om te lezen",
-    "this Logic project has no audio regions to work on (software instruments only)": "dit Logic-project heeft geen audioregio's om aan te werken (alleen software-instrumenten)",
-    "this project has no render to use as a beat": "dit project heeft geen render om als beat te gebruiken",
-    "this project has no render yet; render it first, then start the session": "dit project heeft nog geen render; render het eerst en start dan de sessie",
-    "unknown DAWScanner": "onbekende DAWScanner",
-    "unknown session": "onbekende sessie",
     "the render engine is not installed": "de render-engine is niet geïnstalleerd",
     "Every insert is muted, soloed out or at -inf; no separate stems were written.": "Elke insert is gedempt, weggesoleerd of staat op -inf; er zijn geen losse stems geschreven.",
     "No separate stems available; only the master mix is written.": "Geen losse stems beschikbaar; alleen de mastermix is geschreven.",
     "the new copy replaces the previous one, so only the newest stays on disk": "vervangt de nieuwe kopie de vorige, dus alleen de nieuwste blijft op schijf",
     "a backups folder next to the index": "een map backups naast de index",
-    "— people in your Studio can listen and get it": "— mensen in je Studio kunnen luisteren en hem ophalen",
     "Without plugins": "Zonder plugins",
     "Bare regions": "Kale regio's",
     "Faders and pan, but no plugins": "Faders en pan, maar geen plugins",
     "Every audio region at full level, without plugins, faders or pan": "Elke audioregio op vol niveau, zonder plugins, faders of pan",
-    "Only FL Studio's own effects (approximated) and built-in synths in place of your plugins": "Alleen FL Studio's eigen effecten (benaderd) en ingebouwde synths in plaats van je plugins",
     "Mix the audio regions through each track's plugins (Audio Units on this Mac, with the settings from the project) and its fader and pan, and keep the result as its render. Logic's own effects are not applied.": "Mix de audioregio's door de plugins van elk spoor (Audio Units op deze Mac, met de instellingen uit het project) en zijn fader en pan, en bewaar het resultaat als render. Logic's eigen effecten worden niet toegepast.",
-    "Play the project offline with its mixer, effects and the plugins installed on this computer (VST3 and Audio Units, with the settings from the project), and keep the result as its render": "Speel het project offline af met zijn mixer, effecten en de plugins op deze computer (VST3 en Audio Units, met de instellingen uit het project), en bewaar het resultaat als render",
     "Plugins in this render": "Plugins in deze render",
     "own settings": "eigen instellingen",
     "default sound": "standaardklank",
@@ -1683,23 +1385,9 @@ window.DAWSCANNER_NL ={
     "FL settings": "FL-instellingen",
     "approximated": "benaderd",
     "Rebuilt with the project's own settings.": "Nagebouwd met de eigen instellingen uit het project.",
-    "Neutral with the project's settings.": "Met de instellingen uit het project staat dit effect neutraal.",
     "FL Studio's own effect, rebuilt with the settings saved in the project": "Eigen effect van FL Studio, nagebouwd met de instellingen uit het project",
     "FL Studio's own effect, approximated without its exact settings": "Eigen effect van FL Studio, benaderd zonder de precieze instellingen",
-    "Dry: no FL effects, so no reverb or echo. Click for the version with FL's effects": "Dry: geen FL-effecten, dus geen reverb of echo. Klik voor de versie met FL's effecten",
-    "With the effects from FL, including reverb and echo. Click for the dry version": "Met de effecten uit FL, inclusief reverb en echo. Klik voor de dry-versie",
-    "Made from the FL Studio project: one track per mixer insert, named after its channels. Every track starts dry, without FL's insert effects (so no reverb or echo from FL); use the Dry/FL button to hear the FL-effects version. Fader and pan are the track's volume and pan.": "Gemaakt uit het FL Studio-project: één spoor per mixer-insert, genoemd naar de kanalen erop. Elk spoor begint droog, zonder de insert-effecten van FL (dus geen reverb of echo uit FL); gebruik de knop Dry/FL om de versie met FL-effecten te horen. Fader en pan zijn het volume en de pan van het spoor.",
-    "This project could only be rendered as one mix.": "Dit project kon alleen als één mix worden gerenderd.",
-    "Rebuild from FL": "Opnieuw uit FL",
-    "Split the FL project into tracks again, in a new session (this one stays)": "Splits het FL-project opnieuw in sporen, in een nieuwe sessie (deze blijft bestaan)",
-    "Shared by you": "Door jou gedeeld",
     "Open this project": "Open dit project",
-    "Stop sharing in your Studio": "Niet meer delen in je Studio",
-    "Stop sharing": "Niet meer delen",
-    "Nothing yet. Open a project and tick “Share in Studio”.": "Nog niets. Open een project en vink “Delen in Studio” aan.",
-    "no render yet": "nog geen render",
-    "Tracks that FL sends through a bus have that bus's effects on them too (→ shows the bus); the bus fader is the track volume.": "Sporen die FL door een bus stuurt, hebben ook de effecten van die bus (→ toont de bus); de fader van de bus is het volume van het spoor.",
-    "Reverb and echo returns from FL start muted; unmute one to hear it.": "Reverb- en echoreturns uit FL beginnen gedempt; zet er één aan om hem te horen.",
     "FX on": "FX aan",
     "FX off": "FX uit",
     "Playing the export from FL Studio that sits next to the project. Click to hear the samples without effects.": "Speelt de export uit FL Studio die naast het project staat. Klik om de samples zonder effecten te horen.",
@@ -1711,80 +1399,19 @@ window.DAWSCANNER_NL ={
     "With effects: the export from FL Studio next to the project.": "Met effecten: de export uit FL Studio naast het project.",
     "With effects: mixer, effects and plugins, like in a session. The channel faders below do not apply.": "Met effecten: mixer, effecten en plugins, zoals in een sessie. De kanaalfaders hieronder doen dan niet mee.",
     "Rendering with effects — it starts playing when it is ready.": "Wordt gerenderd met effecten — het begint te spelen zodra het klaar is.",
-    "DAWScanner finds every FL Studio and Logic project on your disks and puts them in one place: listen, judge, clean up, send — and make music together. This short tour shows what is where. It takes a minute.": "DAWScanner vindt elk FL Studio- en Logic-project op je schijven en zet ze op één plek: luisteren, beoordelen, opruimen, versturen — en samen muziek maken. Deze korte rondleiding laat zien wat waar staat. Het duurt een minuut.",
     "Grid": "Raster",
     "Lines": "Lijnen",
-    "FL boxes": "FL-vakjes",
     "Cut": "Knippen",
     "Copy": "Kopiëren",
     "Paste": "Plakken",
     "Duplicate": "Dupliceren",
     "Split": "Splitsen",
-    "Edit clips": "Clips bewerken",
-    "Timeline grid": "Tijdlijnraster",
-    "Timeline grid: plain lines, or FL Studio-style boxes with bars and beats as cells": "Tijdlijnraster: gewone lijnen, of vakjes zoals in FL Studio met maten en tellen als cellen",
-    "Cut the selected clip (⌘/Ctrl+X)": "Knip de geselecteerde clip (⌘/Ctrl+X)",
-    "Copy the selected clip (⌘/Ctrl+C)": "Kopieer de geselecteerde clip (⌘/Ctrl+C)",
-    "Paste at the playhead (⌘/Ctrl+V)": "Plak op de afspeelkop (⌘/Ctrl+V)",
-    "Copy the clip right after itself (⌘/Ctrl+D)": "Kopieer de clip direct erna (⌘/Ctrl+D)",
-    "Split at the playhead (S)": "Splits op de afspeelkop (S)",
-    "Select a clip first, then copy it.": "Selecteer eerst een clip en kopieer die.",
-    "Select a clip first, then cut it.": "Selecteer eerst een clip en knip die.",
-    "Select a clip first, then duplicate it.": "Selecteer eerst een clip en dupliceer die.",
-    "Copy a clip first (⌘/Ctrl+C), then paste it.": "Kopieer eerst een clip (⌘/Ctrl+C) en plak die daarna.",
-    "Put the playhead inside the selected clip, then split.": "Zet de afspeelkop in de geselecteerde clip en splits dan.",
-    "Select the clip you want to split, or put the playhead in a clip on the armed track.": "Selecteer de clip die je wilt splitsen, of zet de afspeelkop in een clip op het opnamespoor.",
-    "That clip belongs to another session — copy it again here.": "Die clip hoort bij een andere sessie — kopieer hem hier opnieuw.",
-    "Copy the selected clip": "De gekozen clip kopiëren",
-    "Cut the selected clip": "De gekozen clip knippen",
-    "Paste at the playhead": "Plakken op de afspeelkop",
-    "Duplicate right after the clip": "Direct na de clip dupliceren",
-    "Duplicate clip": "Clip dupliceren",
-    "Copies the selected clip and places the copy directly after it (⌘/Ctrl+D)": "Kopieert de geselecteerde clip en zet de kopie direct erna (⌘/Ctrl+D)",
-    "What do the edit buttons do?": "Wat doen de bewerkingsknoppen?",
     "Help": "Help",
-    "Select (V) move · Blade (B) click-cut · Playhead (H) drag the red line · ⌘/Ctrl+D duplicates the selected clip right after it · S split · Delete removes. Help explains every button. Use headphones when you record.": "Selecteren (V) verplaatsen · Mesje (B) klikken om te knippen · Afspeelkop (H) sleep de rode lijn · ⌘/Ctrl+D dupliceert de geselecteerde clip direct erna · S splitsen · Delete verwijdert. Help legt elke knop uit. Gebruik een koptelefoon bij het opnemen.",
-    "Editing clips": "Clips bewerken",
-    "These buttons work on the selected clip. Paste and split also work without one, at the playhead.": "Deze knoppen werken op de geselecteerde clip. Plakken en splitsen werken ook zonder selectie, op de afspeelkop.",
-    "Step back through your edits.": "Ga een bewerking terug.",
-    "Step forward again.": "Ga weer een bewerking vooruit.",
-    "Removes the selected clip and keeps it on the clipboard.": "Verwijdert de geselecteerde clip en houdt hem op het klembord.",
-    "Keeps the selected clip on the clipboard.": "Houdt de geselecteerde clip op het klembord.",
-    "Drops the clipboard at the playhead.": "Zet het klembord op de afspeelkop.",
-    "Copies the selected clip and places the copy directly after it, on the same track.": "Kopieert de geselecteerde clip en zet de kopie direct erna, op hetzelfde spoor.",
-    "Cuts the selected clip at the playhead.": "Knipt de geselecteerde clip op de afspeelkop.",
-    "Removes the selected clip.": "Verwijdert de geselecteerde clip.",
-    "Top bar: Select (V) moves and trims · Blade (B) clicks to cut · Playhead (H) drags the red line. Snap to beat keeps cuts on the beat.": "Bovenbalk: Selecteren (V) verplaatst en kort in · Mesje (B) klikt om te knippen · Afspeelkop (H) sleept de rode lijn. Snap to beat houdt de knip op de maat.",
-    "Start a session": "Begin een sessie",
-    "Add a track to record, load a beat from your library, or bring in an audio file.": "Voeg een spoor toe om op te nemen, laad een beat uit je bibliotheek of haal een audiobestand binnen.",
     "Add a track": "Spoor toevoegen",
-    "Load a beat…": "Beat laden…",
     "Import audio…": "Audio importeren…",
-    "Tip: Select (V) moves clips, Blade (B) cuts, Playhead (H) moves the red line.": "Tip: Selecteren (V) verplaatst clips, Mesje (B) knipt, Afspeelkop (H) verplaatst de rode lijn.",
-    "Split the selected clip at the playhead": "De gekozen clip op de afspeelkop splitsen",
-    "Split a clip where you click": "Een clip knippen waar je klikt",
     "Undo": "Ongedaan maken",
     "Redo": "Opnieuw",
-    "Undo the last edit": "De laatste bewerking ongedaan maken",
-    "Redo the last undone edit": "De laatst ongedaan gemaakte bewerking opnieuw doen",
-    "Undo the last edit (⌘/Ctrl+Z)": "De laatste bewerking ongedaan maken (⌘/Ctrl+Z)",
-    "Nothing to undo (⌘/Ctrl+Z)": "Niets om ongedaan te maken (⌘/Ctrl+Z)",
-    "Redo the last undone edit (⌘/Ctrl+Shift+Z)": "De laatst ongedaan gemaakte bewerking opnieuw doen (⌘/Ctrl+Shift+Z)",
-    "Nothing to redo (⌘/Ctrl+Shift+Z)": "Niets om opnieuw te doen (⌘/Ctrl+Shift+Z)",
-    "Nothing to undo.": "Niets om ongedaan te maken.",
-    "Nothing to redo.": "Niets om opnieuw te doen.",
-    "Last edit undone.": "Laatste bewerking ongedaan gemaakt.",
-    "Last edit redone.": "Laatste bewerking opnieuw gedaan.",
-    "That edit can no longer be undone — it was changed since.": "Die bewerking kan niet meer ongedaan worden gemaakt — hij is intussen gewijzigd.",
-    "That edit can no longer be redone — it was changed since.": "Die bewerking kan niet meer opnieuw worden gedaan — hij is intussen gewijzigd.",
-    "Could not undo.": "Ongedaan maken lukte niet.",
-    "Could not redo.": "Opnieuw doen lukte niet.",
-    "Albums & selections": "Albums & selecties",
-    "Albums made from your own bounces and music other producers sent you": "Albums van je eigen bounces en muziek die andere producers je stuurden",
-    "Make an album from your own bounces and demos — mp3, wav, aiff, flac — add tracks other producers sent you, put them in order, and send the whole thing as one zip. Nothing is uploaded: the album becomes a zip in your export folder.": "Maak een album van je eigen bounces en demo's — mp3, wav, aiff, flac — zet er nummers bij die andere producers je stuurden, orden ze en verstuur het geheel als één zip. Er wordt niets geüpload: het album wordt een zip in je exportmap.",
-    "⇣ Open a received album…": "⇣ Ontvangen album openen…",
     "+ New album": "+ Nieuw album",
-    "Open a music album someone sent you as a zip": "Open een muziekalbum dat iemand je als zip stuurde",
     "Start a new album": "Begin een nieuw album",
     "No albums yet. Make one and add your bounces, or open an album someone sent you.": "Nog geen albums. Maak er een en zet je bounces erin, of open een album dat iemand je stuurde.",
     "Choose an export folder in Settings → Sharing to share an album as a zip.": "Kies een exportmap in Instellingen → Delen om een album als zip te delen.",
@@ -1848,7 +1475,6 @@ window.DAWSCANNER_NL ={
     "Drag to orbit · shift-drag to slide along the wall · scroll to zoom · click a card to play": "Sleep om te draaien · shift-sleep om langs de wand te schuiven · scroll om te zoomen · klik een kaart om af te spelen",
     "Spatial 3D": "Ruimtelijk 3D",
     "Spatial music wall": "Ruimtelijke muziekwand",
-    "Drag to orbit · scroll to zoom · click a card to play": "Sleep om te draaien · scroll om te zoomen · klik een kaart om af te spelen",
     "Previous tracks": "Vorige nummers",
     "Next tracks": "Volgende nummers",
     "Back to the start of the list": "Terug naar het begin van de lijst",
@@ -1860,8 +1486,6 @@ window.DAWSCANNER_NL ={
     "Find your music on this computer": "Zoek je muziek op deze computer",
     "Find more music on this computer": "Meer muziek zoeken op deze computer",
     "There is no music in the library yet": "Er staat nog geen muziek in de bibliotheek",
-    "Type a name — an artist, a folder, a project. DAWScanner looks through your scan folders and your Music folder for mp3, wav, aiff and flac files. Pick what belongs in the library and it shows up on the wall.": "Typ een naam — een artiest, een map, een project. DAWScanner zoekt in je scanmappen en je Muziek-map naar mp3-, wav-, aiff- en flac-bestanden. Kies wat erin hoort en het verschijnt op de wand.",
-    "Type a name and DAWScanner looks through your scan folders and your Music folder. Pick what belongs in the library.": "Typ een naam en DAWScanner zoekt in je scanmappen en je Muziek-map. Kies wat erin hoort.",
     "Choose a folder to search for music": "Kies een map om in te zoeken",
     "Searching in": "Zoeken in",
     "on the whole disk": "op de hele schijf",
@@ -1883,7 +1507,6 @@ window.DAWSCANNER_NL ={
     "tracks added to the library": "nummers in de bibliotheek gezet",
     "already in the library": "staat er al in",
     "Music albums": "Muziekalbums",
-    "Music albums made from your own bounces and music other producers sent you": "Muziekalbums van je eigen bounces en muziek die andere producers je stuurden",
     "Your albums": "Jouw albums",
     "this is a shared project, not a music album": "dit is een gedeeld project, geen muziekalbum",
     "there is no music in this zip (mp3, wav, aiff, flac…)": "er zit geen muziek in deze zip (mp3, wav, aiff, flac…)",
@@ -1895,8 +1518,6 @@ window.DAWSCANNER_NL ={
     "only files can go into an album": "alleen bestanden kunnen in een album",
     "none of the tracks are on this disk (any more)": "geen van de nummers staat nog op deze schijf",
     "this is not a zip DAWScanner can open": "dit is geen zip die DAWScanner kan openen",
-    "{} track was not on this disk and left out.": "{} nummer stond niet op deze schijf en is weggelaten.",
-    "{} tracks were not on this disk and left out.": "{} nummers stonden niet op deze schijf en zijn weggelaten.",
     "Shared with you": "Gedeeld met jou",
     "Share a selection": "Selectie delen",
     "Share a selection…": "Selectie delen…",
@@ -1913,9 +1534,7 @@ window.DAWSCANNER_NL ={
     "Your albums and shared music": "Jouw albums en gedeelde muziek",
     "Nothing shared with you yet. Open a zip a producer sent you and it lands here, ready to go into an album.": "Nog niets met jou gedeeld. Open een zip die een producer je stuurde; die komt hier te staan, klaar om in een album te zetten.",
     "No shared music selected.": "Geen gedeelde muziek gekozen.",
-    "Open a zip someone sent you with ⇣ Open received…. Stay in this tab to listen and build an album from it.": "Open een zip die iemand je stuurde met ⇣ Ontvangen openen…. Blijf in deze tab om te luisteren en er een album van te maken.",
     "This pack has no music in it.": "Dit pakket bevat geen muziek.",
-    "This is not an album yet. Add a song to an album with ＋, or make a new album from the whole pack. The audio stays where it is; nothing is copied until you zip an album.": "Dit is nog geen album. Zet een nummer met ＋ in een album, of maak van het hele pakket een nieuw album. De audio blijft staan waar hij staat; er wordt niets gekopieerd tot je een album zipt.",
     "Start a new album with every song in this pack": "Begin een nieuw album met elk nummer uit dit pakket",
     "Show the unpacked folder": "Toon de uitgepakte map",
     "No music yet. Add a bounce or a demo to an album first, then share it here.": "Nog geen muziek. Zet eerst een bounce of demo in een album en deel hem hier.",
@@ -1933,7 +1552,6 @@ window.DAWSCANNER_NL ={
     "those songs are not in your music (any more)": "die nummers staan niet meer in je muziek",
     "that folder is not on this disk (any more)": "die map staat niet meer op deze schijf",
     "shared music not found": "gedeelde muziek niet gevonden",
-    "Make an album from your own bounces and demos — mp3, wav, aiff, flac — put them in order, and send the whole thing as one zip. Music another producer sends you lands under Shared with you: listen first, then put those songs in an album together. Nothing is uploaded: everything becomes a zip in your export folder.": "Maak een album van je eigen bounces en demo's — mp3, wav, aiff, flac — zet ze in volgorde en verstuur het geheel als één zip. Muziek die een andere producer je stuurt, komt onder Gedeeld met jou: luister eerst en zet die nummers daarna samen in een album. Er wordt niets geüpload: alles wordt een zip in je exportmap.",
     "Tick the songs to send. They go into one zip in your export folder, ready for WeTransfer — nothing is uploaded. The other producer can listen and put them straight into a collab album.": "Vink de nummers aan die je verstuurt. Ze gaan in één zip in je exportmap, klaar voor WeTransfer — er wordt niets geüpload. De andere producer kan luisteren en ze zo in een collab-album zetten.",
     "⇧ Share a selection…": "⇧ Selectie delen…",
     "⇣ Open received…": "⇣ Ontvangen openen…",
@@ -2016,9 +1634,6 @@ window.DAWSCANNER_NL ={
     "Removed from the album; the file was left alone.": "Uit het album gehaald; het bestand is ongewijzigd gebleven.",
     "just now": "zojuist",
     "never": "nooit",
-    "no DAWScanner connected": "geen DAWScanner verbonden",
-    "nothing shared right now": "er wordt nu niets gedeeld",
-    "no code saved": "geen code bewaard",
     "Plan releases, tracks and upload deadlines": "Plan releases, tracks en uploaddeadlines",
     "Send this project to the release agenda": "Stuur dit project naar de release agenda",
     "Checking the release agenda…": "Release-agenda wordt geladen…",
@@ -2031,16 +1646,10 @@ window.DAWSCANNER_NL ={
     "Plan a new release…": "Nieuwe release plannen…",
     "There is no release planned yet. Plan one and this project goes on it.": "Er staat nog geen release gepland. Plan er een en dit project komt erop.",
     "The project goes on the release with this phase; you can change it later on the release card.": "Het project komt met deze fase op de release; je kunt hem later op de releasekaart verzetten.",
-    "The other DAWScanner's library": "De bibliotheek van de andere DAWScanner",
-    "Ask the connected DAWScanner for their project list": "Vraag de verbonden DAWScanner om zijn projectlijst",
     "What do you want to remember about this project?": "Wat wil je over dit project onthouden?",
     "Tags for this project": "Tags voor dit project",
-    "Plan a release with the tracks you want to put out, pick a distributor and a date, and DAWScanner keeps the upload deadline in view. A release can be saved before anything is exported.": "Plan een release met de tracks die je wilt uitbrengen, kies een distributeur en een datum, en DAWScanner houdt de uploaddeadline in de gaten. Een release kun je opslaan voordat er iets geëxporteerd is.",
-    "Show or hide the menu": "Menu tonen of verbergen",
     "Menu": "Menu",
-    "Code from another producer": "Code van een andere producer",
     "No bounces or recordings found: not in the project, not in a Bounces or Audio Files folder next to it. Bounce the song in Logic, or link a render.": "Geen bounces of opnames gevonden: niet in het project en niet in een map Bounces of Audio Files ernaast. Bounce het nummer in Logic, of koppel een render.",
-    "Write every mixer insert as a stem (a wet and a dry FLAC) so you can hand the song to another DAW or producer": "Schrijf elk mixerinsert als los spoor (een natte en een droge FLAC), zodat je het nummer aan een andere DAW of producer kunt geven",
     "Turn the rendered stems into a Reaper session (session.rpp) next to them": "Maak van de gerenderde sporen een Reaper-sessie (session.rpp) ernaast",
     "Open this computer's sound settings to pick an input or output": "Open de geluidsinstellingen van deze computer om een in- of uitgang te kiezen",
     "found": "gevonden",
@@ -2063,7 +1672,6 @@ window.DAWSCANNER_NL ={
     "With effects: rendered by FL Studio itself. The channel faders below do not apply.": "Met effecten: door FL Studio zelf gerenderd. De kanaalfaders hieronder tellen niet mee.",
     "Tracks…": "Sporen…",
     "Separate tracks": "Losse sporen",
-    "Pick mixer tracks and render each one solo, raw or with all effects, in one go": "Kies mixersporen en render ze elk solo, rauw of met alle effecten, in één keer",
     "Render separate tracks": "Losse sporen renderen",
     "Tick the mixer tracks you want. Each one is rendered solo, all in one go, and you get one wav per track in a folder.": "Vink de mixersporen aan die je wilt. Elk spoor wordt solo gerenderd, allemaal in één keer, en je krijgt per spoor een wav in een map.",
     "Select none": "Niets aanvinken",
@@ -2074,14 +1682,8 @@ window.DAWSCANNER_NL ={
     "No mixer track in this project has a channel on it.": "Op geen enkel mixerspoor in dit project staat een kanaal.",
     "Separate tracks are only available for FL Studio projects.": "Losse sporen kan alleen bij FL Studio-projecten.",
     "Show folder": "Map tonen",
-    "Open the folder with the rendered tracks": "Open de map met de gerenderde sporen",
-    "1 track queued — you can keep working.": "1 spoor in de wachtrij — je kunt gewoon doorwerken.",
-    "1 track queued for FL Studio — keep FL closed meanwhile.": "1 spoor in de wachtrij voor FL Studio — houd FL zolang dicht.",
     "choose at least one track": "kies minstens één spoor",
     "FL Studio is not installed on this computer, so a render with effects is not possible.": "FL Studio staat niet op deze computer, dus renderen met effecten kan niet.",
-    "Check the index against the disk and repair what is safe": "Controleer de index tegen de schijf en herstel wat veilig is",
-    "Repairs only change the index or DAWScanner's settings. Your project files, renders, samples and plugins are never moved or deleted; the only thing this page may create is the export folder you chose.": "Reparaties wijzigen alleen de index of de instellingen van DAWScanner. Je projectbestanden, renders, samples en plugins worden nooit verplaatst of verwijderd; het enige dat deze pagina kan aanmaken is de exportmap die je koos.",
-    "These resolved sample files are gone. Marking them missing clears the broken path and lets \"Fix samples\" look for them again; the sample names stay in the index.": "Deze gevonden samplebestanden zijn weg. Als ontbrekend markeren wist het kapotte pad, zodat \"Samples herstellen\" opnieuw kan zoeken; de samplenamen blijven in de index.",
     "Clean up broken entries": "Kapotte regels opruimen",
     "Create folder": "Map aanmaken",
     "Mark missing": "Als ontbrekend markeren",
@@ -2091,8 +1693,6 @@ window.DAWSCANNER_NL ={
     "it is not a file": "het is geen bestand",
     "the file cannot be read": "het bestand kan niet worden gelezen",
     "the file is empty": "het bestand is leeg",
-    "project still points here": "project wijst hier nog naar",
-    "projects still point here": "projecten wijzen hier nog naar",
     "in the index": "in de index",
     "path": "pad",
     "paths": "paden",
@@ -2103,27 +1703,15 @@ window.DAWSCANNER_NL ={
     "Plugin folder": "Pluginmap",
     "path offline": "pad offline",
     "paths offline": "paden offline",
-    "Render links offline": "Renderkoppelingen offline",
-    "One or more render links point to a folder that is not reachable. They are left alone; reconnect the disk and check again.": "Een of meer renderkoppelingen wijzen naar een map die niet bereikbaar is. Ze blijven met rust; sluit de schijf opnieuw aan en controleer opnieuw.",
     "Project folder": "Projectmap",
     "sample paths": "samplepaden",
     "Studio index": "Studio-index",
     "First start": "Eerste start",
-    "Your whole studio, connected": "Je hele studio, verbonden",
-    "FL Studio and Logic files, samples, renders and releases — read from this computer, never uploaded.": "FL Studio- en Logic-bestanden, samples, renders en releases — gelezen van deze computer, nooit geüpload.",
-    "BPM, keys, plugins and versions": "BPM, toonsoorten, plugins en versies",
-    "Know what is missing before you open": "Zie wat ontbreekt voordat je opent",
     "Renders": "Renders",
-    "Songs, tracks and stems in one queue": "Nummers, sporen en stems in één wachtrij",
     "Releases": "Releases",
-    "Beatpacks, credits and a release agenda": "Beatpacks, credits en een release-agenda",
     "Share": "Delen",
-    "Straight to another producer": "Direct naar een andere producer",
-    "Local index": "Lokale index",
-    "Local-first": "Lokaal eerst",
     "no account": "geen account",
     "no cloud": "geen cloud",
-    "Look around first": "Eerst rondkijken",
     "Set up my folders": "Mijn mappen instellen",
     "Welcome screen": "Welkomstscherm",
     "The welcome screen the app opens with": "Het welkomstscherm waarmee de app opent",
@@ -2136,12 +1724,127 @@ window.DAWSCANNER_NL ={
     "Off": "Uit",
     "Full keeps the glass, glow and motion. Reduced drops blur and ambient motion. Off is flat and static for slower computers.": "Volledig houdt glas, gloed en beweging. Beperkt haalt blur en sfeerbeweging weg. Uit is vlak en statisch voor tragere computers.",
     "The first-start look: a deep grid, glass and cyan glow.": "De eerste-startlook: een diep raster, glas en cyaan gloed.",
-    "Nav / core": "Nav / kern",
     "Online": "Online",
     "Library signal / live index": "Bibliotheeksignaal / live-index",
     "Every project.": "Elk project.",
     "One signal.": "Eén signaal.",
-    "Index telemetry": "Indekstelemetrie"
+    "Index telemetry": "Indekstelemetrie",
+    "All pages": "Alle pagina's",
+    "Pages": "Pagina's",
+    "Any time": "Altijd",
+    "Date Range": "Datumbereik",
+    "Date range": "Datumbereik",
+    "Last year": "Vorig jaar",
+    "Last 7 days": "Afgelopen 7 dagen",
+    "Last 30 days": "Afgelopen 30 dagen",
+    "Last 3 months": "Afgelopen 3 maanden",
+    "Last Mod:": "Laatst gewijzigd:",
+    "All project types": "Alle projecttypen",
+    "Agenda view": "Agendaweergave",
+    "Agenda or calendar": "Agenda of kalender",
+    "Plan view": "Planweergave",
+    "Weeks in this agenda": "Weken in deze agenda",
+    "Export agenda": "Agenda exporteren",
+    "Download the agenda as a CSV file": "Download de agenda als CSV-bestand",
+    "Project review": "Projectbeoordeling",
+    "Project review hub": "Beoordelingshub",
+    "PROJECT REVIEW HUB": "PROJECTBEOORDELING",
+    "PROJECTS AWAITING REVIEW": "PROJECTEN OM TE BEOORDELEN",
+    "REVIEW GRADE:": "BEOORDELING:",
+    "Review Progress:": "Voortgang beoordeling:",
+    "Review filters": "Beoordelingsfilters",
+    "Quick Review Mode": "Snelle beoordelingsmodus",
+    "Sort unreviewed projects by:": "Sorteer onbeoordeelde projecten op:",
+    "Unreviewed:": "Onbeoordeeld:",
+    "Projects in the inbox": "Projecten in de inbox",
+    "Projects that already have a label": "Projecten die al een label hebben",
+    "Projects without a label yet": "Projecten zonder label",
+    "Selected Project:": "Gekozen project:",
+    "Selected project": "Gekozen project",
+    "Tick every project on this page": "Vink elk project op deze pagina aan",
+    "Starred": "Met ster",
+    "Skip": "Overslaan",
+    "Release status": "Releasestatus",
+    "Remove from the release": "Uit de release halen",
+    "Remove this credit": "Deze credit weghalen",
+    "Remove this credit from the track": "Deze credit van het nummer weghalen",
+    "Send a project to the release agenda": "Stuur een project naar de releaseagenda",
+    "Whether the other producer may change the tracklist of this zip": "Of de andere producer de tracklist van deze zip mag aanpassen",
+    "Open the music album this release came from": "Open het muziekalbum waar deze release bij hoort",
+    "Remove the cover": "Hoes weghalen",
+    "Remove the cover from this track; the image stays": "De hoes van dit nummer weghalen; de afbeelding blijft staan",
+    "Remove from this shared album": "Uit dit gedeelde album halen",
+    "Your music on this computer: mp3 and wav files, and the albums you make from them": "Je muziek op deze computer: mp3- en wav-bestanden, en de albums die je ervan maakt",
+    "Listen & pick": "Luister & kies",
+    "in your music": "in je muziek",
+    "⌕ Scan for music": "⌕ Muziek zoeken",
+    "← Music": "← Muziek",
+    "Previous track": "Vorig nummer",
+    "Render choices": "Renderkeuzes",
+    "What to render": "Wat er gerenderd wordt",
+    "With all effects": "Met alle effecten",
+    "Stems": "Stems",
+    "Separate tracks, instrumental, acapella, stems: every render choice for this project in the render studio": "Aparte sporen, instrumental, acapella, stems: elke renderkeuze voor dit project in de renderstudio",
+    "Beatpack for…": "Beatpack voor…",
+    "Make a zip of the chosen project and open WeTransfer in your browser": "Maak een zip van het gekozen project en open WeTransfer in je browser",
+    "Search…": "Zoeken…",
+    "Search a song or a project": "Zoek een nummer of project",
+    "Search this computer for audio files by name": "Zoek op deze computer naar audiobestanden op naam",
+    "Name to search for": "Naam om op te zoeken",
+    "Sorting, columns, autosaves and the other list options": "Sorteren, kolommen, autosaves en de andere lijstopties",
+    "Show": "Tonen",
+    "Shift": "Shift",
+    "Rename": "Naam wijzigen",
+    "Restore": "Terugzetten",
+    "Apply": "Toepassen",
+    "Command": "Opdracht",
+    "Credit": "Credit",
+    "Choose another category": "Kies een andere categorie",
+    "BPM Range": "BPM-bereik",
+    "BPM:": "BPM:",
+    "Key:": "Toonsoort:",
+    "Indexed": "Geïndexeerd",
+    "Memory": "Geheugen",
+    "System level": "Systeemniveau",
+    "Stream progress": "Streamvoortgang",
+    "WebGL": "WebGL",
+    "Black": "Zwart",
+    "Blue": "Blauw",
+    "Green": "Groen",
+    "Hot pink": "Felroze",
+    "Single": "Single",
+    "Status": "Status",
+    "Export": "Exporteren",
+    "Spatial library explorer": "Ruimtelijke bibliotheekverkenner",
+    "3D spatial library explorer": "3D ruimtelijke bibliotheekverkenner",
+    "Your artist name": "Je artiestennaam",
+    "Mute or unmute": "Dempen of geluid aan",
+    "close": "sluiten",
+    "favorite ·": "favoriet ·",
+    "next ·": "volgende ·",
+    "play ·": "speel ·",
+    "run or open in FL ·": "open in FL ·",
+    "Jump to a time — type for example 1:23 or 83": "Spring naar een tijd — typ bijvoorbeeld 1:23 of 83",
+    "Type a time like 1:23, 83 or 1:23.5.": "Typ een tijd zoals 1:23, 83 of 1:23.5.",
+    "network location": "netwerklocatie",
+    "measuring sizes": "groottes meten",
+    "scanning sample library": "samplebibliotheek scannen",
+    "to free up": "vrij te maken",
+    "(overwritten at …)": "(overschreven op …)",
+    "Read your project folders again — new projects show up here right away": "Lees je projectmappen opnieuw — nieuwe projecten staan er meteen",
+    "Reading the next pass from the index.": "De volgende ronde uit de index lezen.",
+    "Keep the chosen projects among your favorites": "De gekozen projecten bij je favorieten houden",
+    "Whiteboard tools": "Whiteboard-gereedschap",
+    "Every project folder with two or more projects is an album.": "Elke projectmap met twee of meer projecten is een album.",
+    "Scan your project folders; every folder with two or more projects shows up here as an album.": "Scan je projectmappen; elke map met twee of meer projecten staat hier als album.",
+    "Every release with its date, label and progress. Pick a row to see the milestones and where the release stands.": "Elke release met zijn datum, label en voortgang. Kies een rij om de mijlpalen te zien en waar de release staat.",
+    "The folders you chose hold no FL Studio (.flp) or Logic (.logicx) projects.": "In de mappen die je koos staan geen FL Studio- (.flp) of Logic-bestanden (.logicx).",
+    "The shares should add up to 100%.": "De aandelen moeten samen 100% zijn.",
+    "No export folder yet:": "Nog geen exportmap:",
+    "2 · What do you want?": "2 · Wat wil je?",
+    "Project ID": "Project-ID",
+    "Project type": "Projecttype",
+    "Project Type (FLP, Logic, etc.)": "Projecttype (FLP, Logic, enz.)"
   },
   "patterns": [
     [
@@ -2151,22 +1854,6 @@ window.DAWSCANNER_NL ={
     [
       "{} is used again in the next render.",
       "{0} wordt bij de volgende render weer gebruikt."
-    ],
-    [
-      "Found {} samples — {} projects fixed",
-      "{0} samples gevonden — {1} projecten hersteld"
-    ],
-    [
-      "Found 1 sample — {} projects fixed",
-      "1 sample gevonden — {0} projecten hersteld"
-    ],
-    [
-      "Found {} samples — 1 project fixed",
-      "{0} samples gevonden — 1 project hersteld"
-    ],
-    [
-      "Found 1 sample — 1 project fixed",
-      "1 sample gevonden — 1 project hersteld"
     ],
     [
       "Nothing found in {} folders ({} files searched).",
@@ -2225,20 +1912,12 @@ window.DAWSCANNER_NL ={
       "{0} is overgeslagen (te traag of vastgelopen bij een eerdere render)."
     ],
     [
-      "Render {} instrumentals",
-      "{0} instrumentals renderen"
-    ],
-    [
       "the shares add up to {}%, not 100%",
       "de aandelen tellen op tot {0}%, niet 100%"
     ],
     [
       "the shares add up to {}%, not 100%.",
       "de aandelen tellen op tot {0}%, niet 100%."
-    ],
-    [
-      "Render {} acapellas",
-      "{0} acapella's renderen"
     ],
     [
       "Play the project itself: its arrangement, without {} (Space)",
@@ -2255,14 +1934,6 @@ window.DAWSCANNER_NL ={
     [
       "{}: {} beats, ready to send.",
       "{0}: {1} beats, klaar om te versturen."
-    ],
-    [
-      "{}: {} beats. {} without a render was left out.",
-      "{0}: {1} beats. {2} zonder render is weggelaten."
-    ],
-    [
-      "{}: {} beats. {} without a render were left out.",
-      "{0}: {1} beats. {2} zonder render zijn weggelaten."
     ],
     [
       "{} project folders · {} projects · sizes not measured yet.",
@@ -2301,10 +1972,6 @@ window.DAWSCANNER_NL ={
       "{0} / {1} sporen"
     ],
     [
-      "{} / {} tracks · your choice",
-      "{0} / {1} sporen · jouw keuze"
-    ],
-    [
       "{} / {} track",
       "{0} / {1} spoor"
     ],
@@ -2313,36 +1980,8 @@ window.DAWSCANNER_NL ={
       "{0} projecten · {1} sporen gekozen tot nu toe"
     ],
     [
-      "{}: every track that plays in the song is rendered solo, except tracks {}.",
-      "{0}: elk spoor dat in het nummer speelt wordt solo gerenderd, behalve de sporen {1}."
-    ],
-    [
       "Render the tracks of {} projects",
       "De sporen van {0} projecten renderen"
-    ],
-    [
-      "{}: every track that plays in the song is rendered solo, except track {}.",
-      "{0}: elk spoor dat in het nummer speelt wordt solo gerenderd, behalve spoor {1}."
-    ],
-    [
-      "{}: every track that plays in the song is rendered solo.",
-      "{0}: elk spoor dat in het nummer speelt wordt solo gerenderd."
-    ],
-    [
-      "The tracks of {} projects are queued for FL Studio — keep FL closed meanwhile.",
-      "De sporen van {0} projecten staan in de wachtrij voor FL Studio — houd FL ondertussen dicht."
-    ],
-    [
-      "The tracks of {} projects are queued — you can keep working.",
-      "De sporen van {0} projecten staan in de wachtrij — je kunt gewoon doorwerken."
-    ],
-    [
-      "The tracks of {} project are queued for FL Studio — keep FL closed meanwhile.",
-      "De sporen van {0} project staan in de wachtrij voor FL Studio — houd FL ondertussen dicht."
-    ],
-    [
-      "The tracks of {} project are queued — you can keep working.",
-      "De sporen van {0} project staan in de wachtrij — je kunt gewoon doorwerken."
     ],
     [
       "Render the tracks of {} projects? DAWScanner does them one by one in the background; you can stop whenever you want.",
@@ -2417,56 +2056,12 @@ window.DAWSCANNER_NL ={
       "Label voor {0}"
     ],
     [
-      "Only from {}",
-      "Alleen van {0}"
-    ],
-    [
       "{} selected",
       "{0} geselecteerd"
     ],
     [
-      "The render goes along ({}).",
-      "De render gaat mee ({0})."
-    ],
-    [
       "From {}",
       "Van {0}"
-    ],
-    [
-      "The zip is made in {} first; it stays there.",
-      "De zip wordt eerst in {0} gemaakt; hij blijft daar staan."
-    ],
-    [
-      "{} is back in the book.",
-      "{0} staat weer in het boekje."
-    ],
-    [
-      "Renamed to {}.",
-      "Hernoemd naar {0}."
-    ],
-    [
-      "Connected to {}",
-      "Verbonden met {0}"
-    ],
-    [
-      "Sent to {}: {}",
-      "Verstuurd naar {0}: {1}"
-    ],
-    [
-      "could not reach {}: {}",
-      "kon {0} niet bereiken: {1}"
-    ],
-    [
-      "the other DAWScanner answered strangely (HTTP {})",
-      "de andere DAWScanner antwoordde vreemd (HTTP {0})"
-    ],
-    [
-      "the other DAWScanner refused this zip (HTTP {})",
-      "de andere DAWScanner weigerde deze zip (HTTP {0})"
-    ],
-    [
-      "the other DAWScanner refused the connection (HTTP {})",
-      "de andere DAWScanner weigerde de verbinding (HTTP {0})"
     ],
     [
       "{} project",
@@ -2649,14 +2244,6 @@ window.DAWSCANNER_NL ={
       "{0} patronen"
     ],
     [
-      "{} copies left out",
-      "{0} kopieën weggelaten"
-    ],
-    [
-      "each file once",
-      "elk bestand één keer"
-    ],
-    [
       "{} duplicates hidden",
       "{0} dubbelen verborgen"
     ],
@@ -2691,10 +2278,6 @@ window.DAWSCANNER_NL ={
     [
       "All {} readable",
       "Alle {0} leesbaar"
-    ],
-    [
-      "{} search terms",
-      "{0} zoektermen"
     ],
     [
       "{} search term",
@@ -2773,10 +2356,6 @@ window.DAWSCANNER_NL ={
       "{0}× geopend sinds de laatste beoordeling — tijd om weer te kijken."
     ],
     [
-      "+{} channels not shown",
-      "+{0} kanalen niet getoond"
-    ],
-    [
       "{} · +{} more",
       "{0} · +{1} meer"
     ],
@@ -2805,10 +2384,6 @@ window.DAWSCANNER_NL ={
       "{0} van {1} nummers beoordeeld"
     ],
     [
-      "{} files missing",
-      "{0} bestanden ontbreken"
-    ],
-    [
       "{} file missing",
       "{0} bestand ontbreekt"
     ],
@@ -2829,18 +2404,6 @@ window.DAWSCANNER_NL ={
       "ontbreekt in {0} projecten"
     ],
     [
-      "({} files the index found)",
-      "({0} bestanden die de index vond)"
-    ],
-    [
-      "({} file the index found)",
-      "({0} bestand dat de index vond)"
-    ],
-    [
-      "{} samples were not found on this computer, so nothing can play yet. Add the folder with your samples under Settings › Sample libraries, or use Fix samples.",
-      "{0} samples zijn niet gevonden op deze computer, dus er kan nog niets spelen. Voeg de map met je samples toe onder Instellingen › Samplebibliotheken, of gebruik Samples herstellen."
-    ],
-    [
       "{} sample{} could not be loaded.",
       "{0} sample{1?s:} kon{1?den:} niet geladen worden."
     ],
@@ -2853,24 +2416,12 @@ window.DAWSCANNER_NL ={
       "{0} albums · {1} nummers · {2} beoordeeld · {3} niet beoordeeld · {4}."
     ],
     [
-      "{} track · {} reviewed · {} unjudged · {} · {}",
-      "{0} nummer · {1} beoordeeld · {2} niet beoordeeld · {3} · {4}"
-    ],
-    [
       "{} tracks · {} reviewed · {} unjudged · {} · {}",
       "{0} nummers · {1} beoordeeld · {2} niet beoordeeld · {3} · {4}"
     ],
     [
       "{} notes · {} patterns · {} with audio",
       "{0} noten · {1} patronen · {2} met audio"
-    ],
-    [
-      "{} BPM · {} track · {} clips · by {}",
-      "{0} BPM · {1} spoor · {2} clips · door {3}"
-    ],
-    [
-      "{} BPM · {} tracks · {} clips · by {}",
-      "{0} BPM · {1} sporen · {2} clips · door {3}"
     ],
     [
       "by {}",
@@ -2883,10 +2434,6 @@ window.DAWSCANNER_NL ={
     [
       "from {}",
       "van {0}"
-    ],
-    [
-      "{} dB · center",
-      "{0} dB · midden"
     ],
     [
       "center",
@@ -3001,10 +2548,6 @@ window.DAWSCANNER_NL ={
       "Wis de zoekopdracht of verlaag het groottefilter om de {0} te zien die gevonden zijn."
     ],
     [
-      "Contact cards saved ({}).",
-      "Contactkaarten bewaard ({0})."
-    ],
-    [
       "Delete {} ({}) for good? This cannot be undone.",
       "{0} ({1}) definitief verwijderen? Dit kan niet ongedaan worden."
     ],
@@ -3019,10 +2562,6 @@ window.DAWSCANNER_NL ={
     [
       "Folder added: {}",
       "Map toegevoegd: {0}"
-    ],
-    [
-      "Got “{}”. Adding it to your library…",
-      "“{0}” opgehaald. Het wordt aan je bibliotheek toegevoegd…"
     ],
     [
       "Index compacted — {} reclaimed",
@@ -3101,10 +2640,6 @@ window.DAWSCANNER_NL ={
       "{0} terugzetten op de oorspronkelijke plek?"
     ],
     [
-      "Received “{}”. Adding it to your library…",
-      "“{0}” ontvangen. Het wordt aan je bibliotheek toegevoegd…"
-    ],
-    [
       "Registered as {}.",
       "Ingedeeld als {0}."
     ],
@@ -3129,10 +2664,6 @@ window.DAWSCANNER_NL ={
       "Gerenderd"
     ],
     [
-      "Done in {} s",
-      "Klaar in {0} s"
-    ],
-    [
       "{} renders failed",
       "{0} renders mislukt"
     ],
@@ -3151,14 +2682,6 @@ window.DAWSCANNER_NL ={
     [
       "Saved {} ({}) in {}",
       "{0} ({1}) bewaard in {2}"
-    ],
-    [
-      "Saved {} ({}) in {} — {} file no longer on disk",
-      "{0} ({1}) bewaard in {2} — {3} bestand niet meer op schijf"
-    ],
-    [
-      "Saved {} ({}) in {} — {} files no longer on disk",
-      "{0} ({1}) bewaard in {2} — {3} bestanden niet meer op schijf"
     ],
     [
       "Scan done — {} project",
@@ -3193,44 +2716,8 @@ window.DAWSCANNER_NL ={
       "Thema “{0}” bewaard."
     ],
     [
-      "This selection holds no {}. Clear the filter to review everything.",
-      "Deze selectie bevat geen {0}. Wis het filter om alles te beoordelen."
-    ],
-    [
-      "WeTransfer is open in your browser and {} is selected in the Finder — drag it in.",
-      "WeTransfer staat open in je browser en {0} is geselecteerd in de Finder — sleep hem erin."
-    ],
-    [
       "first {} shown — filter to narrow down",
       "eerste {0} getoond — filter om te verkleinen"
-    ],
-    [
-      "{} cannot be reached right now.",
-      "{0} is nu niet bereikbaar."
-    ],
-    [
-      "{} card downloaded — open the file on your phone to add them.",
-      "{0} kaart gedownload — open het bestand op je telefoon om ze toe te voegen."
-    ],
-    [
-      "{} cards downloaded — open the file on your phone to add them.",
-      "{0} kaarten gedownload — open het bestand op je telefoon om ze toe te voegen."
-    ],
-    [
-      "{} project in the render queue.",
-      "{0} project in de renderwachtrij."
-    ],
-    [
-      "{} projects in the render queue.",
-      "{0} projecten in de renderwachtrij."
-    ],
-    [
-      "{} project marked as favorite.",
-      "{0} project als favoriet gemarkeerd."
-    ],
-    [
-      "{} projects marked as favorite.",
-      "{0} projecten als favoriet gemarkeerd."
     ],
     [
       "{} started.",
@@ -3247,14 +2734,6 @@ window.DAWSCANNER_NL ={
     [
       "{} shares {} projects",
       "{0} deelt {1} projecten"
-    ],
-    [
-      "Sharing {} project as “{}” on {}. Give your code to the people you trust; tick “Share in Studio” in a project to add it.",
-      "Deelt {0} project als “{1}” op {2}. Geef je code aan mensen die je vertrouwt; vink “Delen in Studio” aan in een project om het toe te voegen."
-    ],
-    [
-      "Sharing {} projects as “{}” on {}. Give your code to the people you trust; tick “Share in Studio” in a project to add it.",
-      "Deelt {0} projecten als “{1}” op {2}. Geef je code aan mensen die je vertrouwt; vink “Delen in Studio” aan in een project om het toe te voegen."
     ],
     [
       "“{}” does not look like an email address.",
@@ -3317,16 +2796,8 @@ window.DAWSCANNER_NL ={
       "Label “{0}” op de selectie zetten"
     ],
     [
-      "Work on it together as a session — you do not need {} for that",
-      "Werk er samen aan als sessie — daar heb je {0} niet voor nodig"
-    ],
-    [
       "Play the project itself: its arrangement, track by track ({} not needed)",
       "Speel het project zelf: het arrangement, spoor voor spoor ({0} niet nodig)"
-    ],
-    [
-      "No render yet — {} plays the project itself",
-      "Nog geen render — {0} speelt het project zelf"
     ],
     [
       "{} (key {})",
@@ -3345,80 +2816,12 @@ window.DAWSCANNER_NL ={
       "Effecten · {0}"
     ],
     [
-      "Take saved ({} s). Everyone in the session can hear it now.",
-      "Take bewaard ({0} s). Iedereen in de sessie kan hem nu horen."
-    ],
-    [
-      "Uploading {}…",
-      "{0} uploaden…"
-    ],
-    [
       "{} added at {}.",
       "{0} toegevoegd op {1}."
     ],
     [
-      "Beat added at {}.",
-      "Beat toegevoegd op {0}."
-    ],
-    [
-      "{} stem + Mix.wav in {}",
-      "{0} stem + Mix.wav in {1}"
-    ],
-    [
-      "{} stems + Mix.wav in {}",
-      "{0} stems + Mix.wav in {1}"
-    ],
-    [
-      "That output cannot be used ({}).",
-      "Die uitgang kan niet gebruikt worden ({0})."
-    ],
-    [
-      "No access to the microphone ({}).",
-      "Geen toegang tot de microfoon ({0})."
-    ],
-    [
-      "No access to the microphone ({}). Allow it in System Settings → Privacy → Microphone.",
-      "Geen toegang tot de microfoon ({0}). Sta het toe in Systeeminstellingen → Privacy → Microfoon."
-    ],
-    [
-      "Saved “{}”; you are now working in “{}”.",
-      "“{0}” bewaard; je werkt nu in “{1}”."
-    ],
-    [
-      "Saved as {} — it is selected in the Finder. Open it again with “Open session file…” on the Sessions page.",
-      "Bewaard als {0} — het is geselecteerd in de Finder. Open het later weer met “Sessiebestand openen…” op de pagina Sessies."
-    ],
-    [
-      "Turning the FL Studio project into tracks — {} ({}%). Everyone in the session sees the tracks appear.",
-      "Het FL Studio-project wordt omgezet in sporen — {0} ({1}%). Iedereen in de sessie ziet de sporen verschijnen."
-    ],
-    [
-      "Turning the Logic project into tracks — {} ({}%). Everyone in the session sees the tracks appear.",
-      "Het Logic-project wordt omgezet in sporen — {0} ({1}%). Iedereen in de sessie ziet de sporen verschijnen."
-    ],
-    [
-      "FL Studio project · with {}",
-      "FL Studio-project · met {0}"
-    ],
-    [
-      "Logic Pro project · with {}",
-      "Logic Pro-project · met {0}"
-    ],
-    [
-      "live · host: {}",
-      "live · host: {0}"
-    ],
-    [
       "{} — loading…",
       "{0} — laden…"
-    ],
-    [
-      "Got “{}”. Adding it to your library…",
-      "“{0}” opgehaald. Het wordt aan je bibliotheek toegevoegd…"
-    ],
-    [
-      "{} cannot be reached right now.",
-      "{0} is nu niet bereikbaar."
     ],
     [
       "Track {}",
@@ -3533,44 +2936,16 @@ window.DAWSCANNER_NL ={
       "FX {0}%"
     ],
     [
-      "{} more insert(s) did not fit (a session holds {} tracks): {}",
-      "{0} insert(s) pasten er niet meer bij (een sessie heeft maximaal {1} sporen): {2}"
-    ],
-    [
-      "Could not open the FL project as a session: {}",
-      "Het FL-project kon niet als sessie worden geopend: {0}"
-    ],
-    [
       "{} audio file(s) not found: {}",
       "{0} audiobestand(en) niet gevonden: {1}"
-    ],
-    [
-      "{} audio file not found on this computer.",
-      "{0} audiobestand niet gevonden op deze computer."
-    ],
-    [
-      "{} audio files not found on this computer.",
-      "{0} audiobestanden niet gevonden op deze computer."
     ],
     [
       "{} track(s) without readable mixer settings play at full level.",
       "{0} spo(o)r(en) zonder leesbare mixerinstellingen spelen op vol volume."
     ],
     [
-      "{} must be a number",
-      "{0} moet een getal zijn"
-    ],
-    [
-      "unknown change: {}",
-      "onbekende wijziging: {0}"
-    ],
-    [
       "the Logic project could not be read: {}",
       "het Logic-project kon niet worden gelezen: {0}"
-    ],
-    [
-      "the render engine is not installed ({} is missing)",
-      "de render-engine is niet geïnstalleerd ({0} ontbreekt)"
     ],
     [
       "The render engine is not installed ({} is missing).",
@@ -3583,10 +2958,6 @@ window.DAWSCANNER_NL ={
     [
       "not enough room: {} needed",
       "niet genoeg ruimte: {0} nodig"
-    ],
-    [
-      "no free port for sharing ({})",
-      "geen vrije poort om te delen ({0})"
     ],
     [
       "project file not found: {}",
@@ -3605,52 +2976,12 @@ window.DAWSCANNER_NL ={
       "“{0}” ontbreekt in geen enkel project meer"
     ],
     [
-      "The render engine needs {}. Install them with: pip install -r requirements-engine.txt",
-      "De render-engine heeft {0} nodig. Installeer ze met: pip install -r requirements-engine.txt"
-    ],
-    [
-      "Made from the Logic project: every audio region is a clip you can move. Track volume is at 0 dB because Logic's plugins are not played; pan is from Logic.",
-      "Gemaakt van het Logic-project: elke audioregio is een clip die je kunt verplaatsen. Het spoorvolume staat op 0 dB omdat Logic's plugins niet meespelen; de pan komt uit Logic."
-    ],
-    [
-      "Made from the FL Studio project: one track per mixer insert, with the insert's effects; fader and pan are the track's volume and pan.",
-      "Gemaakt van het FL Studio-project: één spoor per mixer-insert, met de effecten van die insert; fader en pan zijn het volume en de pan van het spoor."
-    ],
-    [
-      "Could not split the FL project into tracks ({}); the render is used as one track.",
-      "Het FL-project kon niet in sporen worden gesplitst ({0}); de render wordt als één spoor gebruikt."
-    ],
-    [
-      "Faders and pan from Logic are applied; effects and software instruments are not. Tracks whose plugins add a lot of gain can sound quieter than in Logic.",
-      "Faders en pan uit Logic worden toegepast; effecten en software-instrumenten niet. Sporen waarvan de plugins veel volume toevoegen, kunnen zachter klinken dan in Logic."
-    ],
-    [
       "Logic Pro project: the audio regions play at their place on the timeline. Track volume, pan, effects and software instruments are not played.",
       "Logic Pro-project: de audioregio's spelen op hun plek op de tijdlijn. Spoorvolume, pan, effecten en software-instrumenten worden niet afgespeeld."
     ],
     [
       "No audio regions found on the timeline. Logic projects with only software instruments cannot be played; listen to a bounce instead.",
       "Geen audioregio's gevonden op de tijdlijn. Logic-projecten met alleen software-instrumenten kunnen niet worden afgespeeld; luister in plaats daarvan naar een bounce."
-    ],
-    [
-      "{} audio file not found on this computer.",
-      "{0} audiobestand niet gevonden op deze computer."
-    ],
-    [
-      "Copied “{}” — paste it at the playhead.",
-      "“{0}” gekopieerd — plak hem op de afspeelkop."
-    ],
-    [
-      "Cut “{}” — paste it with ⌘/Ctrl+V.",
-      "“{0}” geknipt — plak hem met ⌘/Ctrl+V."
-    ],
-    [
-      "Added {} track to the album.",
-      "{0} nummer aan het album toegevoegd."
-    ],
-    [
-      "Added {} tracks to the album.",
-      "{0} nummers aan het album toegevoegd."
     ],
     [
       "Album zip ready: {}. It is in your export folder.",
@@ -3677,14 +3008,6 @@ window.DAWSCANNER_NL ={
       "{0} nummer"
     ],
     [
-      "{} track was not on this disk and left out.",
-      "{0} nummer stond niet op deze schijf en is weggelaten."
-    ],
-    [
-      "{} tracks were not on this disk and left out.",
-      "{0} nummers stonden niet op deze schijf en zijn weggelaten."
-    ],
-    [
       "Received zips are unpacked in {}.",
       "Ontvangen zips worden uitgepakt in {0}."
     ],
@@ -3697,56 +3020,12 @@ window.DAWSCANNER_NL ={
       "“{0}” gemaakt van het gedeelde pakket."
     ],
     [
-      "Delete “{}” and its audio from this computer? Songs you already put in one of your own albums stay where they are.",
-      "“{0}” en de audio ervan van deze computer verwijderen? Songs die je al in een eigen album hebt gezet blijven staan."
-    ],
-    [
-      "{}, with {} audio files from your computer.",
-      "{0}, met {1} audiobestanden van je computer."
-    ],
-    [
-      "{}, with {} audio file from your computer.",
-      "{0}, met {1} audiobestand van je computer."
-    ],
-    [
       "Selection zip ready: {}. It is in your export folder.",
       "Selectie-zip klaar: {0}. Hij staat in je exportmap."
     ],
     [
       "Adding one song from {} to an album.",
       "Eén nummer van {0} aan een album toevoegen."
-    ],
-    [
-      "Adding {} songs from {} to an album.",
-      "{0} nummers van {1} aan een album toevoegen."
-    ],
-    [
-      "Added the song to “{}”.",
-      "Het nummer is aan “{0}” toegevoegd."
-    ],
-    [
-      "Added {} songs to “{}”.",
-      "{0} nummers zijn aan “{1}” toegevoegd."
-    ],
-    [
-      "Received “{}” — {} track. It is under Shared with you.",
-      "“{0}” ontvangen — {1} nummer. Het staat onder Gedeeld met jou."
-    ],
-    [
-      "Received “{}” — {} tracks. It is under Shared with you.",
-      "“{0}” ontvangen — {1} nummers. Het staat onder Gedeeld met jou."
-    ],
-    [
-      "Received “{}” from {} — {} track. It is under Shared with you.",
-      "“{0}” ontvangen van {1} — {2} nummer. Het staat onder Gedeeld met jou."
-    ],
-    [
-      "Received “{}” from {} — {} tracks. It is under Shared with you.",
-      "“{0}” ontvangen van {1} — {2} nummers. Het staat onder Gedeeld met jou."
-    ],
-    [
-      "Shared music is unpacked into a folder of its own. Received zips are unpacked in {}.",
-      "Gedeelde muziek wordt in een eigen map uitgepakt. Ontvangen zips worden uitgepakt in {0}."
     ],
     [
       "Add song",
@@ -3813,14 +3092,6 @@ window.DAWSCANNER_NL ={
       "Losse sporen renderen — {0}"
     ],
     [
-      "{} tracks queued — you can keep working.",
-      "{0} sporen in de wachtrij — je kunt gewoon doorwerken."
-    ],
-    [
-      "{} tracks queued for FL Studio — keep FL closed meanwhile.",
-      "{0} sporen in de wachtrij voor FL Studio — houd FL zolang dicht."
-    ],
-    [
       "{} tracks written (raw)",
       "{0} sporen geschreven (rauw)"
     ],
@@ -3837,128 +3108,20 @@ window.DAWSCANNER_NL ={
       "Spoor {0} van {1}: {2} — {3}"
     ],
     [
-      "{} thing needs attention. Every fix below changes only the index or the settings.",
-      "{0} ding vraagt aandacht. Elke reparatie hieronder wijzigt alleen de index of de instellingen."
-    ],
-    [
-      "{} things need attention. Every fix below changes only the index or the settings.",
-      "{0} dingen vragen aandacht. Elke reparatie hieronder wijzigt alleen de index of de instellingen."
-    ],
-    [
       "Checked {} · {}s",
       "Gecontroleerd {0} · {1}s"
     ],
     [
-      "{} project forgotten — checking again…",
-      "{0} project vergeten — opnieuw controleren…"
+      "Now playing: {}",
+      "Nu speelt: {0}"
     ],
     [
-      "{} projects forgotten — checking again…",
-      "{0} projecten vergeten — opnieuw controleren…"
+      "· ± {} left",
+      "· ± {0} over"
     ],
     [
-      "{} project forgotten · {} skipped — checking again…",
-      "{0} project vergeten · {1} overgeslagen — opnieuw controleren…"
-    ],
-    [
-      "{} projects forgotten · {} skipped — checking again…",
-      "{0} projecten vergeten · {1} overgeslagen — opnieuw controleren…"
-    ],
-    [
-      "{} render link unlinked — checking again…",
-      "{0} renderkoppeling ontkoppeld — opnieuw controleren…"
-    ],
-    [
-      "{} render links unlinked — checking again…",
-      "{0} renderkoppelingen ontkoppeld — opnieuw controleren…"
-    ],
-    [
-      "{} sample marked missing — checking again…",
-      "{0} sample als ontbrekend gemarkeerd — opnieuw controleren…"
-    ],
-    [
-      "{} samples marked missing — checking again…",
-      "{0} samples als ontbrekend gemarkeerd — opnieuw controleren…"
-    ],
-    [
-      "{} folder removed from the settings — checking again…",
-      "{0} map uit de instellingen gehaald — opnieuw controleren…"
-    ],
-    [
-      "{} folders removed from the settings — checking again…",
-      "{0} mappen uit de instellingen gehaald — opnieuw controleren…"
-    ],
-    [
-      "{} broken trash entry cleaned up — checking again…",
-      "{0} kapotte prullenbakregel opgeruimd — opnieuw controleren…"
-    ],
-    [
-      "{} broken trash entries cleaned up — checking again…",
-      "{0} kapotte prullenbakregels opgeruimd — opnieuw controleren…"
-    ],
-    [
-      "{} project still points here",
-      "{0} project wijst hier nog naar"
-    ],
-    [
-      "{} projects still point here",
-      "{0} projecten wijzen hier nog naar"
-    ],
-    [
-      "{} path is offline. Nothing there is changed; reconnect the disk and check again.",
-      "{0} pad is offline. Daar wordt niets gewijzigd; sluit de schijf opnieuw aan en controleer opnieuw."
-    ],
-    [
-      "{} paths are offline. Nothing there is changed; reconnect the disk and check again.",
-      "{0} paden zijn offline. Daar wordt niets gewijzigd; sluit de schijf opnieuw aan en controleer opnieuw."
-    ],
-    [
-      "{} trash file is gone from the trash",
-      "{0} prullenbakbestand is weg uit de prullenbak"
-    ],
-    [
-      "{} trash files are gone from the trash",
-      "{0} prullenbakbestanden zijn weg uit de prullenbak"
-    ],
-    [
-      "{} file no longer at the original path",
-      "{0} bestand staat niet meer op het oorspronkelijke pad"
-    ],
-    [
-      "{} files no longer at the original path",
-      "{0} bestanden staan niet meer op het oorspronkelijke pad"
-    ],
-    [
-      "{} folder without a manifest (left alone)",
-      "{0} map zonder manifest (met rust gelaten)"
-    ],
-    [
-      "{} folders without a manifest (left alone)",
-      "{0} mappen zonder manifest (met rust gelaten)"
-    ],
-    [
-      "{} trash entry cleaned up — checking again…",
-      "{0} prullenbakregel opgeruimd — opnieuw controleren…"
-    ],
-    [
-      "{} trash entries cleaned up — checking again…",
-      "{0} prullenbakregels opgeruimd — opnieuw controleren…"
-    ],
-    [
-      "{} empty trash round cleaned up — checking again…",
-      "{0} lege prullenbakronde opgeruimd — opnieuw controleren…"
-    ],
-    [
-      "{} empty trash rounds cleaned up — checking again…",
-      "{0} lege prullenbakrondes opgeruimd — opnieuw controleren…"
-    ],
-    [
-      "{} folder is offline. Nothing there is changed; reconnect the disk and check again.",
-      "{0} map is offline. Daar wordt niets gewijzigd; sluit de schijf opnieuw aan en controleer opnieuw."
-    ],
-    [
-      "{} folders are offline. Nothing there is changed; reconnect the disk and check again.",
-      "{0} mappen zijn offline. Daar wordt niets gewijzigd; sluit de schijf opnieuw aan en controleer opnieuw."
+      "{} of {}",
+      "{0} van {1}"
     ]
   ],
   "html": {
