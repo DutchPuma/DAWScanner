@@ -376,7 +376,6 @@ window.DAWSCANNER_NL ={
     "Filter their projects…": "Filter hun projecten…",
     "Filter their library": "Filter hun bibliotheek",
     "Nothing to show yet. Connect a DAWScanner and press Browse their library.": "Nog niets te zien. Verbind een DAWScanner en druk op Bekijk hun bibliotheek.",
-    "Remove all": "Alles verwijderen",
     "Release folder": "Releasemap",
     "Release type": "Releasetype",
     "Artist name": "Artiestennaam",
@@ -546,7 +545,6 @@ window.DAWSCANNER_NL ={
     "Checking whether that DAWScanner answers…": "Kijken of die DAWScanner antwoordt…",
     "Loading samples": "Samples laden",
     "Next track": "Volgend nummer",
-    "Linked render": "Gekoppelde render",
     "Make the zip if needed and open WeTransfer in your browser": "Maakt zo nodig de zip en opent WeTransfer in je browser",
     "Your files stay yours": "Je bestanden blijven van jou",
     "Sharing without a cloud": "Samen delen zonder cloud",
@@ -575,10 +573,8 @@ window.DAWSCANNER_NL ={
     "Search received projects…": "Ontvangen projecten zoeken…",
     "Group by": "Groepeer op",
     "Nothing": "Niets",
-    "Who sent it": "Wie het stuurde",
     "Month": "Maand",
     "Collapse groups": "Groepen dichtvouwen",
-    "Expand groups": "Groepen openvouwen",
     "Type": "Type",
     "View": "Weergave",
     "Rows": "Rijen",
@@ -599,18 +595,13 @@ window.DAWSCANNER_NL ={
     "Versions": "Versies",
     "Release…": "Release…",
     "Name this release": "Geef deze release een naam",
-    "Nothing new since your last visit.": "Niets nieuws sinds je laatste bezoek.",
-    "This is your first look at these projects.": "Dit is je eerste blik op deze projecten.",
     "Smaller cards": "Kleinere kaarten",
-    "Bigger cards": "Grotere kaarten",
     "Clear the sender filter": "Filter op afzender wissen",
     "From": "Van",
     "Date": "Datum",
     "Unopened": "Ongeopend",
     "Reveal": "Toon in map",
     "Choose a label": "Kies een label",
-    "Nothing matches that search.": "Niets gevonden met die zoekopdracht.",
-    "Who sent it is unknown": "Afzender onbekend",
     "No folder": "Geen map",
     "No date": "Geen datum",
     "Let them change the tracklist": "Laat hen de tracklist aanpassen",
@@ -664,7 +655,6 @@ window.DAWSCANNER_NL ={
     "that zip is empty": "die zip is leeg",
     "that zip is not on this disk (any more)": "die zip staat niet meer op deze schijf",
     "the other DAWScanner did not answer in time": "de andere DAWScanner antwoordde niet op tijd",
-    "These zips cannot be listed right now. The folder below says why.": "Deze zips kunnen nu niet worden getoond. De map eronder zegt waarom.",
     "Shared projects": "Gedeelde projecten",
     "Share & receive": "Delen & ontvangen",
     "Send & receive": "Versturen & ontvangen",
@@ -674,7 +664,6 @@ window.DAWSCANNER_NL ={
     "Projects you received from others and the zips you made to send": "Projecten die je van anderen ontving en de zips die je zelf klaarmaakte om te versturen",
     "Open the folder where the zips you made are kept": "Open de map met de zips die je hebt gemaakt",
     "Open a project someone sent you as a DAWScanner zip (for example through WeTransfer)": "Open een project dat iemand je stuurde als DAWScanner-zip (bijvoorbeeld via WeTransfer)",
-    "Choose an export folder in Settings → Sharing to make zips.": "Kies een exportmap in Instellingen → Delen om zips te maken.",
     "DAWScanner finds every FL Studio and Logic project on your disks and puts them in one place: listen, judge, clean up, plan and send. This tour walks past every page and shows what each one is for. Skip ahead whenever you like; you can take it again from Settings.": "DAWScanner vindt elk FL Studio- en Logic-project op je schijven en zet ze op één plek: luisteren, beoordelen, opruimen, plannen en versturen. Deze rondleiding loopt langs elke pagina en laat zien waar hij voor is. Sla gerust over wat je al kent; je kunt hem opnieuw starten via Instellingen.",
     "(always visible)": "(altijd zichtbaar)",
     "(English or Nederlands), themes, and": "(Engels of Nederlands), thema's en",
@@ -878,7 +867,6 @@ window.DAWSCANNER_NL ={
     "Every mp3 and wav, longest first — finished tracks and bounces": "Elke mp3 en wav, langste eerst — afgemaakte nummers en bounces",
     "Every project finds all of its samples.": "Elk project vindt al zijn samples.",
     "Every project folder is an album.": "Elke projectmap is een album.",
-    "Every project in the index has unique content.": "Elk project in de index heeft unieke inhoud.",
     "Every sample that your projects use was found.": "Elke sample die je projecten gebruiken is gevonden.",
     "Every sample was found.": "Elke sample is gevonden.",
     "Everywhere": "Overal",
@@ -944,7 +932,6 @@ window.DAWSCANNER_NL ={
     "Index backed up": "Index geback-upt",
     "Index backups": "Back-ups van de index",
     "Index the sample library": "De samplebibliotheek indexeren",
-    "Index your audio first": "Indexeer eerst je audio",
     "Index:": "Index:",
     "Indexing…": "Bezig met indexeren…",
     "Input": "Ingang",
@@ -1012,7 +999,6 @@ window.DAWSCANNER_NL ={
     "Main": "Hoofdmenu",
     "Maintenance": "Onderhoud",
     "Make a backup": "Een back-up maken",
-    "Make a folder in your library whose name starts with a ? — for example ?kick or ?808 bass. The text after the question mark is the search term; DAWScanner looks for it in every indexed mp3 and wav file. Then click Find new folders.": "Maak een map in je bibliotheek waarvan de naam begint met een ? — bijvoorbeeld ?kick of ?808 bass. De tekst na het vraagteken is de zoekterm; DAWScanner zoekt die in elk geïndexeerd mp3- en wav-bestand. Klik daarna op Nieuwe mappen zoeken.",
     "Make a new list": "Een nieuwe lijst maken",
     "Make audio for every FL Studio and Logic project in this list that has none yet": "Maak audio voor elk FL Studio- en Logic-project in deze lijst dat er nog geen heeft",
     "Make the zip if needed, open WeTransfer in your browser and show the zip in the Finder": "Maakt zo nodig de zip, opent WeTransfer in je browser en laat de zip zien in de Finder",
@@ -1086,7 +1072,6 @@ window.DAWSCANNER_NL ={
     "No collections yet": "Nog geen collecties",
     "No connection with DAWScanner — is the app still running?": "Geen verbinding met DAWScanner — draait de app nog?",
     "No copies yet. The first one is made the next time the app starts.": "Nog geen kopieën. De eerste wordt gemaakt als de app de volgende keer start.",
-    "No duplicate files": "Geen dubbele bestanden",
     "no effects": "geen effecten",
     "No favorites yet": "Nog geen favorieten",
     "No folders found": "Geen mappen gevonden",
@@ -1109,7 +1094,6 @@ window.DAWSCANNER_NL ={
     "No render yet — Logic ▸ plays the project itself": "Nog geen render — Logic ▸ speelt het project zelf",
     "No results": "Geen resultaten",
     "No samples in this project.": "Geen samples in dit project.",
-    "No search folders found yet": "Nog geen zoekmappen gevonden",
     "No sessions yet.": "Nog geen sessies.",
     "No shared sessions right now.": "Nu geen gedeelde sessies.",
     "No subfolders.": "Geen submappen.",
@@ -1308,7 +1292,6 @@ window.DAWSCANNER_NL ={
     "Scanning audio — this keeps running in the background.": "Audio scannen — dit loopt op de achtergrond door.",
     "Scanning folders": "Mappen scannen",
     "Scanning search folders": "Zoekmappen scannen",
-    "Scanning search folders — this keeps running in the background.": "Zoekmappen scannen — dit loopt op de achtergrond door.",
     "Scanning the sample library": "De samplebibliotheek scannen",
     "Scanning…": "Scannen…",
     "Search": "Zoeken",
@@ -1366,7 +1349,6 @@ window.DAWSCANNER_NL ={
     "Support report downloaded.": "Supportrapport gedownload.",
     "Reachable": "Bereikbaar",
     "Not reachable right now": "Nu niet bereikbaar",
-    "Checking…": "Controleren…",
     "Last received:": "Laatst ontvangen:",
     "from": "van",
     "Settings sections": "Instellingenonderdelen",
@@ -1411,7 +1393,6 @@ window.DAWSCANNER_NL ={
     "Sort by": "Sorteren op",
     "Sort the list": "De lijst sorteren",
     "Sound search": "Geluiden zoeken",
-    "sounds in the index": "geluiden in de index",
     "space": "spatie",
     "Space": "Spatie",
     "Speed": "Snelheid",
@@ -1527,7 +1508,6 @@ window.DAWSCANNER_NL ={
     "Zoom out": "Uitzoomen",
     "← All projects": "← Alle projecten",
     "⇣ Open a received zip…": "⇣ Ontvangen zip openen…",
-    "⇣ Opening…": "⇣ Openen…",
     "⇣ Receive": "⇣ Ontvangen",
     "● Open as session": "● Openen als sessie",
     "● Rec": "● Rec",
@@ -2100,61 +2080,23 @@ window.DAWSCANNER_NL ={
     "choose at least one track": "kies minstens één spoor",
     "FL Studio is not installed on this computer, so a render with effects is not possible.": "FL Studio staat niet op deze computer, dus renderen met effecten kan niet.",
     "Check the index against the disk and repair what is safe": "Controleer de index tegen de schijf en herstel wat veilig is",
-    "The index checked against the disk: missing projects, broken renders, stale sample and plugin paths, the export folder and the trash.": "De index naast de schijf: verdwenen projecten, kapotte renders, verlopen sample- en pluginpaden, de exportmap en de prullenbak.",
     "Repairs only change the index or DAWScanner's settings. Your project files, renders, samples and plugins are never moved or deleted; the only thing this page may create is the export folder you chose.": "Reparaties wijzigen alleen de index of de instellingen van DAWScanner. Je projectbestanden, renders, samples en plugins worden nooit verplaatst of verwijderd; het enige dat deze pagina kan aanmaken is de exportmap die je koos.",
-    "The check could not finish.": "De controle kon niet worden afgerond.",
-    "The index could not be checked": "De index kon niet worden gecontroleerd",
-    "Comparing the index with the disk. Nothing is changed while the check runs.": "De index wordt met de schijf vergeleken. Tijdens de controle wordt niets gewijzigd.",
-    "Everything in the index matches the disk.": "Alles in de index komt overeen met de schijf.",
-    "Projects that are gone": "Projecten die weg zijn",
-    "The index still points at these files, but the disk does not have them. Forgetting removes only the index row and its samples; nothing on disk is touched.": "De index wijst nog naar deze bestanden, maar de schijf heeft ze niet meer. Vergeten haalt alleen de indexregel en de samples weg; op de schijf wordt niets aangeraakt.",
-    "Broken render links": "Kapotte renderkoppelingen",
-    "The render this project points at is missing, empty or unreadable. Unlinking only clears that pointer; the project and any files stay where they are.": "De render waar dit project naar wijst ontbreekt, is leeg of onleesbaar. Ontkoppelen wist alleen die verwijzing; het project en alle bestanden blijven staan.",
-    "Sample paths that expired": "Verlopen samplepaden",
     "These resolved sample files are gone. Marking them missing clears the broken path and lets \"Fix samples\" look for them again; the sample names stay in the index.": "Deze gevonden samplebestanden zijn weg. Als ontbrekend markeren wist het kapotte pad, zodat \"Samples herstellen\" opnieuw kan zoeken; de samplenamen blijven in de index.",
-    "Missing sample folders": "Ontbrekende samplemappen",
-    "These folders in Settings are gone. Removing them from the settings does not touch any file; reconnect the disk instead if it is only unplugged.": "Deze mappen uit Instellingen zijn weg. Ze uit de instellingen halen raakt geen enkel bestand; sluit de schijf opnieuw aan als hij alleen losgekoppeld is.",
-    "Missing plugin folders": "Ontbrekende pluginmappen",
-    "These plugin folders in Settings are gone. Removing them from the settings does not uninstall or delete any plugin.": "Deze pluginmappen uit Instellingen zijn weg. Ze uit de instellingen halen verwijdert of deïnstalleert geen enkele plugin.",
-    "Unreachable folders": "Onbereikbare mappen",
-    "These folders are not on the disk right now. DAWScanner leaves everything that lives there alone; nothing is counted as missing and nothing can be forgotten.": "Deze mappen staan nu niet op de schijf. DAWScanner laat alles wat daar staat met rust; niets telt als verdwenen en niets kan worden vergeten.",
-    "Open the trash": "Prullenbak openen",
     "Clean up broken entries": "Kapotte regels opruimen",
     "Create folder": "Map aanmaken",
     "Mark missing": "Als ontbrekend markeren",
     "Remove from settings": "Uit instellingen halen",
-    "Everything matches the disk": "Alles komt overeen met de schijf",
-    "No missing projects, broken renders or expired sample paths. The export folder is ready and the trash holds nothing.": "Geen verdwenen projecten, kapotte renders of verlopen samplepaden. De exportmap is klaar en de prullenbak is leeg.",
-    "Projects and sample paths are compared one by one.": "Projecten en samplepaden worden één voor één vergeleken.",
-    "Export folder created — checking again…": "Exportmap aangemaakt — opnieuw controleren…",
-    "The export folder already exists.": "De exportmap bestaat al.",
-    "Repair done — checking again…": "Reparatie klaar — opnieuw controleren…",
-    "Project render": "Projectrender",
     "the file is gone": "het bestand is weg",
     "it is a folder, not a file": "het is een map, geen bestand",
     "it is not a file": "het is geen bestand",
     "the file cannot be read": "het bestand kan niet worden gelezen",
     "the file is empty": "het bestand is leeg",
-    "still in the index, no longer on the disk": "nog in de index, niet meer op de schijf",
-    "Configured in Settings": "Ingesteld in Instellingen",
-    "not on the disk": "niet op de schijf",
     "project still points here": "project wijst hier nog naar",
     "projects still point here": "projecten wijzen hier nog naar",
-    "reconnect the disk and check again": "sluit de schijf opnieuw aan en controleer opnieuw",
     "in the index": "in de index",
-    "missing project": "verdwenen project",
-    "missing projects": "verdwenen projecten",
-    "broken render": "kapotte render",
-    "broken renders": "kapotte renders",
-    "stale sample path": "verlopen samplepad",
-    "stale sample paths": "verlopen samplepaden",
-    "missing folder": "ontbrekende map",
-    "missing folders": "ontbrekende mappen",
-    "trash entries": "prullenbakregels",
     "path": "pad",
     "paths": "paden",
     "offline": "offline",
-    "No export folder is chosen yet. Choose one in Settings to export renders and audio there.": "Er is nog geen exportmap gekozen. Kies er een in Instellingen om renders en audio daar naartoe te schrijven.",
     "Check the index": "Controleer de index",
     "What needs attention": "Wat aandacht nodig heeft",
     "Sample folder": "Samplemap",
@@ -2164,10 +2106,6 @@ window.DAWSCANNER_NL ={
     "Render links offline": "Renderkoppelingen offline",
     "One or more render links point to a folder that is not reachable. They are left alone; reconnect the disk and check again.": "Een of meer renderkoppelingen wijzen naar een map die niet bereikbaar is. Ze blijven met rust; sluit de schijf opnieuw aan en controleer opnieuw.",
     "Project folder": "Projectmap",
-    "Reconnect the disk and check again": "Sluit de schijf opnieuw aan en controleer opnieuw",
-    "folder offline": "map offline",
-    "folders offline": "mappen offline",
-    "Render folder": "Render-map",
     "sample paths": "samplepaden",
     "Studio index": "Studio-index",
     "First start": "Eerste start",
@@ -2179,7 +2117,6 @@ window.DAWSCANNER_NL ={
     "Songs, tracks and stems in one queue": "Nummers, sporen en stems in één wachtrij",
     "Releases": "Releases",
     "Beatpacks, credits and a release agenda": "Beatpacks, credits en een release-agenda",
-    "The index checked against the disk": "De index naast de schijf gecontroleerd",
     "Share": "Delen",
     "Straight to another producer": "Direct naar een andere producer",
     "Local index": "Lokale index",
@@ -2488,10 +2425,6 @@ window.DAWSCANNER_NL ={
       "{0} geselecteerd"
     ],
     [
-      "{} new since your last visit.",
-      "{0} nieuw sinds je laatste bezoek."
-    ],
-    [
       "The render goes along ({}).",
       "De render gaat mee ({0})."
     ],
@@ -2716,10 +2649,6 @@ window.DAWSCANNER_NL ={
       "{0} patronen"
     ],
     [
-      "{} duplicated",
-      "{0} dubbel"
-    ],
-    [
       "{} copies left out",
       "{0} kopieën weggelaten"
     ],
@@ -2776,10 +2705,6 @@ window.DAWSCANNER_NL ={
       "{0} zoekterm{1?en:}"
     ],
     [
-      "{} sounds in the index",
-      "{0} geluiden in de index"
-    ],
-    [
       "{} search folders found",
       "{0} zoekmappen gevonden"
     ],
@@ -2826,10 +2751,6 @@ window.DAWSCANNER_NL ={
     [
       "{} could not be read",
       "{0} kon niet gelezen worden"
-    ],
-    [
-      "{} per copy",
-      "{0} per kopie"
     ],
     [
       "{} wasted",
@@ -3148,10 +3069,6 @@ window.DAWSCANNER_NL ={
       "Geen projectmap bevat “{0}”."
     ],
     [
-      "No sound with “{}” in the name.",
-      "Geen geluid met “{0}” in de naam."
-    ],
-    [
       "No unused audio clips in {}.",
       "Geen ongebruikte audioclips in {0}."
     ],
@@ -3186,10 +3103,6 @@ window.DAWSCANNER_NL ={
     [
       "Received “{}”. Adding it to your library…",
       "“{0}” ontvangen. Het wordt aan je bibliotheek toegevoegd…"
-    ],
-    [
-      "Received “{}” from {}. Adding it to your library…",
-      "“{0}” ontvangen van {1}. Het wordt aan je bibliotheek toegevoegd…"
     ],
     [
       "Registered as {}.",
@@ -3266,10 +3179,6 @@ window.DAWSCANNER_NL ={
     [
       "Show all {}",
       "Alle {0} tonen"
-    ],
-    [
-      "Show {} more ({} of {})",
-      "Toon {0} meer ({1} van {2})"
     ],
     [
       "Surface: {}.",
@@ -3508,10 +3417,6 @@ window.DAWSCANNER_NL ={
       "“{0}” opgehaald. Het wordt aan je bibliotheek toegevoegd…"
     ],
     [
-      "“{}” is in {}; it shows up after the next scan.",
-      "“{0}” staat in {1}; het verschijnt na de volgende scan."
-    ],
-    [
       "{} cannot be reached right now.",
       "{0} is nu niet bereikbaar."
     ],
@@ -3740,22 +3645,6 @@ window.DAWSCANNER_NL ={
       "“{0}” geknipt — plak hem met ⌘/Ctrl+V."
     ],
     [
-      "Received projects are unpacked into {}",
-      "Ontvangen projecten worden uitgepakt in {0}"
-    ],
-    [
-      "These zips are in {}. WeTransfer does the sending; this list is what you made.",
-      "Deze zips staan in {0}. WeTransfer verstuurt ze; deze lijst toont wat je maakte."
-    ],
-    [
-      "The export folder {} does not exist (any more). Choose another one in Settings → Sharing.",
-      "De exportmap {0} bestaat niet meer. Kies een andere in Instellingen → Delen."
-    ],
-    [
-      "The export folder {} cannot be read right now. Give DAWScanner access to it, or reconnect the disk.",
-      "De exportmap {0} kan nu niet worden gelezen. Geef DAWScanner toegang ertoe, of sluit de schijf opnieuw aan."
-    ],
-    [
       "Added {} track to the album.",
       "{0} nummer aan het album toegevoegd."
     ],
@@ -3960,38 +3849,6 @@ window.DAWSCANNER_NL ={
       "Gecontroleerd {0} · {1}s"
     ],
     [
-      "Forget all {}",
-      "Alle {0} vergeten"
-    ],
-    [
-      "Unlink all {}",
-      "Alle {0} ontkoppelen"
-    ],
-    [
-      "Mark all {} missing",
-      "Alle {0} als ontbrekend markeren"
-    ],
-    [
-      "Remove all {}",
-      "Alle {0} verwijderen"
-    ],
-    [
-      "The export folder is gone: {}. It can be created again; nothing else is created.",
-      "De exportmap is weg: {0}. Hij kan opnieuw worden aangemaakt; verder wordt niets aangemaakt."
-    ],
-    [
-      "The export folder is gone and the folder above it is not reachable or writable: {}. Reconnect the disk or choose another folder in Settings.",
-      "De exportmap is weg en de map erboven is niet bereikbaar of beschrijfbaar: {0}. Sluit de schijf opnieuw aan of kies een andere map in Instellingen."
-    ],
-    [
-      "The export path is not a folder: {}. Choose another folder in Settings.",
-      "Het exportpad is geen map: {0}. Kies een andere map in Instellingen."
-    ],
-    [
-      "The export folder cannot be written to: {}. Choose another folder in Settings or fix its permissions.",
-      "In de exportmap kan niet worden geschreven: {0}. Kies een andere map in Instellingen of herstel de rechten."
-    ],
-    [
       "{} project forgotten — checking again…",
       "{0} project vergeten — opnieuw controleren…"
     ],
@@ -4072,14 +3929,6 @@ window.DAWSCANNER_NL ={
       "{0} bestanden staan niet meer op het oorspronkelijke pad"
     ],
     [
-      "{} empty round",
-      "{0} lege ronde"
-    ],
-    [
-      "{} empty rounds",
-      "{0} lege rondes"
-    ],
-    [
       "{} folder without a manifest (left alone)",
       "{0} map zonder manifest (met rust gelaten)"
     ],
@@ -4110,10 +3959,6 @@ window.DAWSCANNER_NL ={
     [
       "{} folders are offline. Nothing there is changed; reconnect the disk and check again.",
       "{0} mappen zijn offline. Daar wordt niets gewijzigd; sluit de schijf opnieuw aan en controleer opnieuw."
-    ],
-    [
-      "Showing the first {} of {}. The card's fix still handles all of them.",
-      "De eerste {0} van {1} worden getoond. De reparatie voor de hele kaart geldt voor ze allemaal."
     ]
   ],
   "html": {
@@ -4194,13 +4039,11 @@ window.DAWSCANNER_NL ={
     "Everything you ever added to an album, newest first. The files stay where they are on disk; <b>Add</b> puts a track in this album, and the same track can sit in several albums.": "Alles wat je ooit aan een album toevoegde, nieuwste eerst. De bestanden blijven staan waar ze op schijf staan; <b>Toevoegen</b> zet een nummer in dit album, en hetzelfde nummer kan in meerdere albums staan.",
     "Tick what goes in the zip, then send it through WeTransfer. Someone with DAWScanner opens it with <b>⇣ Open received…</b> on the <b>Music</b> page and gets the project with its samples linked.": "Vink aan wat er in de zip gaat en verstuur hem via WeTransfer. Iemand met DAWScanner opent hem met <b>⇣ Ontvangen openen…</b> op de pagina <b>Muziek</b> en krijgt het project met de samples al gekoppeld.",
     "Two directions in one place. <b>Received</b>: projects other producers sent you as a DAWScanner zip — unpacked into your inbox folder, with who sent it and their note. <b>Sent</b>: the zips you made in your export folder, ready to drag into WeTransfer. Open a zip you got with <b>⇣ Open a received zip…</b>: it is unpacked, indexed, and its samples are linked. A project from another computer points at folders you do not have, so add one line per difference under Settings → <b>Folders</b> — something like <code>D:\\Samples = /mnt/laptop2/Samples</code>. Whatever is still missing turns up under <b>Missing samples</b>, where you can point at the folder that does have it.": "Twee richtingen op één plek. <b>Ontvangen</b>: projecten die andere producers je als DAWScanner-zip stuurden — uitgepakt in je ontvangstmap, met van wie en hun bericht. <b>Verzonden</b>: de zips die je in je exportmap maakte, klaar om in WeTransfer te slepen. Open een zip die je kreeg met <b>⇣ Ontvangen zip openen…</b>: hij wordt uitgepakt, in de index gezet en de samples worden gekoppeld. Een project van een andere computer wijst naar mappen die jij niet hebt, dus zet per verschil één regel onder Instellingen → <b>Mappen</b> — bijvoorbeeld <code>D:\\Samples = /mnt/laptop2/Samples</code>. Wat dan nog ontbreekt staat onder <b>Ontbrekende samples</b>, waar je de map kunt aanwijzen die het bestand wél heeft.",
-    "Nothing received yet. Get a zip from someone and open it with <b>⇣ Open a received zip…</b>": "Nog niets ontvangen. Krijg een zip van iemand en open hem met <b>⇣ Ontvangen zip openen…</b>",
     "DAWScanner looks through your folders again and picks up new and changed projects. The first scan of a big share takes a while; it runs in its own process, so you can keep working and it even continues when you close this window. A share that is not mounted is reported at the top with <b>Reconnect</b>. Scanning also starts by itself after you change folders in Settings.": "DAWScanner kijkt opnieuw door je mappen en pakt nieuwe en gewijzigde projecten op. De eerste scan van een grote share duurt even; hij loopt in een eigen proces, dus je kunt doorwerken en hij gaat zelfs door als je dit venster sluit. Een share die niet gekoppeld is staat bovenaan met <b>Opnieuw verbinden</b>. Scannen start ook vanzelf als je in Instellingen mappen verandert.",
     "<b>Missing samples</b>: projects whose samples DAWScanner cannot find, with a way to link them. <b>Duplicate files</b>: the same file in more places. <b>Unused audio</b>: audio clips that are on no timeline. <b>Audio by length</b> and <b>Sound search</b> help you find bounces and sounds.": "<b>Ontbrekende samples</b>: projecten waarvan DAWScanner de samples niet vindt, met een manier om ze te koppelen. <b>Dubbele bestanden</b>: hetzelfde bestand op meer plekken. <b>Ongebruikte audio</b>: audioclips die op geen enkele tijdlijn staan. <b>Audio op lengte</b> en <b>Geluiden zoeken</b> helpen je bounces en geluiden te vinden.",
     "<b>Review</b> goes through the list one project at a time: listen, press <b>1–9</b> for a label, <b>→</b> to skip. <b>Shuffle</b> plays your archive in random order, for rediscovering old ideas.": "<b>Beoordelen</b> loopt de lijst één project tegelijk door: luister, druk op <b>1–9</b> voor een label, <b>→</b> om over te slaan. <b>Shuffle</b> speelt je archief in willekeurige volgorde, om oude ideeën terug te vinden.",
     "<kbd>1</kbd>–<kbd>8</kbd> grade · <kbd>space</kbd> play · <kbd>→</kbd> next · <kbd>Esc</kbd> close": "<kbd>1</kbd>–<kbd>8</kbd> beoordelen · <kbd>spatie</kbd> afspelen · <kbd>→</kbd> volgende · <kbd>Esc</kbd> sluiten",
     "A copy of the index is made once a week in a <code>backups</code> folder next to it; a new copy replaces the previous one, so only the newest stays on disk. Your labels, favorites and reviews live only in that file.": "Eens per week wordt een kopie van de index gemaakt in een map <code>backups</code> ernaast; een nieuwe kopie vervangt de vorige, dus alleen de nieuwste blijft op schijf. Je labels, favorieten en beoordelingen staan alleen in dat bestand.",
-    "Click <b>Scan audio</b> on the Audio page; after that a search folder finds its sounds.": "Klik op <b>Audio scannen</b> op de pagina Audio op lengte; daarna vindt een zoekmap zijn geluiden.",
     "Click <b>Scan audio</b> to index the mp3 and wav files in your project folders.": "Klik op <b>Audio scannen</b> om de mp3- en wav-bestanden in je projectmappen te indexeren.",
     "Every project folder with two or more projects is an album. <strong>Review</strong> opens the tracks of that album in name order in the review card; you continue with the next track afterwards. Autosaves do not count and copies with the same content count as one track.": "Elke projectmap met twee of meer projecten is een album. <strong>Beoordelen</strong> opent de nummers van dat album op naamvolgorde in de beoordeelkaart; daarna ga je door met het volgende nummer. Autosaves tellen niet mee en kopieën met dezelfde inhoud tellen als één nummer.",
     "Everything DAWScanner found in your project folders. <b>All projects</b> is the full list, <b>Favorites</b> the ones you starred, <b>Folders</b> shows which folders take the most space, and <b>Albums</b> lets you listen to a folder track by track. <b>Lists &amp; filters</b> folds open collections, your own lists, categories, plugins and BPM.": "Alles wat DAWScanner in je projectmappen vond. <b>Alle projecten</b> is de volledige lijst, <b>Favorieten</b> die met een ster, <b>Mappen</b> laat zien welke mappen de meeste ruimte innemen, en met <b>Albums</b> luister je een map nummer voor nummer. <b>Lijsten &amp; filters</b> klapt collecties, je eigen lijsten, categorieën, plugins en BPM open.",
@@ -4219,7 +4062,6 @@ window.DAWSCANNER_NL ={
     "WeTransfer asks where the zip should go. Put the address you send to most under Settings → <b>Sharing</b> once: the WeTransfer window then fills it in for you. Do it now, or skip it and type it in whenever you send something.": "WeTransfer vraagt waar de zip heen moet. Zet het adres dat je het vaakst gebruikt één keer onder Instellingen → <b>Delen</b>: het WeTransfer-venster vult het dan alvast in. Doe het nu, of sla het over en typ het wanneer je iets verstuurt.",
     "An album is your own tracklist, not a folder. Add bounces and demos with <b>+ Add music…</b>, put them in order, and play them with the bar under the page. <b>Make zip</b> puts one zip in your export folder. Music another producer sends you lands under <b>Shared with you</b>: listen there, then add one song or the whole pack to an album — that is how a collab EP comes together.": "Een album is je eigen tracklist, geen map. Zet bounces en demo's erbij met <b>+ Muziek toevoegen…</b>, orden ze en speel ze af met de balk onderaan de pagina. <b>Zip maken</b> zet één zip in je exportmap. Muziek die een andere producer je stuurt, komt onder <b>Gedeeld met jou</b>: luister daar, en zet daarna één nummer of het hele pakket in een album — zo komt een collab-ep tot stand.",
     "Open a zip someone sent you with <b>⇣ Open received…</b>. Stay in this tab to listen and build an album from it.": "Open een zip die iemand je stuurde met <b>⇣ Ontvangen openen…</b>. Blijf in deze tab om te luisteren en er een album van te maken.",
-    "No zips yet. Open a project and use <b>Make ZIP</b> under <b>Send this project</b>, or share a music selection under <b>Music albums</b>.": "Nog geen zips. Open een project en gebruik <b>Zip maken</b> onder <b>Dit project versturen</b>, of deel een muziekselectie onder <b>Muziekalbums</b>.",
     "Next to <b>Library</b>, <b>Listen &amp; judge</b>, <b>Share &amp; receive</b> and <b>Clean up</b>, and in the title of every page, sits a small <b>ⓘ</b>. Click it whenever you wonder what something is for: you get a short explanation, and on most pages a <b>Walk through this page</b> button that shows just that page step by step.": "Naast <b>Bibliotheek</b>, <b>Luisteren &amp; beoordelen</b>, <b>Delen &amp; ontvangen</b> en <b>Opruimen</b>, en in de titel van elke pagina, staat een kleine <b>ⓘ</b>. Klik erop als je je afvraagt waar iets voor is: je krijgt een korte uitleg, en op de meeste pagina's een knop <b>Rondleiding op deze pagina</b> die alleen die pagina stap voor stap laat zien.",
     "<b>Raw</b> — without any effect: no plugins like Auto-Tune, no FL effects or EQ. Fast, made by DAWScanner.": "<b>Rauw</b> — zonder enig effect: geen plugins zoals Auto-Tune, geen FL-effecten of EQ. Snel, gemaakt door DAWScanner.",
     "<b>With all effects</b> — FL Studio renders each track itself, exactly as in FL. FL opens once per track; close FL first.": "<b>Met alle effecten</b> — FL Studio rendert elk spoor zelf, precies zoals in FL. FL opent één keer per spoor; sluit FL eerst.",

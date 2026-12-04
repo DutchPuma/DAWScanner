@@ -1,6 +1,6 @@
 {
  "meta": {
-  "generated_at": "2026-12-04T22:32:10",
+  "generated_at": "2026-12-04T22:51:38",
   "root": "DAWScanner",
   "tool": "scan_graph.py",
   "version": "1",
@@ -10330,7 +10330,7 @@
    "key": "web/app.js",
    "label": "app.js",
    "path": "web/app.js",
-   "lines": 18301,
+   "lines": 17090,
    "subsystem": "ui",
    "doc": "UI-bestand zonder buildstap"
   },
@@ -10380,7 +10380,7 @@
    "key": "web/nl.js",
    "label": "nl.js",
    "path": "web/nl.js",
-   "lines": 4232,
+   "lines": 4074,
    "subsystem": "ui",
    "doc": "UI-bestand zonder buildstap"
   },
@@ -19879,7 +19879,7 @@
    "source": "frontend:web/app.js",
    "target": "endpoint:GET /api/projects",
    "kind": "calls",
-   "weight": 8
+   "weight": 7
   },
   {
    "source": "frontend:web/app.js",
@@ -19903,7 +19903,7 @@
    "source": "frontend:web/app.js",
    "target": "endpoint:POST /api/projects/:int/label",
    "kind": "calls",
-   "weight": 7
+   "weight": 6
   },
   {
    "source": "frontend:web/app.js",
@@ -19997,43 +19997,7 @@
   },
   {
    "source": "frontend:web/app.js",
-   "target": "endpoint:GET /api/sounds",
-   "kind": "calls",
-   "weight": 1
-  },
-  {
-   "source": "frontend:web/app.js",
-   "target": "endpoint:GET /api/sounds/matches",
-   "kind": "calls",
-   "weight": 1
-  },
-  {
-   "source": "frontend:web/app.js",
-   "target": "endpoint:POST /api/sounds/scan",
-   "kind": "calls",
-   "weight": 1
-  },
-  {
-   "source": "frontend:web/app.js",
    "target": "endpoint:GET /api/cleanup",
-   "kind": "calls",
-   "weight": 1
-  },
-  {
-   "source": "frontend:web/app.js",
-   "target": "endpoint:GET /api/maintenance",
-   "kind": "calls",
-   "weight": 1
-  },
-  {
-   "source": "frontend:web/app.js",
-   "target": "endpoint:POST /api/maintenance/check",
-   "kind": "calls",
-   "weight": 1
-  },
-  {
-   "source": "frontend:web/app.js",
-   "target": "endpoint:POST /api/maintenance/repair",
    "kind": "calls",
    "weight": 1
   },
@@ -20071,7 +20035,7 @@
    "source": "frontend:web/app.js",
    "target": "endpoint:POST /api/projects/:int/launch",
    "kind": "calls",
-   "weight": 8
+   "weight": 6
   },
   {
    "source": "frontend:web/app.js",
@@ -20087,15 +20051,9 @@
   },
   {
    "source": "frontend:web/app.js",
-   "target": "endpoint:GET /api/duplicates",
-   "kind": "calls",
-   "weight": 1
-  },
-  {
-   "source": "frontend:web/app.js",
    "target": "endpoint:GET /api/state",
    "kind": "calls",
-   "weight": 2
+   "weight": 1
   },
   {
    "source": "frontend:web/app.js",
@@ -20185,7 +20143,7 @@
    "source": "frontend:web/app.js",
    "target": "endpoint:POST /api/projects/label",
    "kind": "calls",
-   "weight": 3
+   "weight": 2
   },
   {
    "source": "frontend:web/app.js",
@@ -20453,27 +20411,9 @@
   },
   {
    "source": "frontend:web/app.js",
-   "target": "endpoint:GET /api/shared",
-   "kind": "calls",
-   "weight": 2
-  },
-  {
-   "source": "frontend:web/app.js",
-   "target": "endpoint:POST /api/export/folder",
-   "kind": "calls",
-   "weight": 1
-  },
-  {
-   "source": "frontend:web/app.js",
-   "target": "endpoint:POST /api/share/receive",
-   "kind": "calls",
-   "weight": 1
-  },
-  {
-   "source": "frontend:web/app.js",
    "target": "endpoint:POST /api/scan",
    "kind": "calls",
-   "weight": 2
+   "weight": 1
   },
   {
    "source": "frontend:web/app.js",
@@ -20736,12 +20676,6 @@
   {
    "source": "frontend:web/app.js",
    "target": "endpoint:GET /api/plugins",
-   "kind": "calls",
-   "weight": 1
-  },
-  {
-   "source": "frontend:web/app.js",
-   "target": "endpoint:POST /api/duplicates/trash",
    "kind": "calls",
    "weight": 1
   },
@@ -24402,7 +24336,7 @@
  ],
  "stats": {
   "nodes": 464,
-  "edges": 1711,
+  "edges": 1700,
   "node_kinds": {
    "decision": 34,
    "doc": 2,
@@ -24417,7 +24351,7 @@
   },
   "edge_kinds": {
    "applies-to": 129,
-   "calls": 149,
+   "calls": 138,
    "contains": 120,
    "imports": 214,
    "loads": 8,

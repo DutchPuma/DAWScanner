@@ -1,6 +1,6 @@
 # Knowledge graph — DAWScanner
 
-> Automatisch gegenereerd uit de code op **2026-12-04 22:32:10** door `knowledge-graph/scan_graph.py`.
+> Automatisch gegenereerd uit de code op **2026-12-04 22:51:38** door `knowledge-graph/scan_graph.py`.
 > Verversen: `python3 knowledge-graph/scan_graph.py` of de **Refresh**-knop in de viewer.
 > Handgeschreven en dus bewaard bij een refresh: `knowledge-graph/decisions.json` en `knowledge-graph/architecture.json`.
 
@@ -34,7 +34,7 @@ Elke rand heeft `source`, `target` en `kind`; `imports`/`calls`/`serves` hebben 
 | HTTP-endpoints | 158 |
 | SQLite-tabellen | 34 |
 | Testbestanden | 51 met 744 testfuncties |
-| Nodes / randen | 464 / 1711 |
+| Nodes / randen | 464 / 1700 |
 
 Verdeling per node-soort: `decision` 34, `doc` 2, `endpoint` 158, `external` 50, `frontend` 10, `module` 108, `process` 5, `subsystem` 12, `table` 34, `test` 51.
 
@@ -1453,7 +1453,7 @@ Elke route uit de dispatcher in `server.py`, met de `App`-methode die hem afhand
 | `GET /api/trash/<param>/:int` | `trash_audio_path` | `cleanup.py` | — | 404 |
 | `POST /api/wetransfer` | `send_with_wetransfer` | `indexer.py` | same-origin, loopback | 400, 403, 500 |
 
-Routes die de UI niet aanroept (bedoeld voor externe tools, tests of de meegeleverde scripts): `GET /api/audio-files/:int`, `GET /api/audio/:int`, `GET /api/diagnostics`, `GET /api/diagnostics/report`, `POST /api/music/albums/:int/<param>`, `GET /api/music/assets/:int/file`, `GET /api/music/tracks/:int/audio`, `GET /api/projects/:int/ab-audio`, `GET /api/projects/:int/bundle/:int`, `GET /api/projects/:int/effects-audio`, `GET /api/projects/:int/sample/:int`, `GET /api/trash/<param>/:int`.
+Routes die de UI niet aanroept (bedoeld voor externe tools, tests of de meegeleverde scripts): `GET /api/audio-files/:int`, `GET /api/audio/:int`, `GET /api/diagnostics`, `GET /api/diagnostics/report`, `GET /api/duplicates`, `POST /api/duplicates/trash`, `POST /api/export/folder`, `GET /api/maintenance`, `POST /api/maintenance/check`, `POST /api/maintenance/repair`, `POST /api/music/albums/:int/<param>`, `GET /api/music/assets/:int/file`.
 
 ## Datamodel
 
@@ -1522,13 +1522,7 @@ Het schema staat in `indexer.py` (`SCHEMA`) en wordt bij het starten aangevuld m
 | `web/app.js` | `POST /api/folders/sizes` |
 | `web/app.js` | `GET /api/audio-files` |
 | `web/app.js` | `POST /api/audio/scan` |
-| `web/app.js` | `GET /api/sounds` |
-| `web/app.js` | `GET /api/sounds/matches` |
-| `web/app.js` | `POST /api/sounds/scan` |
 | `web/app.js` | `GET /api/cleanup` |
-| `web/app.js` | `GET /api/maintenance` |
-| `web/app.js` | `POST /api/maintenance/check` |
-| `web/app.js` | `POST /api/maintenance/repair` |
 | `web/app.js` | `POST /api/cleanup/scan` |
 | `web/app.js` | `POST /api/cleanup/trash` |
 | `web/app.js` | `POST /api/cleanup/restore` |
@@ -1537,7 +1531,6 @@ Het schema staat in `indexer.py` (`SCHEMA`) en wordt bij het starten aangevuld m
 | `web/app.js` | `POST /api/projects/:int/launch` |
 | `web/app.js` | `POST /api/projects/:int/favorite` |
 | `web/app.js` | `GET /api/random` |
-| `web/app.js` | `GET /api/duplicates` |
 | `web/app.js` | `GET /api/state` |
 | `web/app.js` | `GET /api/lists` |
 | `web/app.js` | `POST /api/lists` |
@@ -1598,9 +1591,6 @@ Het schema staat in `indexer.py` (`SCHEMA`) en wordt bij het starten aangevuld m
 | `web/app.js` | `POST /api/music/albums/:int/pick` |
 | `web/app.js` | `POST /api/music/albums/:int/export` |
 | `web/app.js` | `POST /api/music/import` |
-| `web/app.js` | `GET /api/shared` |
-| `web/app.js` | `POST /api/export/folder` |
-| `web/app.js` | `POST /api/share/receive` |
 | `web/app.js` | `POST /api/scan` |
 | `web/app.js` | `POST /api/scan/stop` |
 | `web/app.js` | `POST /api/reconnect` |
@@ -1646,7 +1636,6 @@ Het schema staat in `indexer.py` (`SCHEMA`) en wordt bij het starten aangevuld m
 | `web/app.js` | `POST /api/system/sound-settings` |
 | `web/app.js` | `POST /api/client-log` |
 | `web/app.js` | `GET /api/plugins` |
-| `web/app.js` | `POST /api/duplicates/trash` |
 | `web/guide.js` | `GET /api/settings` |
 | `web/guide.js` | `PUT /api/settings` |
 | `web/guide.js` | `GET /api/projects/:int` |
